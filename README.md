@@ -24,11 +24,15 @@ No account or model key required. Recording is opt-in. Your project starts with 
 
 ## Install
 
-Run this in the root of a React app using Vite 7 or 8 and Node.js 24.11+. It adds `@kazu-labs/repick` as a dev dependency from the [GitHub release](https://github.com/Kazu-Labs/repick/releases/tag/v0.1.0-alpha.1) and starts your app with Repick.
+Use a React app with Vite 7 or 8 and Node.js 24.11+. **Open the folder where you run `npm run dev`**. It should contain your app’s `package.json` and `src` directory. [No app handy? Try the demo.](#try-it)
+
+Run this command to add [Repick](https://github.com/Kazu-Labs/repick/releases/tag/v0.1.0-alpha.1) as a dev dependency and start your app. It leaves your Vite config alone.
 
 ```sh
 npm install -D https://github.com/Kazu-Labs/repick/releases/download/v0.1.0-alpha.1/repick.tgz && npx --no repick
 ```
+
+Repick looks for `src/App.tsx` or `src/App.jsx`. If you see **Choose a component**, the install succeeded. From your app folder, run the launcher with the path to a component that exists in your app, for example `npx --no repick src/Checkout.tsx --route /checkout`.
 
 Use the release URL above. The unscoped npm package `repick` belongs to a different project.
 
@@ -43,11 +47,11 @@ This downloads the launcher to npm’s cache. It can use a different Vite versio
 
 </details>
 
-1. Open the **Repick** URL printed in your terminal. The launcher picks `src/App.tsx` or `src/App.jsx` and leaves your Vite config alone.
+1. Open the **Repick** URL printed in your terminal. It ends in `/__repick/`.
 2. Click **Record**, confirm the file list and wait for the first snapshot. Use a test page with synthetic data. Snapshots include the selected source files and screenshots.
 3. Edit a literal `className` and save. Once the new version appears, inspect the element, pick the earlier look and click **Preview style**.
 
-After installing the dev dependency, restart with `npx --no repick`. To select another component, run `npx --no repick src/Checkout.tsx --route /checkout`. Stop with **Ctrl+C**. The launcher installs headless Chromium on first use unless you have `/usr/bin/chromium` or set `CHROMIUM_PATH`.
+Stop with **Ctrl+C**. Next time, run `npx --no repick` from the same folder or repeat your custom component command. The launcher installs headless Chromium on first use unless you have `/usr/bin/chromium` or set `CHROMIUM_PATH`.
 
 ## Try it
 

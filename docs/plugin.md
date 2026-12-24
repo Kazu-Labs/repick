@@ -112,6 +112,7 @@ The UI allows 1–3 runs per request. Runs may execute concurrently. A failed ru
 
 | Symptom | What to check |
 | --- | --- |
+| **Choose a component** | Run the launcher from the folder containing your app’s `package.json`. If you have both default files or neither, pass a path explicitly, e.g. `npx --no repick src/Cart.tsx --route /cart`. |
 | Empty timeline | Confirm recording, the selected width, route, and fixture. No Git history is automatically imported. |
 | No selectable targets | The module must render a visible intrinsic element on the configured route. Select the right file and restart Vite. |
 | Read-only target | Use one literal className and a stable ID. Pick the definition, never one runtime occurrence. |
