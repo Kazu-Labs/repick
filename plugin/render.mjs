@@ -1,7 +1,8 @@
 import { chromium } from 'playwright-core'
 import tailwind from 'tailwindcss'
 import postcss from 'postcss'
-import ts from 'typescript'
+import { API, flattenDiagnosticMessage } from 'typescript/sync'
+import { createFileSystemLayer } from 'typescript/fs'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { hash } from './source.mjs'
@@ -16,27 +17,34 @@ export function typecheck(project, source) {
   const configPath = resolve(root, options.tsconfig || 'tsconfig.json')
   if (!existsSync(configPath)) return false
   const parts = project.unpack(source)
-  const config = ts.readConfigFile(configPath, ts.sys.readFile)
-  if (config.error) throw Error('Cannot read TypeScript configuration.')
-  const {
-    options: compiler,
-    fileNames,
-    errors,
-  } = ts.parseJsonConfigFileContent(config.config, ts.sys, root)
-  if (errors.length) throw Error(ts.flattenDiagnosticMessageText(errors[0].messageText, ' '))
-  const host = ts.createCompilerHost(compiler)
-  const read = host.readFile.bind(host)
-  const overrides = new Map(project.files.map((f) => [resolve(root, f), parts[f]]))
-  host.readFile = (f) => overrides.get(resolve(f)) ?? read(f)
-  const program = ts.createProgram(fileNames, compiler, host)
-  const issue = ts.getPreEmitDiagnostics(program)[0]
-  if (issue)
-    throw Error('Type check failed: ' + ts.flattenDiagnosticMessageText(issue.messageText, ' '))
-  return [...overrides.keys()].every(
-    (f) => program.getSourceFile(f) && (!f.endsWith('.jsx') || compiler.checkJs),
-  )
+  const overrides = project.files.map((f) => [resolve(root, f), parts[f]])
+  const api = new API({ cwd: root, runExternalCode: false })
+  try {
+    // Overlay every proposed file together. The compiler never needs a temporary source edit.
+    const snapshot = api.createSnapshot({
+      openProjects: [configPath],
+      fileSystem: createFileSystemLayer(overrides),
+    })
+    const program = snapshot.getConfiguredProject(configPath)?.program
+    if (!program) throw Error('Cannot load TypeScript project.')
+    const issue =
+      program.getConfigFileParsingDiagnostics()[0] ??
+      program.getSyntacticDiagnostics()[0] ??
+      program.getProgramDiagnostics()[0] ??
+      program.getGlobalDiagnostics()[0] ??
+      program.getSemanticDiagnostics()[0] ??
+      (program.getCompilerOptions().declaration
+        ? program.getDeclarationDiagnostics()[0]
+        : undefined)
+    if (issue) throw Error('Type check failed: ' + flattenDiagnosticMessage(issue, ' '))
+    const included = new Set(program.getSourceFileNames().map((f) => resolve(f)))
+    return overrides.every(
+      ([f]) => included.has(f) && (!f.endsWith('.jsx') || program.getCompilerOptions().checkJs),
+    )
+  } finally {
+    api.close()
+  }
 }
-
 export async function utilities(classes, config) {
   if (!config) return ''
   const { css } = await postcss([
