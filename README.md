@@ -1,4 +1,4 @@
-<h1 align="center"><img src="viewer/icon.svg" width="34" alt=""> Repick</h1>
+<h1 align="center"><img src="https://raw.githubusercontent.com/Kazu-Labs/repick/main/viewer/icon.svg" width="34" alt=""> Repick</h1>
 
 <p align="center"><strong>Visual history for React and Vite. Bring back the style you liked and keep the code that works.</strong></p>
 
@@ -9,14 +9,14 @@
 <p align="center">
   <a href="#install">Install</a> ·
   <a href="#try-it">Try the demo</a> ·
-  <a href="docs/plugin.md">Connect your app</a> ·
+  <a href="https://github.com/Kazu-Labs/repick/blob/main/docs/plugin.md">Connect your app</a> ·
   <a href="#mix-two-designs">Mix two designs</a> ·
-  <a href="CONTRIBUTING.md">Contribute</a>
+  <a href="https://github.com/Kazu-Labs/repick/blob/main/CONTRIBUTING.md">Contribute</a>
 </p>
 
 Your coding agent fixed checkout but redesigned the button along the way. **Rewind** lets you point at the button, find its old look, and restore just its CSS classes. The new label and click handler stay in place. If recording was on, you can even recover a style you never committed.
 
-![Repick selecting a button, restoring its old styling and testing the new Add stop flow in Roam](docs/rewind.gif)
+![Repick selecting a button, restoring its old styling and testing the new Add stop flow in Roam](https://raw.githubusercontent.com/Kazu-Labs/repick/main/docs/rewind.gif)
 
 **Local alpha · React · Vite 7 and 8 · MIT**
 
@@ -81,16 +81,15 @@ Open the address Vite prints, usually [http://127.0.0.1:3000](http://127.0.0.1:3
 3. Check the one-attribute diff and click **Apply to button**. Add a stop to see the new behavior in action.
 4. Click **Undo** to restore the original file. If the file changed again, Repick offers a recovery copy.
 
-> [!NOTE]
-> Applying a style edits real source files. Roam’s travel data resets on reload. Your source edits persist.
+> **Applying a style edits real source files.** Roam’s travel data resets on reload. Your source edits persist.
 
-If Chromium reports missing libraries on Linux, run `npx playwright-core install --with-deps --only-shell chromium`. For help with a project of your own, see [troubleshooting](docs/plugin.md#troubleshooting).
+If Chromium reports missing libraries on Linux, run `npx playwright-core install --with-deps --only-shell chromium`. For help with a project of your own, see [troubleshooting](https://github.com/Kazu-Labs/repick/blob/main/docs/plugin.md#troubleshooting).
 
 ## Mix two designs
 
 **Cherry** puts two saved designs beside a live result. Try choosing **A** for Add stop and **B** for Cover and Stop card.
 
-![Cherry showing two live design sources and a combined travel planner with picks from both](docs/cherry.webp)
+![Cherry showing two live design sources and a combined travel planner with picks from both](https://raw.githubusercontent.com/Kazu-Labs/repick/main/docs/cherry.webp)
 
 Click **Review** to compare the result at two widths and see how many places each edit affects. You can download a Git patch, export the selected classes as JSON, or apply the changes together.
 
@@ -98,7 +97,7 @@ For feedback, open **Rewind → Share** beside Pinned. Choose 2–8 screenshots 
 
 ## Connect your app
 
-Prefer to use your existing dev command? After [installing](#install), stop the launcher and add Repick to your existing Vite config. Use this setup for [custom checks, routes and Tailwind](docs/plugin.md).
+Prefer to use your existing dev command? After [installing](#install), stop the launcher and add Repick to your existing Vite config. Use this setup for [custom checks, routes and Tailwind](https://github.com/Kazu-Labs/repick/blob/main/docs/plugin.md).
 
 ```ts
 // vite.config.ts
@@ -123,10 +122,10 @@ Run your usual dev command and open `/__repick/` on the local server. Repick sta
 
 The viewer follows your system theme until you choose light or dark. Press **I** to inspect, **← / →** to browse versions and **Esc** to cancel. For keyboard selection use **Inspect → Element list**.
 
-Generation is optional. [Connect a generator](docs/plugin.md#sources-for-cherry) or [configure the OpenAI adapter](docs/plugin.md#optional-openai-adapter) to try up to three alternatives per request. Provider charges may apply.
+Generation is optional. [Connect a generator](https://github.com/Kazu-Labs/repick/blob/main/docs/plugin.md#sources-for-cherry) or [configure the OpenAI adapter](https://github.com/Kazu-Labs/repick/blob/main/docs/plugin.md#optional-openai-adapter) to try up to three alternatives per request. Provider charges may apply.
 
 ## Help improve Repick
 
-A small React example that Repick couldn’t safely restore makes a great [bug report](https://github.com/Kazu-Labs/repick/issues/new/choose). Use synthetic data. Recordings contain screenshots and complete copies of the selected files. Read the [security and recovery guide](SECURITY.md) before recording or reporting a sensitive issue.
+A small React example that Repick couldn’t safely restore makes a great [bug report](https://github.com/Kazu-Labs/repick/issues/new/choose). Use synthetic data. Recordings contain screenshots and complete copies of the selected files. Read the [security and recovery guide](https://github.com/Kazu-Labs/repick/blob/main/SECURITY.md) before recording or reporting a sensitive issue.
 
-[Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY.md)
+[Contributing](https://github.com/Kazu-Labs/repick/blob/main/CONTRIBUTING.md) · [Code of conduct](https://github.com/Kazu-Labs/repick/blob/main/CODE_OF_CONDUCT.md) · [Changelog](https://github.com/Kazu-Labs/repick/blob/main/CHANGELOG.md) · [MIT license](https://github.com/Kazu-Labs/repick/blob/main/LICENSE) · [Third-party notices](https://github.com/Kazu-Labs/repick/blob/main/THIRD_PARTY.md)

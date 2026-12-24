@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-alpha.2
+
+- Install and launch from npm with `npm install -D @kazu-labs/repick && npx --no repick`, or try it once with `npx --yes @kazu-labs/repick@latest`.
+- Show how to choose a component and route when the launcher cannot find a default app component.
+- Use the same README on npm and GitHub, with links to the demo images, setup guide and project documentation.
+
+This release updates packaging and documentation. The plugin, launcher and viewer are unchanged from alpha.1.
+
 ## 0.1.0-alpha.1
 
 - Start Repick inside an existing React app with `npx --no repick` after installation.

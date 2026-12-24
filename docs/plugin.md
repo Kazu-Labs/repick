@@ -34,7 +34,7 @@ npm pack
 In your app directory, install the archive as a dev dependency. These commands assume your app and `repick` are sibling directories. Adjust the path if needed.
 
 ```sh
-npm install -D ../repick/kazu-labs-repick-0.1.0-alpha.1.tgz
+npm install -D ../repick/kazu-labs-repick-0.1.0-alpha.2.tgz
 ```
 
 Run `npx playwright-core install --only-shell chromium` in the app if you haven’t installed the matching browser yet. You can also use `/usr/bin/chromium` or set `CHROMIUM_PATH` to your browser executable.

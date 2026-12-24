@@ -35,7 +35,7 @@
     "vite": "^8.4.4"
   },
   "license": "MIT",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "description": "Local visual history for React and Vite. Restore an element’s styles or combine designs while keeping the latest behavior.",
   "repository": {
     "type": "git",
