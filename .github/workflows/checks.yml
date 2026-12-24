@@ -75,6 +75,6 @@ jobs:
             cd "$project"
             npm install --no-audit --no-fund --ignore-scripts "$GITHUB_WORKSPACE"/kazu-labs-repick-*.tgz
             npm ls vite @vitejs/plugin-react --depth=0
-            npx --no repick --help
+            npm exec --no -- repick --help | grep -F 'Usage: npx --no repick'
             node --test --test-concurrency=1 cli.test.mjs plugin.test.mjs
           done
