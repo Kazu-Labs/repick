@@ -13,27 +13,27 @@
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
-Your coding agent fixed checkout but redesigned the button along the way. **Rewind** lets you point at the button, find its old look, and restore just its CSS classes. The new label and click handler stay in place. You can even recover a style you never committed.
+Your coding agent fixed checkout but redesigned the button along the way. **Rewind** lets you point at the button, find its old look, and restore just its CSS classes. The new label and click handler stay in place. If recording was on, you can even recover a style you never committed.
 
 ![Repick selecting a button, restoring its old styling and testing the new Add stop flow in Roam](docs/rewind.gif)
 
-**Local alpha · React · Vite 7 · MIT**
+**Local alpha · React · Vite 7 and 8 · MIT**
 
 No account or model key required. Recording is opt-in. Your project starts with an empty timeline. The demo includes eight sample versions.
 
 ## Try it
 
-Use Node.js 24.11 or later in the 24.x line and npm. These commands install a local Chromium build for screenshots and checks. If you already have Chromium at `/usr/bin/chromium` or set `CHROMIUM_PATH`, skip the browser install.
+Use Git, Node.js 24.11+ on the 24.x line and npm. The demo runs locally. The Chromium install is for screenshots and checks. Skip it if you have `/usr/bin/chromium` or set `CHROMIUM_PATH` to an existing browser executable.
 
 ```sh
 git clone https://github.com/Kazu-Labs/repick.git
 cd repick
 npm ci
-npx playwright-core install chromium
+npx playwright-core install --only-shell chromium
 npm run dev
 ```
 
-Open the local address Vite prints. You’ll see **Roam**, a sample travel planner. Your first restore takes four steps.
+Open the address Vite prints, usually [http://127.0.0.1:3000](http://127.0.0.1:3000). You’ll see **Roam**, a sample travel planner. Your first restore takes four steps.
 
 1. Click **Try a restore** to select **Add stop** and open version **V03**. You can also use **Inspect** to pick an element yourself.
 2. Click **Preview style**. The old orange button says *Edit day*. The proposed button keeps *Add stop* and the new handler.
@@ -42,6 +42,8 @@ Open the local address Vite prints. You’ll see **Roam**, a sample travel plann
 
 > [!NOTE]
 > Applying a style edits real source files. Roam’s travel data resets on reload. Your source edits persist.
+
+If Chromium reports missing libraries on Linux, run `npx playwright-core install --with-deps --only-shell chromium`. For help with a project of your own, see [troubleshooting](docs/plugin.md#troubleshooting).
 
 ## Mix two designs
 
@@ -55,7 +57,20 @@ For feedback, open **Rewind → Share** beside Pinned. Choose 2–8 screenshots 
 
 ## Connect your app
 
-[Install the local Vite plugin](docs/plugin.md) from a tarball built with `npm pack`. Select your source files, route and interaction checks. The viewer opens at `/__repick/` alongside your app. This alpha is available from source and has no npm registry release.
+Have an existing React app on Vite 7 or 8? [Install the local Vite plugin](docs/plugin.md#install-from-source) and start with one component. This alpha installs from a tarball you build with `npm pack`. It isn’t published to npm.
+
+```ts
+// vite.config.ts
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+import repick from '@kazu-labs/repick'
+
+export default defineConfig({
+  plugins: [react(), repick({ files: ['src/App.tsx'] })],
+})
+```
+
+Open `/__repick/` on your dev server, start recording, then change a literal `className` in that file. Once you see two versions, inspect the element and preview the earlier style. Use a local test page with synthetic data.
 
 | Capability | Scope |
 | --- | --- |

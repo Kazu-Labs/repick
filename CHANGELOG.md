@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Build the demo with Vite 8 and the React plugin 6. The packaged plugin supports Vite 7 and 8.
+- Check proposed source edits in memory using TypeScript 7.
+- Preview default Tailwind 4 utilities with `tailwind: 'v4'`. Existing Tailwind 3 configurations still work.
+- Handle native file paths consistently and keep private history outside the project even through directory links.
+
 ## 0.1.0-alpha.1
 
 First source preview of Repick for React and Vite 7.

@@ -57,7 +57,7 @@ jobs:
           }
           assert(!files.some(file => /^(trip|viewer|tests|dist|\.repick)\//.test(file)))
           JS
-      - name: Test the tarball in a separate React app
+      - name: Test the tarball with Vite 8 and Vite 7
         run: |
           app=$(mktemp -d "$RUNNER_TEMP/repick-app-XXXXXX")
           cp tests/plugin.test.mjs "$app/"
@@ -68,6 +68,12 @@ jobs:
           const dependencies = Object.fromEntries(deps.map(name => [name, packages['node_modules/' + name].version]))
           console.log(JSON.stringify({ private: true, type: 'module', dependencies }))
           JS
-          cd "$app"
-          npm install --no-audit --no-fund --ignore-scripts "$GITHUB_WORKSPACE"/kazu-labs-repick-*.tgz
-          node --test plugin.test.mjs
+          legacy=$(mktemp -d "$RUNNER_TEMP/repick-vite7-XXXXXX")
+          cp "$app"/{package.json,plugin.test.mjs} "$legacy/"
+          npm --prefix "$legacy" pkg set 'dependencies.vite=7.3.8' 'dependencies.@vitejs/plugin-react=5.2.0'
+          for project in "$app" "$legacy"; do
+            cd "$project"
+            npm install --no-audit --no-fund --ignore-scripts "$GITHUB_WORKSPACE"/kazu-labs-repick-*.tgz
+            npm ls vite @vitejs/plugin-react --depth=0
+            node --test plugin.test.mjs
+          done

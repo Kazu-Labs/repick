@@ -1,16 +1,25 @@
 # Connect Repick to a Vite project
 
-Use an existing React app with Vite 7, a root base path, and a repeatable fixture that works without a sign-in. Start with a disposable project or keep a backup. Keep the Vite server on loopback.
+Use an existing React app with Vite 7 or 8, a root base path, and a repeatable fixture that works without a sign-in. Start with a disposable project or keep a backup. Keep the Vite server on loopback.
 
 ## Install from source
 
-In the Repick checkout, run `npm ci` and `npm pack`. The pack step builds the viewer and prints a tarball name. In your app, install that local file as a development dependency.
+Use Node 24.11+ on the 24.x line. From the Repick checkout, build the viewer and create the plugin archive.
 
 ```sh
-npm install -D /path/to/kazu-labs-repick-0.1.0-alpha.1.tgz
+npm ci
+npm pack
 ```
 
-Set `CHROMIUM_PATH` if you have a local Chromium executable outside `/usr/bin/chromium`. Alternatively run `npx playwright-core install chromium` in your app.
+In your app directory, install the archive as a dev dependency. These commands assume your app and `repick` are sibling directories. Adjust the path if needed.
+
+```sh
+npm install -D ../repick/kazu-labs-repick-0.1.0-alpha.1.tgz
+```
+
+Run `npx playwright-core install --only-shell chromium` in the app if you haven’t installed the matching browser yet. You can also use `/usr/bin/chromium` or set `CHROMIUM_PATH` to your browser executable.
+
+The local archive path is saved in your app’s package files. For a team project, make the same archive available to every developer and CI before committing that dependency.
 
 Add the plugin to your existing Vite configuration. Replace the filenames and route with ones in your project. Keep the rest of your app's plugins.
 
@@ -24,17 +33,16 @@ export default defineConfig({
     react(),
     repick({
       name: 'Storefront',
-      files: ['src/App.tsx', 'src/Cart.tsx'],
+      files: ['src/App.tsx'],
       route: '/',
       fixture: 'sample-cart-v1',
-      tailwind: {}, // Only for projects using default Tailwind 3 utilities
       mask: ['[data-private]'],
     }),
   ],
 })
 ```
 
-The paths are relative to the Vite project root. Use explicit files, with no globs, symlinks, dependency directories or secrets. The route is a plain local pathname. Remove `tailwind` if the app already serves all the needed CSS. For a custom Tailwind 3 theme, pass the same configuration your project uses. Repick generates preview utilities in memory. Your app must still build them normally from its source after applying.
+The paths are relative to the Vite project root. Use explicit files, with no globs, symlinks, dependency directories or secrets. The route is a plain local pathname. If your app already serves all the needed CSS, leave `tailwind` unset. For Tailwind 3, add `tailwind: {}` for default utilities or pass your own theme configuration. Repick generates preview utilities in memory. Your app must still build them normally from its source after applying.
 
 For default Tailwind 4 utilities, set `tailwind: 'v4'`. This generates preview rules without a second reset. Your app still needs its own Tailwind 4 build. For custom v4 utilities or themes, omit the option and supply the needed CSS in the app. The demo and config objects continue to use Tailwind 3.
 
@@ -66,7 +74,7 @@ async check(page) {
 - **check** receives a fresh Playwright page. Throw on failure. Use a test-only interaction without real purchases, writes or emails. Each reviewed width runs separately.
 - **protect** requires a unique selector for each protected region. Repick compares its bounds and screenshot bytes with the baseline. A change blocks the edit. Use stable regions without clocks or random data.
 - **mask** hides matching regions in saved screenshots. Text fields are masked by default. Masking never redacts source code. Avoid sensitive fixtures entirely.
-- **tsconfig** defaults to the project root's tsconfig.json. Missing coverage and unchecked JSX are labeled unverified.
+- **tsconfig** defaults to the project root's tsconfig.json. If your Vite template uses project references, set `tsconfig` to the file that includes the component, typically `tsconfig.app.json`. Repick uses TypeScript 7 for preview checks. Missing coverage and unchecked JSX are labeled unverified.
 - **data-rewind-id** identifies a style slot. Use a unique stable string per definition. Keep names consistent between branches. Rewind can match unambiguous unnamed nodes by syntax path. Cherry requires names. The `data-rw` attribute is reserved.
 
 ## Sources for Cherry
@@ -93,7 +101,7 @@ The UI allows 1–3 runs per request. Runs may execute concurrently. A failed ru
 | Empty timeline | Confirm recording, the selected width, route, and fixture. No Git history is automatically imported. |
 | No selectable targets | The module must render a visible intrinsic element on the configured route. Select the right file and restart Vite. |
 | Read-only target | Use one literal className and a stable ID. Pick the definition, never one runtime occurrence. |
-| Missing style rule | Check the app stylesheet or pass matching Tailwind 3 settings. Older classes may no longer exist in your theme. |
+| Missing style rule | Check the app stylesheet, Tailwind 3 config or `tailwind: 'v4'` for default Tailwind 4 utilities. Older classes may no longer exist in your theme. |
 | Stale review | Keep your edits, return to the selection and review again. A previously reviewed patch can still be downloaded in Cherry. |
 | Browser unavailable | Install Chromium for the project's Playwright version or set CHROMIUM_PATH, then restart Vite. |
 

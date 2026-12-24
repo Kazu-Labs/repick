@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs'
-import { resolve, dirname } from 'node:path'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { resolve, dirname, isAbsolute, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mark, hash, stale } from './source.mjs'
 import { renderer, sizes, typecheck, utilities } from './render.mjs'
@@ -15,6 +15,21 @@ const mime = {
   woff2: 'font/woff2',
 }
 const image = (data) => 'data:image/jpeg;base64,' + data.toString('base64')
+// Vite uses forward slashes in module IDs, even when the OS reports native paths.
+function inside(root, path) {
+  const name = relative(root, path)
+  return name !== '..' && !name.startsWith('..' + sep) && !isAbsolute(name)
+}
+
+function checkStore(root, dir) {
+  // Resolve existing ancestors before SQLite creates a new project directory.
+  let parent = dir
+  while (!existsSync(parent) && dirname(parent) !== parent) parent = dirname(parent)
+  const destination = resolve(realpathSync(parent), relative(parent, dir))
+  if (inside(root, dir) || inside(realpathSync(root), destination))
+    throw Error('Keep REPICK_STORE outside the public project root.')
+}
+
 export default function repick(options = {}) {
   const overrides = new Map()
   const paths = new Map()
@@ -27,7 +42,8 @@ export default function repick(options = {}) {
     },
     transform(code, id) {
       const [path, query] = id.split('?')
-      const file = paths.get(path)
+      if (!isAbsolute(path)) return
+      const file = paths.get(resolve(path))
       if (!file) return
       const token = new URLSearchParams(query).get('repick')
       return mark(overrides.get(token)?.[file] ?? code, file)
@@ -41,8 +57,7 @@ export default function repick(options = {}) {
       for (const f of files) paths.set(resolve(root, f), f)
       const identity = hash(JSON.stringify([root, files, route, options.fixture || 'default']))
       const dir = resolve(process.env.REPICK_STORE || resolve(dirname(root), '.repick'), identity)
-      if (dir.startsWith(root + '/'))
-        throw Error('Keep REPICK_STORE outside the public project root.')
+      checkStore(root, dir)
       const db = store(root, dir, undefined, app)
       const { render, close } = renderer(app, server, overrides)
       if (demo) server.repick = { render }
@@ -91,15 +106,11 @@ export default function repick(options = {}) {
         }, 750)
       }
       server.watcher.on('all', (event, path) => {
-        if (
-          !['change', 'add', 'unlink'].includes(event) ||
-          !path.startsWith(root + '/') ||
-          path.includes('/node_modules/')
-        )
-          return
-        if (/^(ui|dist|node_modules|\.git)\//.test(path.slice(root.length + 1))) return
-        if (/\.(?:[jt]sx?|css|html|json|svg|png|jpe?g|webp)$/.test(path)) revision++
-        if (paths.has(path) || path.endsWith('.css')) schedule()
+        if (!['change', 'add', 'unlink'].includes(event) || !inside(root, path)) return
+        const name = relative(root, path).split(sep).join('/')
+        if (/^(ui|dist|\.git)\//.test(name) || name.split('/').includes('node_modules')) return
+        if (/\.(?:[jt]sx?|css|html|json|svg|png|jpe?g|webp)$/.test(name)) revision++
+        if (paths.has(resolve(path)) || name.endsWith('.css')) schedule()
       })
       server.httpServer.once('close', () => {
         generation++
