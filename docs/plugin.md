@@ -4,7 +4,15 @@ Use an existing React app with Vite 7 or 8, a root base path, and a repeatable f
 
 ## Quick start
 
-[Install and launch Repick](../README.md#install) in the directory containing your Vite config. The launcher runs your existing app on loopback with the plugin enabled. It detects `tsconfig.app.json` when present.
+From your React app’s root directory, install Repick from npm and start your app with the plugin enabled.
+
+```sh
+npm install -D @kazu-labs/repick && npx --no repick
+```
+
+Open the **Repick** URL printed in the terminal. The launcher runs on loopback and detects `tsconfig.app.json` when present. See [Install](../README.md#install) for your first recording.
+
+To record a specific route, stop the launcher with **Ctrl+C** and pass the component paths and route.
 
 ```sh
 npx --no repick src/App.tsx src/Cart.tsx --route /cart
