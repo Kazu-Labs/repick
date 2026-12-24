@@ -1,61 +1,72 @@
-<p align="center"><img src="viewer/icon.svg" width="50" alt=""></p>
-<h1 align="center">Repick</h1>
-<p align="center"><strong>Bring back the old design. Keep the new behavior.</strong></p>
-<p align="center"><a href="#try-it">Try it</a> · <a href="docs/plugin.md">Connect your app</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
+<h1 align="center"><img src="viewer/icon.svg" width="34" alt=""> Repick</h1>
 
-You asked a coding agent to fix checkout. It also redesigned the button. With Repick you can select the button, find its old style, and bring back just the classes you liked. It works between commits.
+<p align="center"><strong>Visual history for React and Vite. Bring back the style you liked and keep the code that works.</strong></p>
+
+<p align="center">
+  <a href="#try-it">Try the demo</a> ·
+  <a href="docs/plugin.md">Connect your app</a> ·
+  <a href="#mix-two-designs">Mix two designs</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
+
+Your coding agent fixed checkout but redesigned the button along the way. **Rewind** lets you point at the button, find its old look, and restore just its CSS classes. The new label and click handler stay in place. You can even recover a style you never committed.
 
 ![Repick selecting a button, restoring its old styling and testing the new Add stop flow in Roam](docs/rewind.gif)
 
-**Local alpha** for React and Vite 7. No account, telemetry service or model key required. Repick only sees history recorded after you start it. The demo comes with eight sample versions.
+**Local alpha · React · Vite 7 · MIT**
+
+No account or model key required. Recording is opt-in. Your project starts with an empty timeline. The demo includes eight sample versions.
 
 ## Try it
 
-Use Node 24.11 or newer on the Node 24 line, npm, and Chromium.
+Use Node.js 24.11 or later in the 24.x line and npm. These commands install a local Chromium build for screenshots and checks. If you already have Chromium at `/usr/bin/chromium` or set `CHROMIUM_PATH`, skip the browser install.
 
 ```sh
 git clone https://github.com/Kazu-Labs/repick.git
 cd repick
 npm ci
+npx playwright-core install chromium
 npm run dev
 ```
 
-If you downloaded the source ZIP, start with `npm ci` inside the extracted folder. Repick uses `/usr/bin/chromium` when available. Otherwise run `npx playwright-core install chromium` or set `CHROMIUM_PATH` to your Chromium executable.
+Open the local address Vite prints. You’ll see **Roam**, a sample travel planner. Your first restore takes four steps.
 
-Open the local address Vite prints. **Roam** is a fictional trip planner. Its travel data resets on reload. Style changes you apply are real source edits.
+1. Click **Try a restore** to select **Add stop** and open version **V03**. You can also use **Inspect** to pick an element yourself.
+2. Click **Preview style**. The old orange button says *Edit day*. The proposed button keeps *Add stop* and the new handler.
+3. Check the one-attribute diff and click **Apply to button**. Add a stop to see the new behavior in action.
+4. Click **Undo** to restore the original file. If the file changed again, Repick offers a recovery copy.
 
-### Rewind one change
+> [!NOTE]
+> Applying a style edits real source files. Roam’s travel data resets on reload. Your source edits persist.
 
-1. Click **Try a restore**. This selects the Add stop button and opens V03. To pick something yourself, use **Inspect**.
-2. Click **Preview style**. The old orange button says *Edit day*. The proposed button says *Add stop* and keeps the new handler.
-3. Review the diff and checks, then click **Apply to button**. Add a stop in the trip planner.
-4. Click **Undo**. If the file changed again, download the recovery copy instead.
+## Mix two designs
 
-### Cherry-pick a design
+**Cherry** puts two saved designs beside a live result. Try choosing **A** for Add stop and **B** for Cover and Stop card.
 
-![Cherry showing two live design sources and the resulting travel planner, with styles picked from both](docs/cherry.webp)
+![Cherry showing two live design sources and a combined travel planner with picks from both](docs/cherry.webp)
 
-Open **Cherry**. Choose **A** for Add stop and **B** for Cover and Stop card. The result changes as you pick. **Review** checks the combined source at two widths and lists every affected definition. Export a Git patch, download the chosen classes as JSON, or apply the reviewed changes together.
+Click **Review** to compare the result at two widths and see how many places each edit affects. You can download a Git patch, export the selected classes as JSON, or apply the changes together.
 
-Want feedback? In Rewind, use the **Share** icon beside Pinned. Select 2–8 screenshots to make a self-contained HTML file with a blind vote and timeline playback. Inspect the full images before sharing. Repick never sends the file or votes anywhere.
+For feedback, open **Rewind → Share** beside Pinned. Choose 2–8 screenshots to create an offline HTML file with blind voting and timeline playback. Check the full images before sharing them. Repick never sends the file or votes anywhere.
 
-## Bring your own project
+## Connect your app
 
-[Install the local Vite plugin](docs/plugin.md) with `npm pack`. Choose the files, route and checks you trust. The viewer lives at `/__repick/` and your app keeps its normal routes. This alpha has no npm registry release. If you want generated alternatives, [enable the optional OpenAI adapter](docs/plugin.md#optional-openai-adapter) or bring your own callback.
+[Install the local Vite plugin](docs/plugin.md) from a tarball built with `npm pack`. Select your source files, route and interaction checks. The viewer opens at `/__repick/` alongside your app. This alpha is available from source and has no npm registry release.
 
-| Works today | Boundary |
+| Capability | Scope |
 | --- | --- |
-| Recording, version names, pins and comparison | One local fixture and route per configuration, at 390, 1200 or 1440 px |
-| Selecting a React element | Intrinsic JSX elements in allowlisted JSX and TSX modules |
-| Restoring or combining styles | One static className per target. Shared definitions affect every use. Dynamic expressions and spread props stay read-only. |
-| Local branches and optional generator callbacks | Only named class strings cross into the current implementation. No branch checkout, arbitrary code execution from a variant, or automatic Git writes. |
-| Type, interaction and protected-region checks | A failed check blocks applying. Missing checks are shown and require acknowledgment. |
-| Recovery | One-step undo checks exact file contents. Each replacement is atomic. Multi-file edits have backups and rollback, with manual recovery possible after an interruption. |
+| Capture and compare | One fixture and route per configuration, at 390, 1200 or 1440 px. Only edits made while recording can be captured automatically. |
+| Select and restore | One literal `className` on an intrinsic JSX element in a selected JSX or TSX file. Dynamic expressions and spread props stay read-only. |
+| Combine versions | Named elements across files or local branches. Shared definitions affect every use. Current behavior, data and imports stay in place. |
+| Verify changes | Failed checks block applying. Missing checks are labeled and require acknowledgment. |
+| Recover | One-step undo checks exact file contents. Files are replaced individually. An interrupted multi-file change may require manual recovery. |
 
-The interface follows your system theme until you choose light or dark. The app preview keeps its own colors. Press **I** to inspect, **← / →** to browse versions and **Esc** to cancel. **Inspect → Element list** offers keyboard selection.
+The viewer follows your system theme until you choose light or dark. Press **I** to inspect, **← / →** to browse versions and **Esc** to cancel. For keyboard selection use **Inspect → Element list**.
 
-## Trust and contributions
+Generation is optional. [Connect a generator](docs/plugin.md#sources-for-cherry) or [configure the OpenAI adapter](docs/plugin.md#optional-openai-adapter) to try up to three alternatives per request. Provider charges may apply.
 
-Repick can write to your checkout. Use trusted local projects and synthetic fixtures. Recordings include screenshots and the full contents of selected source files. Review the [privacy and recovery notes](SECURITY.md) before recording.
+## Help improve Repick
 
-[Contributing](CONTRIBUTING.md) · [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY.md)
+A small React example that Repick couldn’t safely restore makes a great [bug report](https://github.com/Kazu-Labs/repick/issues/new/choose). Use synthetic data. Recordings contain screenshots and complete copies of the selected files. Read the [security and recovery guide](SECURITY.md) before recording or reporting a sensitive issue.
+
+[Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY.md)

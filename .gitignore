@@ -3,3 +3,17 @@ dist/
 *.log
 ui/
 *.tgz
+
+# Developer credentials, private snapshots and local output
+.env
+.env.*
+!.env.example
+.repick/
+*.recovery.tsx
+repick-recovery.json
+repick-review.html
+repick.patch
+repick-styles.json
+repick-counts.json
+coverage/
+.DS_Store

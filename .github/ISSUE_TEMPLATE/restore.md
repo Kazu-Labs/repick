@@ -1,17 +1,25 @@
 ---
-name: Restore report
-about: Share a reproducible issue with selection, preview, capture or recovery.
-title: "[Restore] "
+name: Bug report
+about: Report a problem with installation, recording, preview, restore or sharing.
+title: "[Bug] "
 ---
 
-Use synthetic data only. For unintended writes or exposed data see SECURITY.md.
+Use synthetic data only. For unintended writes or exposed data, follow [SECURITY.md](https://github.com/Kazu-Labs/repick/blob/main/SECURITY.md) instead of posting details here.
 
-**What did you want to bring back?**
+## What happened?
 
-**Which version, element and viewport did you select?**
+What did you expect? What did you see?
 
-**What happened, and what did you expect?**
+## How can we reproduce it?
 
-**Minimal reproduction and checks run**
+1.
+2.
+3.
 
-**OS, Node and Chromium versions**
+Can you reproduce it in the Roam demo? Include the version, target and viewport when relevant.
+
+## Environment
+
+- Repick version or commit
+- OS, Node and Chromium versions
+- Vite, React and Tailwind versions if using your own project

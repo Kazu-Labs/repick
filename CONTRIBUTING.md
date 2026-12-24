@@ -2,6 +2,16 @@
 
 Start with the [Roam demo](README.md#try-it). Useful contributions make it easier to recover a style without losing a newer interaction.
 
+## Start a contribution
+
+Read the [code of conduct](CODE_OF_CONDUCT.md). Search the [issues](https://github.com/Kazu-Labs/repick/issues) before opening a new one. For a larger feature, describe the workflow you want to improve and agree on scope with a maintainer before writing code.
+
+1. Fork the repository, clone your fork and create a branch from the latest `main`.
+2. Make one focused change. Include a regression test for a bug fix.
+3. Run the relevant checks below. Open a pull request against `main` with the steps a reviewer can use to verify it.
+
+Looking for a first contribution? Try the keyboard-only restore flow, improve a confusing error message, or add a small synthetic fixture for an unsupported selection.
+
 ## Local checks
 
 Use Node 24.11+ on the 24 line, npm and Chromium. Install with `npm ci`. Set `CHROMIUM_PATH` or install the browser with `npx playwright-core install chromium` if needed.
@@ -30,7 +40,7 @@ Browser tests use disposable projects, synthetic data, isolated stores and a tem
 
 Run `node tests/seed.mjs` only in the original synthetic Roam checkout. It starts a private Vite instance and **overwrites the bundled sample sources, images and geometry**. Review every changed file before sharing. Capture the README sequence with `SHOTS=/absolute/path/to/empty-folder npm test`.
 
-For interface changes, check light and dark modes, keyboard navigation, a narrow viewport and a short laptop display. For a write-path change, check exact file bytes and include a failure test that proves the original survives. Use the [report template](.github/ISSUE_TEMPLATE/restore.md) for a small reproducible example. Read [SECURITY.md](SECURITY.md) before reporting an unintended write.
+For interface changes, check light and dark modes, keyboard navigation, a narrow viewport and a short laptop display. For a write-path change, check exact file bytes and include a failure test that proves the original survives. Use the [report template](https://github.com/Kazu-Labs/repick/issues/new/choose) for a small reproducible example. Read [SECURITY.md](SECURITY.md) before reporting an unintended write.
 
 ## Release checklist
 
