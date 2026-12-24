@@ -36,6 +36,8 @@ export default defineConfig({
 
 The paths are relative to the Vite project root. Use explicit files, with no globs, symlinks, dependency directories or secrets. The route is a plain local pathname. Remove `tailwind` if the app already serves all the needed CSS. For a custom Tailwind 3 theme, pass the same configuration your project uses. Repick generates preview utilities in memory. Your app must still build them normally from its source after applying.
 
+For default Tailwind 4 utilities, set `tailwind: 'v4'`. This generates preview rules without a second reset. Your app still needs its own Tailwind 4 build. For custom v4 utilities or themes, omit the option and supply the needed CSS in the app. The demo and config objects continue to use Tailwind 3.
+
 Give each style you want to combine a stable name.
 
 ```tsx

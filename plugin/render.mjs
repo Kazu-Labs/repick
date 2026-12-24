@@ -1,9 +1,9 @@
 import { chromium } from 'playwright-core'
-import tailwind from 'tailwindcss'
+import tailwind from 'tailwindcss-v3'
 import postcss from 'postcss'
 import { API, flattenDiagnosticMessage } from 'typescript/sync'
 import { createFileSystemLayer } from 'typescript/fs'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { hash } from './source.mjs'
 
@@ -45,8 +45,20 @@ export function typecheck(project, source) {
     api.close()
   }
 }
+
 export async function utilities(classes, config) {
   if (!config) return ''
+  if (config === 'v4') {
+    // Generate only the requested utilities. The app supplies its own reset and theme.
+    const { compile } = await import('tailwindcss')
+    const theme = readFileSync(new URL(import.meta.resolve('tailwindcss/theme.css')), 'utf8')
+    const compiler = await compile(
+      '@layer theme, base, components, utilities; @layer theme {' +
+        theme +
+        '} @layer utilities { @tailwind utilities; }',
+    )
+    return compiler.build(classes.split(/\s+/).filter(Boolean))
+  }
   const { css } = await postcss([
     tailwind({
       ...config,

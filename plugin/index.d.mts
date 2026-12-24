@@ -1,6 +1,6 @@
 import type { Plugin } from 'vite'
 import type { Page } from 'playwright-core'
-import type { Config } from 'tailwindcss'
+import type { Config } from 'tailwindcss-v3'
 
 export type Slot = { key: string; slot: string; classes: string }
 export type RepickOptions = {
@@ -12,7 +12,7 @@ export type RepickOptions = {
   /** CSS selector that appears once the page has settled. */
   ready?: string
   tsconfig?: string
-  tailwind?: Partial<Config>
+  tailwind?: Partial<Config> | 'v4'
   mask?: string[]
   protect?: string[]
   /** Throw if the proposed page fails your interaction test. */
