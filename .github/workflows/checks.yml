@@ -52,7 +52,7 @@ jobs:
           import assert from 'node:assert/strict'
           const [pkg] = JSON.parse(readFileSync(process.env.RUNNER_TEMP + '/repick-pack.json'))
           const files = pkg.files.map(f => f.path)
-          for (const file of ['plugin/index.mjs', 'plugin/index.d.mts', 'plugin/openai.mjs', 'ui/viewer/index.html', 'LICENSE']) {
+          for (const file of ['plugin/cli.mjs', 'plugin/index.mjs', 'plugin/index.d.mts', 'plugin/openai.mjs', 'ui/viewer/index.html', 'LICENSE']) {
             assert(files.includes(file), 'Missing ' + file)
           }
           assert(!files.some(file => /^(trip|viewer|tests|dist|\.repick)\//.test(file)))
@@ -60,7 +60,7 @@ jobs:
       - name: Test the tarball with Vite 8 and Vite 7
         run: |
           app=$(mktemp -d "$RUNNER_TEMP/repick-app-XXXXXX")
-          cp tests/plugin.test.mjs "$app/"
+          cp tests/{cli,plugin}.test.mjs "$app/"
           node --input-type=module > "$app/package.json" <<'JS'
           import { readFileSync } from 'node:fs'
           const { packages } = JSON.parse(readFileSync('package-lock.json'))
@@ -69,11 +69,12 @@ jobs:
           console.log(JSON.stringify({ private: true, type: 'module', dependencies }))
           JS
           legacy=$(mktemp -d "$RUNNER_TEMP/repick-vite7-XXXXXX")
-          cp "$app"/{package.json,plugin.test.mjs} "$legacy/"
+          cp "$app"/{package.json,cli.test.mjs,plugin.test.mjs} "$legacy/"
           npm --prefix "$legacy" pkg set 'dependencies.vite=7.3.8' 'dependencies.@vitejs/plugin-react=5.2.0'
           for project in "$app" "$legacy"; do
             cd "$project"
             npm install --no-audit --no-fund --ignore-scripts "$GITHUB_WORKSPACE"/kazu-labs-repick-*.tgz
             npm ls vite @vitejs/plugin-react --depth=0
-            node --test plugin.test.mjs
+            npx --no repick --help
+            node --test --test-concurrency=1 cli.test.mjs plugin.test.mjs
           done

@@ -2,7 +2,19 @@
 
 Use an existing React app with Vite 7 or 8, a root base path, and a repeatable fixture that works without a sign-in. Start with a disposable project or keep a backup. Keep the Vite server on loopback.
 
+## Quick start
+
+[Install and launch Repick](../README.md#install) in the directory containing your Vite config. The launcher runs your existing app on loopback with the plugin enabled. It detects `tsconfig.app.json` when present.
+
+```sh
+npx --no repick src/App.tsx src/Cart.tsx --route /cart
+```
+
+Use forward slashes and list only files you want recorded. With no arguments, Repick looks for a single `src/App.tsx` or `src/App.jsx`. If the plugin is already in your Vite config, start your normal dev server instead. The launcher and plugin share the same local history when the file list, fixture, project and route match.
+
 ## Install from source
+
+Skip this section if you used the [packaged version](../README.md#install).
 
 Use Node 24.11+ on the 24.x line. From the Repick checkout, build the viewer and create the plugin archive.
 
@@ -20,6 +32,8 @@ npm install -D ../repick/kazu-labs-repick-0.1.0-alpha.1.tgz
 Run `npx playwright-core install --only-shell chromium` in the app if you haven’t installed the matching browser yet. You can also use `/usr/bin/chromium` or set `CHROMIUM_PATH` to your browser executable.
 
 The local archive path is saved in your app’s package files. For a team project, make the same archive available to every developer and CI before committing that dependency.
+
+## Configure the plugin
 
 Add the plugin to your existing Vite configuration. Replace the filenames and route with ones in your project. Keep the rest of your app's plugins.
 

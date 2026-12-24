@@ -7,6 +7,7 @@
 </p>
 
 <p align="center">
+  <a href="#install">Install</a> ·
   <a href="#try-it">Try the demo</a> ·
   <a href="docs/plugin.md">Connect your app</a> ·
   <a href="#mix-two-designs">Mix two designs</a> ·
@@ -20,6 +21,20 @@ Your coding agent fixed checkout but redesigned the button along the way. **Rewi
 **Local alpha · React · Vite 7 and 8 · MIT**
 
 No account or model key required. Recording is opt-in. Your project starts with an empty timeline. The demo includes eight sample versions.
+
+## Install
+
+From a React app that uses Vite 7 or 8, run this with Node.js 24.11+ and npm. It installs the packaged alpha directly from GitHub and starts a local Vite server.
+
+```sh
+npm install -D https://github.com/Kazu-Labs/repick/releases/download/v0.1.0-alpha.1/repick.tgz && npx --no repick
+```
+
+1. Open the **Repick** URL printed in your terminal. The launcher picks `src/App.tsx` or `src/App.jsx` and leaves your Vite config alone.
+2. Click **Record**, confirm the file list and wait for the first snapshot. Use a test page with synthetic data. Snapshots include the selected source files and screenshots.
+3. Edit a literal `className` and save. Once the new version appears, inspect the element, pick the earlier look and click **Preview style**.
+
+Next time, run `npx --no repick`. To select another component, run `npx --no repick src/Checkout.tsx --route /checkout`. Stop with **Ctrl+C**. The launcher installs headless Chromium on first use unless you have `/usr/bin/chromium` or set `CHROMIUM_PATH`.
 
 ## Try it
 
@@ -57,7 +72,7 @@ For feedback, open **Rewind → Share** beside Pinned. Choose 2–8 screenshots 
 
 ## Connect your app
 
-Have an existing React app on Vite 7 or 8? [Install the local Vite plugin](docs/plugin.md#install-from-source) and start with one component. This alpha installs from a tarball you build with `npm pack`. It isn’t published to npm.
+Prefer to use your existing dev command? After [installing](#install), stop the launcher and add Repick to your existing Vite config. Use this setup for [custom checks, routes and Tailwind](docs/plugin.md).
 
 ```ts
 // vite.config.ts
@@ -70,7 +85,7 @@ export default defineConfig({
 })
 ```
 
-Open `/__repick/` on your dev server, start recording, then change a literal `className` in that file. Once you see two versions, inspect the element and preview the earlier style. Use a local test page with synthetic data.
+Run your usual dev command and open `/__repick/` on the local server. Repick stays out of production builds.
 
 | Capability | Scope |
 | --- | --- |

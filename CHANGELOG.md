@@ -1,16 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-alpha.1
 
+- Start Repick inside an existing React app with `npx --no repick` after installation.
 - Build the demo with Vite 8 and the React plugin 6. The packaged plugin supports Vite 7 and 8.
 - Check proposed source edits in memory using TypeScript 7.
 - Preview default Tailwind 4 utilities with `tailwind: 'v4'`. Existing Tailwind 3 configurations still work.
 - Handle native file paths consistently and keep private history outside the project even through directory links.
-
-## 0.1.0-alpha.1
-
-First source preview of Repick for React and Vite 7.
-
 - **Rewind** records local visual history and restores a single static class string with a reviewed diff and undo.
 - **Cherry** combines styles from named elements across versions or local branches. It checks the result at two widths and exports a patch or a JSON style list.
 - **Roam** provides eight example versions for trying both workflows without recording a project.

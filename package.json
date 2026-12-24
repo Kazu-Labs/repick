@@ -1,6 +1,5 @@
 {
   "name": "@kazu-labs/repick",
-  "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --port 3000 --host 127.0.0.1",
@@ -37,7 +36,7 @@
   },
   "license": "MIT",
   "version": "0.1.0-alpha.1",
-  "description": "Select an element, rewind its style, or mix designs from local React history.",
+  "description": "Local visual history for React and Vite. Restore an element’s styles or combine designs while keeping the latest behavior.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Kazu-Labs/repick.git"
@@ -61,5 +60,26 @@
       "types": "./plugin/openai.d.mts",
       "import": "./plugin/openai.mjs"
     }
+  },
+  "homepage": "https://github.com/Kazu-Labs/repick#readme",
+  "bugs": {
+    "url": "https://github.com/Kazu-Labs/repick/issues"
+  },
+  "keywords": [
+    "react",
+    "vite",
+    "vite-plugin",
+    "visual-history",
+    "developer-tools",
+    "tailwindcss",
+    "local-first"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/",
+    "tag": "latest"
+  },
+  "bin": {
+    "repick": "plugin/cli.mjs"
   }
 }

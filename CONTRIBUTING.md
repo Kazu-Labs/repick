@@ -44,4 +44,4 @@ For interface changes, check light and dark modes, keyboard navigation, a narrow
 
 ## Release checklist
 
-Verify the production app contains no viewer API or inspector markers. Inspect the tarball contents and install it in a separate project. Keep private stores, captures, test outputs, credentials and local configuration out of the release. The package is deliberately marked private to prevent accidental registry publication. Sharing the source or installing a local tarball does not require registry publication.
+Verify the production app contains no viewer API or inspector markers. Inspect the tarball contents and install it in a separate project. Keep private stores, captures, test outputs, credentials and local configuration out of the release. Run `npm publish --dry-run --access public --tag latest` to inspect the proposed release. Only a maintainer with npm access to `@kazu-labs` can publish it.

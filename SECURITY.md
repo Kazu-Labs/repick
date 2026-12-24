@@ -4,6 +4,8 @@ Repick is alpha software for trusted local development. Run Vite on loopback onl
 
 ## What runs
 
+The launcher starts your Vite configuration and plugins. It invokes the bundled Playwright CLI to install the matching headless Chromium build if needed, unless `CHROMIUM_PATH` is set or `/usr/bin/chromium` is available. Installing the npm package alone does not start a server or record files.
+
 - The Vite plugin runs with your filesystem privileges. The viewer and your app share an origin. The local API checks the host, requesting origin and session token. These checks do not isolate untrusted application code, dependencies, plugins or browser extensions.
 - Captures run in fresh Chromium contexts. External HTTP assets are blocked there. Your live preview still runs your app normally and may use its browser state and network. Do not use production logins, payments or real customer data.
 - The plugin accepts explicit relative JSX and TSX filenames. Symlinks, dependency directories and dynamic classes are outside the write path. A reviewed patch changes only static class strings. A configured interaction check or generator is trusted Node code. Audit it as carefully as your Vite configuration.
