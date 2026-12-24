@@ -45,3 +45,5 @@ For interface changes, check light and dark modes, keyboard navigation, a narrow
 ## Release checklist
 
 Verify the production app contains no viewer API or inspector markers. Inspect the tarball contents and install it in a separate project. Keep private stores, captures, test outputs, credentials and local configuration out of the release. Run `npm publish --dry-run --access public --tag latest` to inspect the proposed release. Only a maintainer with npm access to `@kazu-labs` can publish it.
+
+To prepare a GitHub release, create a draft on the tested main commit with a tag matching the package version (for example, `v0.1.0-alpha.1`). Run **Prepare Repick release** from Actions on that commit. It attaches `repick.tgz` and `SHA256SUMS` to the draft. Review the checksum and test the archive before publishing. The workflow never publishes to npm.

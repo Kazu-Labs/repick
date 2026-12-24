@@ -1,0 +1,37 @@
+name: Prepare Repick release
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Build public npm archive
+        run: |
+          npm ci
+          npm run build
+          archive=$(npm pack --ignore-scripts --silent)
+          mv "$archive" repick.tgz
+          npm publish ./repick.tgz --dry-run --access public --tag latest
+          sha256sum repick.tgz | tee SHA256SUMS
+      - name: Add package and checksum to the matching draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(node -p 'require("./package.json").version')"
+          test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true
+          gh release upload "$tag" repick.tgz SHA256SUMS
