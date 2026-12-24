@@ -1,0 +1,55 @@
+name: Publish Repick to npm
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha256:
+        description: SHA-256 of the tested repick.tgz for the current package version
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency: repick-npm-publish
+
+jobs:
+  publish:
+    if: github.repository == 'Kazu-Labs/repick' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /package.json
+            /.nvmrc
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - name: Verify the public GitHub release
+        env:
+          SHA256: ${{ inputs.sha256 }}
+        run: |
+          [[ "$SHA256" =~ ^[0-9a-f]{64}$ ]]
+          version=$(node -p 'require("./package.json").version')
+          cd "$RUNNER_TEMP"
+          curl --fail --location --silent --show-error --retry 3 \
+            "https://github.com/Kazu-Labs/repick/releases/download/v$version/repick.tgz" -o repick.tgz
+          echo "$SHA256  repick.tgz" | sha256sum --check
+          tar -xOzf repick.tgz package/package.json | jq -e --arg version "$version" \
+            '.name == "@kazu-labs/repick" and .version == $version and .publishConfig.registry == "https://registry.npmjs.org/"'
+      - name: Publish verified archive
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "::error::Set the NPM_TOKEN repository secret before publishing."
+            exit 1
+          fi
+          cd "$RUNNER_TEMP"
+          npm publish ./repick.tgz --ignore-scripts --access public --tag latest --registry=https://registry.npmjs.org/
