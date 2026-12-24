@@ -1,0 +1,37 @@
+# Contributing to Repick
+
+Start with the [Roam demo](README.md#try-it). Useful contributions make it easier to recover a style without losing a newer interaction.
+
+## Local checks
+
+Use Node 24.11+ on the 24 line, npm and Chromium. Install with `npm ci`. Set `CHROMIUM_PATH` or install the browser with `npx playwright-core install chromium` if needed.
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Launch the local demo |
+| `node tests/look.mjs` | Check both themes and Cherry at five widths with the demo running on port 3000 |
+| `npm run format` | Check formatting with Prettier |
+| `npm run check` | Type-check the trip planner and viewer |
+| `npm test` | Build the plugin viewer and run the unit and browser tests |
+| `npm run build` | Build the production travel planner in dist and the separate plugin viewer in ui |
+| `npm pack` | Create a local installable plugin archive |
+
+Browser tests use disposable projects, synthetic data, isolated stores and a temporary local Git repository. Use an environment with symlink support. The Git test creates a local commit only in the disposable project. No tests need a model key.
+
+## Source map
+
+- **trip/** contains the React fixture. **viewer/samples/** contains eight example sources, geometry and screenshots at three widths.
+- **viewer/** hosts the timeline, inspector, Cherry workspace and offline review exporter. **viewer.config.mjs** packages this interface separately from the app.
+- **plugin/source.mjs** identifies JSX elements and replaces one literal at a time. **project.mjs** assembles multi-file proposals and handles branch imports.
+- **plugin/index.mjs** owns Vite integration and local API sessions. **render.mjs** builds temporary previews in Chromium. **store.mjs** owns the history and recovery journal.
+- **tests/** covers selection, validation, exact undo, offline sharing and integration with another Vite app.
+
+## Changing fixtures
+
+Run `node tests/seed.mjs` only in the original synthetic Roam checkout. It starts a private Vite instance and **overwrites the bundled sample sources, images and geometry**. Review every changed file before sharing. Capture the README sequence with `SHOTS=/absolute/path/to/empty-folder npm test`.
+
+For interface changes, check light and dark modes, keyboard navigation, a narrow viewport and a short laptop display. For a write-path change, check exact file bytes and include a failure test that proves the original survives. Use the [report template](.github/ISSUE_TEMPLATE/restore.md) for a small reproducible example. Read [SECURITY.md](SECURITY.md) before reporting an unintended write.
+
+## Release checklist
+
+Verify the production app contains no viewer API or inspector markers. Inspect the tarball contents and install it in a separate project. Keep private stores, captures, test outputs, credentials and local configuration out of the release. The package is deliberately marked private to prevent accidental registry publication. Sharing the source or installing a local tarball does not require registry publication.

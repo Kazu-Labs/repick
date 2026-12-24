@@ -1,0 +1,77 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+:root {
+  font-family: 'Inter Variable', sans-serif;
+  color: #21221f;
+  background: #fff;
+}
+h1,
+.editorial {
+  font-family: 'Lora Variable', serif;
+  letter-spacing: -0.055em;
+}
+button {
+  transition: opacity 0.12s;
+}
+button:hover {
+  opacity: 0.72;
+}
+button:focus-visible {
+  outline: 2px solid #de5c32;
+  outline-offset: 4px;
+}
+.banner {
+  background:
+    linear-gradient(90deg, #061d33a1, transparent 76%),
+    url('./amalfi.webp') center 59% / cover;
+  color: white;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 8%;
+}
+.photo {
+  background-image: url('./stops.webp');
+  background-size: 204% 204%;
+}
+.nav {
+  font-size: 16px;
+  color: #76746c;
+  font-weight: 500;
+  position: relative;
+  height: 100%;
+}
+.nav[aria-current='true'] {
+  color: #23231e;
+}
+.nav[aria-current='true']:after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: currentColor;
+}
+article svg {
+  stroke-width: 1.7;
+}
+label {
+  display: grid;
+  gap: 4px;
+}
+input {
+  padding: 10px 12px;
+  border: 1px solid #d6d4ce;
+  border-radius: 8px;
+}
+@media (max-width: 600px) {
+  .nav {
+    font-size: 13px;
+  }
+  .banner {
+    background-position: center;
+  }
+}

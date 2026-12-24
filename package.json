@@ -1,0 +1,64 @@
+{
+  "name": "@kazu-labs/repick",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 3000 --host 127.0.0.1",
+    "build": "npm run check && vite build && npm run build:viewer",
+    "test": "npm run build:viewer && node --test --test-concurrency=1 tests/*.test.mjs",
+    "check": "tsc --noEmit",
+    "build:viewer": "vite build --config viewer.config.mjs",
+    "prepack": "npm run build:viewer",
+    "format": "prettier --check \"+(plugin|viewer|tests|trip)/*.{mjs,mts,tsx,ts,css}\" *.js *.mjs"
+  },
+  "engines": {
+    "node": "^22.18.0 || >=24.11.0"
+  },
+  "dependencies": {
+    "@babel/parser": "^8.1.9",
+    "diff": "^10.0.1",
+    "playwright-core": "^1.66.1",
+    "postcss": "^8.5.35",
+    "tailwindcss": "^3.4.19",
+    "typescript": "^5.9.3"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3",
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/lora": "^5.3.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^7.3.8"
+  },
+  "license": "MIT",
+  "version": "0.1.0-alpha.1",
+  "description": "Select an element, rewind its style, or mix designs from local React history.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kazu-Labs/repick.git"
+  },
+  "peerDependencies": {
+    "vite": "^7.0.0"
+  },
+  "files": [
+    "plugin",
+    "ui",
+    "THIRD_PARTY.md",
+    "SECURITY.md",
+    "docs/plugin.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./plugin/index.d.mts",
+      "import": "./plugin/index.mjs"
+    },
+    "./openai": {
+      "types": "./plugin/openai.d.mts",
+      "import": "./plugin/openai.mjs"
+    }
+  }
+}

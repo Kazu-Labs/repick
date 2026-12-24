@@ -1,0 +1,110 @@
+# Connect Repick to a Vite project
+
+Use an existing React app with Vite 7, a root base path, and a repeatable fixture that works without a sign-in. Start with a disposable project or keep a backup. Keep the Vite server on loopback.
+
+## Install from source
+
+In the Repick checkout, run `npm ci` and `npm pack`. The pack step builds the viewer and prints a tarball name. In your app, install that local file as a development dependency.
+
+```sh
+npm install -D /path/to/kazu-labs-repick-0.1.0-alpha.1.tgz
+```
+
+Set `CHROMIUM_PATH` if you have a local Chromium executable outside `/usr/bin/chromium`. Alternatively run `npx playwright-core install chromium` in your app.
+
+Add the plugin to your existing Vite configuration. Replace the filenames and route with ones in your project. Keep the rest of your app's plugins.
+
+```ts
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+import repick from '@kazu-labs/repick'
+
+export default defineConfig({
+  plugins: [
+    react(),
+    repick({
+      name: 'Storefront',
+      files: ['src/App.tsx', 'src/Cart.tsx'],
+      route: '/',
+      fixture: 'sample-cart-v1',
+      tailwind: {}, // Only for projects using default Tailwind 3 utilities
+      mask: ['[data-private]'],
+    }),
+  ],
+})
+```
+
+The paths are relative to the Vite project root. Use explicit files, with no globs, symlinks, dependency directories or secrets. The route is a plain local pathname. Remove `tailwind` if the app already serves all the needed CSS. For a custom Tailwind 3 theme, pass the same configuration your project uses. Repick generates preview utilities in memory. Your app must still build them normally from its source after applying.
+
+Give each style you want to combine a stable name.
+
+```tsx
+<button data-rewind-id="Checkout" className="rounded-lg bg-blue-600 px-4 py-2 text-white">
+  Checkout
+</button>
+```
+
+Restart Vite and open the **Repick** URL it prints. Choose **Record**, check the source list, confirm, and wait for a baseline. Change a literal class in your editor. After the new version appears, inspect the button and choose the earlier version. Pause when you finish.
+
+## Checks and boundaries
+
+Add these options inside `repick({ ... })` as appropriate for your fixture.
+
+```ts
+ready: '[data-fixture-ready]',
+tsconfig: 'tsconfig.app.json',
+protect: ['[data-site-header]'],
+async check(page) {
+  await page.getByRole('button', { name: 'Checkout' }).click()
+  await page.getByRole('heading', { name: 'Review order' }).waitFor()
+},
+```
+
+- **ready** waits for the first match to become visible. Recordings have an eight-second settle budget. Serve assets locally, use deterministic fixture data and avoid animation. Use a fresh fixture name after incompatible data changes.
+- **check** receives a fresh Playwright page. Throw on failure. Use a test-only interaction without real purchases, writes or emails. Each reviewed width runs separately.
+- **protect** requires a unique selector for each protected region. Repick compares its bounds and screenshot bytes with the baseline. A change blocks the edit. Use stable regions without clocks or random data.
+- **mask** hides matching regions in saved screenshots. Text fields are masked by default. Masking never redacts source code. Avoid sensitive fixtures entirely.
+- **tsconfig** defaults to the project root's tsconfig.json. Missing coverage and unchecked JSX are labeled unverified.
+- **data-rewind-id** identifies a style slot. Use a unique stable string per definition. Keep names consistent between branches. Rewind can match unambiguous unnamed nodes by syntax path. Cherry requires names. The `data-rw` attribute is reserved.
+
+## Sources for Cherry
+
+Use two recorded versions, or choose **Add source** to import styles from a local branch. Branch import reads the allowlisted files with Git and matches literal classes by slot. Both candidates run with the current application code, data and event handlers. A branch with different dependencies or routes cannot replace them. The three canvases are interactive iframes. Review rebuilds the selected changes from source in isolated browser contexts.
+
+A project can supply a trusted `generate` callback. The example below exercises the adapter locally, without an AI provider. Replace the body with your own authorized generator to use a model. Each run receives a brief, a zero-based index and named slot keys with their existing classes. Return only the changed keys. Unrecognized slots and unsupported strings are rejected.
+
+```ts
+async generate({ slots, index }) {
+  const button = slots.find(s => s.slot === 'Checkout')
+  if (!button) throw Error('Add the Checkout slot first')
+  const shape = ['rounded-full', 'rounded-none', 'rounded-xl'][index]
+  return { [button.key]: shape + ' bg-blue-600 px-4 py-2 text-white' }
+},
+```
+
+The UI allows 1–3 runs per request. Runs may execute concurrently. A failed run leaves successful alternatives available. Repick does not enforce a dollar budget. Set spending limits with your provider. No brief is stored by Repick. Callbacks run as trusted server code and can transmit data.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| Empty timeline | Confirm recording, the selected width, route, and fixture. No Git history is automatically imported. |
+| No selectable targets | The module must render a visible intrinsic element on the configured route. Select the right file and restart Vite. |
+| Read-only target | Use one literal className and a stable ID. Pick the definition, never one runtime occurrence. |
+| Missing style rule | Check the app stylesheet or pass matching Tailwind 3 settings. Older classes may no longer exist in your theme. |
+| Stale review | Keep your edits, return to the selection and review again. A previously reviewed patch can still be downloaded in Cherry. |
+| Browser unavailable | Install Chromium for the project's Playwright version or set CHROMIUM_PATH, then restart Vite. |
+
+See [the typed option contract](../plugin/index.d.mts) and [the multi-file integration test](../tests/plugin.test.mjs).
+
+## Optional OpenAI adapter
+
+To enable the built-in Responses API adapter, add this import in your Vite configuration.
+
+```ts
+import { openaiStyles } from '@kazu-labs/repick/openai'
+```
+
+Add `generate: openaiStyles()` inside your existing Repick options. Set `OPENAI_API_KEY` in the **server process environment** and restart Vite. Never put a key in the source or in a variable prefixed with `VITE_`. The default model is `gpt-4.1-mini`. Use `openaiStyles({ model: 'your-model-id' })` for a Responses API model with structured output support.
+
+Choose **Cherry → Add source**. Review the brief and run count before clicking Generate. Each run makes one request with the design instructions, your brief, the alternative number and slot keys, names and class strings. The adapter requests `store: false`, uses a 60-second timeout and limits output to 1,600 tokens per request. Provider billing and data policies still apply. It sends no screenshot or project file. Remove the adapter to disable generation. Standard Rewind and manual Cherry remain available offline.
