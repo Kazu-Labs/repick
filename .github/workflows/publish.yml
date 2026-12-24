@@ -3,6 +3,10 @@ name: Publish Repick to npm
 on:
   workflow_dispatch:
     inputs:
+      verify_only:
+        description: Check the npm release without publishing again
+        type: boolean
+        default: false
       sha256:
         description: SHA-256 of the tested repick.tgz for the current package version
         required: true
@@ -44,6 +48,7 @@ jobs:
           tar -xOzf repick.tgz package/package.json | jq -e --arg version "$version" \
             '.name == "@kazu-labs/repick" and .version == $version and .publishConfig.registry == "https://registry.npmjs.org/"'
       - name: Publish verified archive
+        if: ${{ !inputs.verify_only }}
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
@@ -69,4 +74,31 @@ jobs:
               echo "::error::npm publish failed. Check the npm error in the publish step."
             fi
             exit 1
+          fi
+      - name: Verify public npm download
+        id: download
+        run: |
+          cd "$(mktemp -d)"
+          for attempt in {1..6}; do
+            if archive=$(npm pack @kazu-labs/repick@latest --ignore-scripts --silent --prefer-online \
+              --fetch-retries=0 --userconfig=/dev/null --registry=https://registry.npmjs.org/) &&
+              cmp "$RUNNER_TEMP/repick.tgz" "$archive"; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 6 ]; then sleep 10; fi
+          done
+          echo "::error::The public npm latest tag does not yet serve the verified archive."
+          exit 1
+      - name: Check for pending npm approval
+        if: failure() && steps.download.outcome == 'failure'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          if ! npm stage list @kazu-labs/repick --json > "$RUNNER_TEMP/stages.json"; then
+            echo "::warning::Could not check npm staging status."
+          elif jq -e --arg v "$version" 'any(.[]; .version == $v)' "$RUNNER_TEMP/stages.json" >/dev/null; then
+            echo "::warning::This version is staged. Check npm for a pending approval before retrying."
+          else
+            echo "::notice::No matching version is staged. Check registry propagation and the latest tag."
           fi
