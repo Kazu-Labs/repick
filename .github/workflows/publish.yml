@@ -51,5 +51,22 @@ jobs:
             echo "::error::Set the NPM_TOKEN repository secret before publishing."
             exit 1
           fi
-          cd "$RUNNER_TEMP"
-          npm publish ./repick.tgz --ignore-scripts --access public --tag latest --registry=https://registry.npmjs.org/
+          if ! npm whoami --registry=https://registry.npmjs.org/ >/dev/null; then
+            echo "::error::npm could not authenticate NPM_TOKEN. Check the token and any IP restrictions."
+            exit 1
+          fi
+          set -o pipefail
+          log="$RUNNER_TEMP/publish.log"
+          if ! npm publish "$RUNNER_TEMP/repick.tgz" --ignore-scripts --access public --tag latest \
+            --registry=https://registry.npmjs.org/ 2>&1 | tee "$log"; then
+            if grep -qi 'two-factor authentication\|bypass 2fa' "$log"; then
+              echo "::error::npm requires a granular publish token with Bypass 2FA enabled."
+            elif grep -qi 'scope not found' "$log"; then
+              echo "::error::The @kazu-labs scope was not found on npm."
+            elif grep -q 'E40[34]' "$log"; then
+              echo "::error::npm denied publication. Check write access to the @kazu-labs scope and the npm organization."
+            else
+              echo "::error::npm publish failed. Check the npm error in the publish step."
+            fi
+            exit 1
+          fi
