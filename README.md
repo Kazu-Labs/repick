@@ -3,6 +3,10 @@
 <p align="center"><strong>Visual history for React and Vite. Bring back the style you liked and keep the code that works.</strong></p>
 
 <p align="center">
+  <a href="https://github.com/Kazu-Labs/repick/actions/workflows/checks.yml?query=branch%3Amain"><img src="https://github.com/Kazu-Labs/repick/actions/workflows/checks.yml/badge.svg?branch=main" alt="Repick checks on main"></a>
+</p>
+
+<p align="center">
   <a href="#try-it">Try the demo</a> ·
   <a href="docs/plugin.md">Connect your app</a> ·
   <a href="#mix-two-designs">Mix two designs</a> ·

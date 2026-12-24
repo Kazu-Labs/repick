@@ -26,7 +26,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run format
-      - run: npx playwright-core install --with-deps chromium
+      - name: Set up browser tests
+        run: |
+          if browser=$(command -v google-chrome); then
+            "$browser" --version
+            echo "CHROMIUM_PATH=$browser" >> "$GITHUB_ENV"
+          else
+            npx playwright-core install --with-deps --only-shell chromium
+          fi
       - run: npm run build
       - run: npm test
       - name: Check production isolation
@@ -39,14 +46,28 @@ jobs:
           fi
       - name: Check plugin package
         run: |
-          npm pack --ignore-scripts --json > "$RUNNER_TEMP/package.json"
+          npm pack --ignore-scripts --json > "$RUNNER_TEMP/repick-pack.json"
           node --input-type=module <<'JS'
           import { readFileSync } from 'node:fs'
           import assert from 'node:assert/strict'
-          const [pkg] = JSON.parse(readFileSync(process.env.RUNNER_TEMP + '/package.json'))
+          const [pkg] = JSON.parse(readFileSync(process.env.RUNNER_TEMP + '/repick-pack.json'))
           const files = pkg.files.map(f => f.path)
           for (const file of ['plugin/index.mjs', 'plugin/index.d.mts', 'plugin/openai.mjs', 'ui/viewer/index.html', 'LICENSE']) {
             assert(files.includes(file), 'Missing ' + file)
           }
           assert(!files.some(file => /^(trip|viewer|tests|dist|\.repick)\//.test(file)))
           JS
+      - name: Test the tarball in a separate React app
+        run: |
+          app=$(mktemp -d "$RUNNER_TEMP/repick-app-XXXXXX")
+          cp tests/plugin.test.mjs "$app/"
+          node --input-type=module > "$app/package.json" <<'JS'
+          import { readFileSync } from 'node:fs'
+          const { packages } = JSON.parse(readFileSync('package-lock.json'))
+          const deps = ['react', 'react-dom', 'vite', '@vitejs/plugin-react', 'playwright-core']
+          const dependencies = Object.fromEntries(deps.map(name => [name, packages['node_modules/' + name].version]))
+          console.log(JSON.stringify({ private: true, type: 'module', dependencies }))
+          JS
+          cd "$app"
+          npm install --no-audit --no-fund --ignore-scripts "$GITHUB_WORKSPACE"/kazu-labs-repick-*.tgz
+          node --test plugin.test.mjs
