@@ -2,7 +2,7 @@
 
 Run `npx @kazu-labs/repick@latest` in the folder you want to track. All examples use that folder as the project root. Keep it consistent between the dashboard, agents and terminal commands. The dashboard never starts your app. The web viewer is available separately with `--web`.
 
-For prompt undo, experiments, editor integration, keyboard search and optional pre-apply checks, see [prompt history](prompts.md). For the 0.4 source build use `node /absolute/path/to/repick/plugin/cli.mjs` after running `npm ci && npm run build:viewer` in the checkout.
+For prompt undo, experiments, editor integration, keyboard search and optional pre-apply checks, see [prompt history](prompts.md).
 
 ## Capture scope
 
@@ -66,7 +66,7 @@ These commands save the eligible files from the start of the run alongside the r
 For Claude Code, Codex, Cursor, GitHub Copilot and other tools, the simplest option is to use the dashboard or `watch` in the background. No editor plugin is needed. If your client supports command hooks, run the following from your project folder before an edit. It creates an automatic version only if files changed. For unattended hooks pin a version you trust.
 
 ```sh
-npx --yes @kazu-labs/repick@0.3.0-alpha.1 hook "Before agent edit"
+npx --yes @kazu-labs/repick@0.4.0-alpha.1 hook "Before agent edit"
 ```
 
 For a client that supports Model Context Protocol over stdio, configure this command and argument array. Replace the absolute path with your trusted project directory. The configuration wrapper varies by client.
@@ -76,7 +76,7 @@ For a client that supports Model Context Protocol over stdio, configure this com
   "mcpServers": {
     "repick": {
       "command": "npx",
-      "args": ["--yes", "@kazu-labs/repick@0.3.0-alpha.1", "mcp", "/absolute/project/path"]
+      "args": ["--yes", "@kazu-labs/repick@0.4.0-alpha.1", "mcp", "/absolute/project/path"]
     }
   }
 }

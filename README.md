@@ -8,6 +8,7 @@
 
 <p align="center">
   <a href="#install">Install</a> ·
+  <a href="https://www.npmjs.com/package/@kazu-labs/repick">npm</a> ·
   <a href="#undo-a-prompt">Undo a prompt</a> ·
   <a href="#your-first-restore">First restore</a> ·
   <a href="#compare-results">Compare results</a> ·
@@ -16,7 +17,7 @@
   <a href="https://github.com/Kazu-Labs/repick/blob/main/CONTRIBUTING.md">Contribute</a>
 </p>
 
-Your coding agent fixed the cart but changed the free shipping threshold. You never committed the old version. With recording on, you can bring back the shipping function and keep the new cart logic.
+Your coding agent fixed the cart but changed the free shipping threshold. You never committed the old version. Start a prompt in Repick before the agent edits your files. Then bring back just the shipping function and keep the new cart logic.
 
 ## Install
 
@@ -26,7 +27,11 @@ From a trusted project folder, run one command with Node.js 24.11+ and npm.
 npx @kazu-labs/repick@latest
 ```
 
-Open the **Repick** link in your terminal. Works in a plain folder with no Git repository, project dependencies, account or API key. Press **Ctrl+C** to stop. Use the scoped package above. The unscoped package belongs to a different project.
+If npm asks to install `@kazu-labs/repick`, press **Enter**. Open the **Repick** link printed in your terminal. Check **Capture scope** before saving a checkpoint. Press **Ctrl+C** to stop.
+
+Repick works in a plain folder without Git, project dependencies, an account or an API key. Use the scoped package above. The unscoped package belongs to a different project.
+
+**Want to try it without touching your project?** Run `npx @kazu-labs/repick@latest demo` to practice a restore with sample code, or [watch the 30-second walkthrough](https://github.com/Kazu-Labs/repick/releases/download/v0.4.0-alpha.1/walkthrough.mp4).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Kazu-Labs/repick/main/docs/code-dark.png">
@@ -37,14 +42,6 @@ Open the **Repick** link in your terminal. Works in a plain folder with no Git r
 
 ## Undo a prompt
 
-**0.4 preview.** From this checkout, run `npm ci && npm run build:viewer` once. Run `node /absolute/path/to/repick/plugin/cli.mjs` in your project. For a practice session with synthetic data, run `npm run demo` from this checkout. The npm command above follows the published release.
-
-If you downloaded the 0.4 preview package, run this in your project with the path to the archive.
-
-```sh
-npx --yes --package="$HOME/Downloads/kazu-labs-repick-0.4.0-alpha.1.tgz" -- repick
-```
-
 1. Click **Start prompt** and give it a short label before asking an agent to edit your project.
 2. Click **Finish prompt** when the agent stops. Repick records all saved changes during the interval. Work in one agent session at a time per folder.
 3. Open **Undo prompts**, select the turns to reverse, and uncheck files you want to keep. Repick preserves non-overlapping later edits when it can and flags conflicts.
@@ -52,7 +49,7 @@ npx --yes --package="$HOME/Downloads/kazu-labs-repick-0.4.0-alpha.1.tgz" -- repi
 
 Press **⌘K** or **Ctrl+K** to search actions and local history. Try `before I changed pricing` or `last passing`. Search uses local keywords, labels and file paths. **Replay** creates a GIF, an offline review or a two-option blind vote. Inspect every frame for sensitive data.
 
-[30-second walkthrough](site/walkthrough.mp4) · [Examples](examples/README.md) · [Prompt hooks and experiments](docs/prompts.md) · [VS Code and Cursor](editor/README.md) · [Roadmap](ROADMAP.md)
+[Examples](https://github.com/Kazu-Labs/repick/blob/main/examples/README.md) · [Prompt hooks and experiments](https://github.com/Kazu-Labs/repick/blob/main/docs/prompts.md) · [VS Code and Cursor](https://github.com/Kazu-Labs/repick/blob/main/editor/README.md) · [Roadmap](https://github.com/Kazu-Labs/repick/blob/main/ROADMAP.md)
 
 ## Your first restore
 
@@ -65,7 +62,7 @@ Press **⌘K** or **Ctrl+K** to search actions and local history. Try `before I 
 | --- | --- |
 | Any eligible UTF-8 source, config or document | Files, deleted files and changed groups of lines |
 | Python, JavaScript and TypeScript | Recognized named functions and methods |
-| Go, Rust, Java and Swift in 0.4 | Named functions and methods with optional native parsers |
+| Go, Rust, Java and Swift | Named functions and methods with optional native parsers |
 | Jupyter notebooks | Cells with matching unique IDs, including saved outputs |
 | Backend, CLI and test projects | Terminal output, local HTTP responses, exit status and elapsed time |
 | Mobile apps and charts | Source changes plus side-by-side imported screenshots |
@@ -84,11 +81,13 @@ npx @kazu-labs/repick@latest probe http://localhost:3000/health
 npx @kazu-labs/repick@latest image screenshot.png
 ```
 
+**Last passing** shows successful test runs where eligible files matched at the start and finish. Check which command passed and rerun your tests after restoring.
+
 Only run trusted programs and safe local GET routes. Screenshots and output are stored as supplied. Repick does not start a simulator, run notebook cells or deploy infrastructure.
 
 ## Coding agents
 
-The 0.4 preview includes lifecycle hooks for clients that expose prompt start and stop events, a command wrapper, background recording and isolated experiment folders. [Read the setup guide](docs/prompts.md). The [adapter SDK](docs/adapters.md) lets trusted launchers register more language readers.
+Repick includes lifecycle hooks for clients that expose prompt start and stop events, a command wrapper, background recording and isolated experiment folders. [Read the setup guide](https://github.com/Kazu-Labs/repick/blob/main/docs/prompts.md). The [adapter SDK](https://github.com/Kazu-Labs/repick/blob/main/docs/adapters.md) lets trusted launchers register more language readers.
 
 Record while using any editor or agent. For explicit checkpoints, ask your agent to run these commands before and after a change. Replace `1` with the checkpoint number.
 

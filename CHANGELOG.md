@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0-alpha.1 — preview
+## 0.4.0-alpha.1
 
 - Capture agent turns with manual controls, a CLI wrapper or local hooks. Review a multi-prompt undo, retain unrelated edits and inspect conflicts.
 - Find stable passing tests, check dependency warnings, test proposals on private copies and compare experiments or recent Git commits.
