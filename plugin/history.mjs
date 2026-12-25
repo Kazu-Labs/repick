@@ -1,3 +1,5 @@
+import { timeline, describe } from './timeline.mjs'
+import { warnings } from './adapters.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { basename } from 'node:path'
 import { realpathSync } from 'node:fs'
@@ -30,9 +32,13 @@ export function history(folder = process.cwd()) {
   db.exec(`PRAGMA busy_timeout=4000;
     CREATE TABLE IF NOT EXISTS blobs(hash TEXT PRIMARY KEY, body BLOB);
     CREATE TABLE IF NOT EXISTS versions(id INTEGER PRIMARY KEY AUTOINCREMENT, created INTEGER,label TEXT,ref TEXT, manifest TEXT,kind TEXT,result TEXT);
+    CREATE TABLE IF NOT EXISTS preferences(name TEXT PRIMARY KEY,data TEXT);
+    CREATE TABLE IF NOT EXISTS details(id INTEGER PRIMARY KEY,data TEXT);
+    CREATE TRIGGER IF NOT EXISTS purge AFTER DELETE ON versions BEGIN DELETE FROM details WHERE id=old.id; END;
     CREATE TABLE IF NOT EXISTS recovery(id INTEGER PRIMARY KEY AUTOINCREMENT, state TEXT, payload TEXT);`)
   const query = (sql) => db.prepare(sql)
   function locked(run) {
+    if (db.isTransaction) return run()
     db.exec('BEGIN IMMEDIATE')
     try {
       const result = run()
@@ -43,7 +49,12 @@ export function history(folder = process.cwd()) {
       throw e
     }
   }
-  const list = () => query('SELECT id,created,label,ref,kind FROM versions ORDER BY id DESC').all()
+  const list = () =>
+    query(
+      'SELECT id,created,label,ref,kind,data AS meta FROM versions LEFT JOIN details USING(id) ORDER BY id DESC',
+    )
+      .all()
+      .map(({ meta, ...v }) => ({ ...v, ...JSON.parse(meta || '{}') }))
   function version(id) {
     if (!Number.isSafeInteger(id)) throw Error('Choose a saved version.')
     const v = query('SELECT * FROM versions WHERE id=?').get(id)
@@ -68,15 +79,24 @@ export function history(folder = process.cwd()) {
   function remove(id) {
     return locked(() => {
       version(id)
+      if (
+        activity.activity()?.before === id ||
+        query("SELECT id FROM details WHERE json_extract(data,'$.before')=?").get(id)
+      )
+        throw Error(
+          'Keep the safety checkpoint until the prompt is closed and its result is deleted.',
+        )
       query('DELETE FROM versions WHERE id=?').run(id)
       collect()
     })
   }
-  function save(label = '', kind = 'checkpoint', result = null, snapshot = current()) {
+  function save(label = '', kind = 'checkpoint', result = null, snapshot = current(), meta = {}) {
     const manifest = JSON.stringify([...snapshot.files])
     return locked(() => {
       const latest = query('SELECT manifest FROM versions ORDER BY id DESC LIMIT 1').get()
       if (kind === 'auto' && manifest === latest?.manifest) return null
+      const previous = latest ? new Map(JSON.parse(latest.manifest)) : new Map()
+      const info = meta.paths ? meta : describe(previous, snapshot.files)
       const put = query('INSERT OR IGNORE INTO blobs VALUES(?,?)')
       for (const { hash, text } of snapshot.rows.values()) put.run(hash, Buffer.from(text))
       const id = query(
@@ -89,17 +109,22 @@ export function history(folder = process.cwd()) {
         kind,
         JSON.stringify(result),
       ).lastInsertRowid
+      query('INSERT INTO details VALUES(?,?)').run(
+        id,
+        JSON.stringify({ ...meta, summary: info.summary, paths: info.paths.slice(0, 100) }),
+      )
+      const { keep, mb } = settings()
       if (
         query(
-          "DELETE FROM versions WHERE id IN (SELECT id FROM versions WHERE kind='auto' ORDER BY id DESC LIMIT -1 OFFSET 300)",
-        ).run().changes
+          "DELETE FROM versions WHERE id IN (SELECT id FROM versions WHERE kind='auto' ORDER BY id DESC LIMIT -1 OFFSET ?)",
+        ).run(keep).changes
       )
         collect()
       const bytes = () =>
         query(
           'SELECT (page_count-freelist_count)*page_size AS n FROM pragma_page_count,pragma_freelist_count,pragma_page_size',
         ).get().n
-      while (bytes() > 500 * 1024 * 1024) {
+      while (bytes() > mb * 1024 * 1024) {
         if (
           !query(
             "DELETE FROM versions WHERE id=(SELECT min(id) FROM versions WHERE kind='auto' AND id!=?)",
@@ -160,34 +185,43 @@ export function history(folder = process.cwd()) {
       groups = new Map(),
       cache = new Map(),
       available = new Map()
-    for (const { name, id, key, stamp } of picks) {
+    for (const { name, id, key, stamp, ids } of picks) {
       if (typeof name !== 'string' || /(^|\/)\.(gitignore|repickignore)$/.test(name))
         throw Error('Ignore rules are read-only.')
       if (!cache.has(id)) cache.set(id, version(id))
       const source = cache.get(id)
-      const old = get(source, name),
-        now = get(live, name)
+      const now = get(live, name)
+      let old = get(source, name)
+      if (key === 'rewind') {
+        const k = 'turns/' + JSON.stringify(ids)
+        if (!cache.has(k)) cache.set(k, activity.turns(ids))
+        old = activity.rewind(name, now, cache.get(k))
+      }
       if (hash(now) !== stamp) throw Error(stale)
       if (equal(old, now)) throw Error('Nothing to restore.')
       check(root, name, now)
       const ref = id + '/' + name
-      if (key !== 'file' && !available.has(ref)) available.set(ref, segments(name, now, old))
+      if (key !== 'rewind' && key !== 'file' && !available.has(ref))
+        available.set(ref, segments(name, now, old))
       const edit =
-        key === 'file'
+        key === 'file' || key === 'rewind'
           ? { whole: true, file: old }
           : available.get(ref).find((e) => hash([e.start, e.end, e.value]) === key)
       if (!edit) throw Error('Unknown selection. Compare again.')
-      if (!groups.has(name)) groups.set(name, { now, edits: [] })
+      if (!groups.has(name)) groups.set(name, { now, edits: [], inputs: new Map() })
+      if (old && !edit.whole) groups.get(name).inputs.set(id, old.text)
       groups.get(name).edits.push(edit)
     }
     const changes = []
     let size = 0
-    for (const [name, { now, edits }] of groups) {
+    for (const [name, { now, edits, inputs }] of groups) {
       const after = combine(name, now, edits)
       size += Buffer.byteLength(now?.text || '') + Buffer.byteLength(after?.text || '')
       if (size > 12 * 1024 * 1024)
         throw Error('Review smaller batches of changes (12 MiB maximum).')
-      changes.push({ name, before: now, after })
+      const change = { name, before: now, after }
+      Object.defineProperty(change, 'inputs', { value: [...inputs.values()] })
+      changes.push(change)
     }
     return changes
   }
@@ -200,8 +234,13 @@ export function history(folder = process.cwd()) {
   }
   function review(picks) {
     const changes = plan(picks)
+    const snapshot = current()
+    const stamp = hash([changes, last()?.id, [...snapshot.files]])
+    const validation = activity.setting('validation')
     return {
-      stamp: hash([changes, last()?.id]),
+      stamp,
+      warnings: warnings(changes, snapshot.files),
+      validation: validation?.stamp === stamp ? validation : null,
       changes: changes.map((c) => ({
         ...c,
         diff: patch(c.name, c.before?.text || '', c.after?.text || ''),
@@ -213,7 +252,10 @@ export function history(folder = process.cwd()) {
     const id = locked(() => {
       if (last()?.state === 'Pending') throw Error('Recover the interrupted restore first.')
       const changes = plan(picks)
-      if (hash([changes, last()?.id]) !== stamp) throw Error(stale)
+      if (hash([changes, last()?.id, [...current().files]]) !== stamp) throw Error(stale)
+      const validation = activity.setting('validation')
+      if (validation?.stamp === stamp && validation.status !== 0)
+        throw Error('Validation failed. Rerun the checks or change the selection.')
       db.exec('DELETE FROM recovery')
       return query("INSERT INTO recovery(state,payload) VALUES('Pending',?)").run(
         JSON.stringify(changes),
@@ -247,7 +289,33 @@ export function history(folder = process.cwd()) {
       db.exec('DELETE FROM recovery')
     })
   }
+  const activity = timeline({ query, locked, version, get, current, save, hash, check, root })
+  function settings(next) {
+    if (next) {
+      const { mb, keep, interval, privatePaths } = next
+      if (
+        !Number.isInteger(mb) ||
+        mb < 50 ||
+        mb > 4096 ||
+        !Number.isInteger(keep) ||
+        keep < 1 ||
+        keep > 2000 ||
+        !Number.isInteger(interval) ||
+        interval < 1 ||
+        interval > 120 ||
+        typeof privatePaths !== 'boolean'
+      )
+        throw Error('Invalid recording settings.')
+      activity.set('settings', { mb, keep, interval, privatePaths })
+    }
+    return activity.setting('settings', { mb: 500, keep: 300, interval: 2, privatePaths: false })
+  }
   return {
+    ...activity,
+    settings,
+    version,
+    get,
+    locked,
     name: basename(root),
     root,
     list,
@@ -260,6 +328,8 @@ export function history(folder = process.cwd()) {
     undo,
     recovery,
     backup: () => JSON.parse(last()?.payload || '[]'),
-    close: () => db.close(),
+    close: () => {
+      if (db.isOpen) db.close()
+    },
   }
 }

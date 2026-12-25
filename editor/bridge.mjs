@@ -1,0 +1,22 @@
+import { history } from '../plugin/history.mjs'
+import { dashboard } from '../plugin/code-server.mjs'
+const h = history()
+const [op, arg, name] = process.argv.slice(2)
+if (op === 'open') {
+  await dashboard(h)
+  process.stdin.resume()
+  process.stdin.once('end', () => process.exit(0))
+} else {
+  try {
+    const action = {
+      checkpoint: () => h.save(arg),
+      begin: () => h.begin(arg, 'Editor', 'editor'),
+      end: () => h.end(),
+      list: () => h.list().map(({ id, label }) => ({ id, label })),
+      diff: () => h.compare(+arg, 0, name).old?.text || '',
+    }
+    console.log(JSON.stringify(action[op]()))
+  } finally {
+    h.close()
+  }
+}

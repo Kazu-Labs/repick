@@ -46,6 +46,14 @@ Run `node tests/seed.mjs` only in the original synthetic Roam checkout. It start
 
 For interface changes, check light and dark modes, keyboard navigation, a narrow viewport and a short laptop display. For a write-path change, check exact file bytes and include a failure test that proves the original survives. Use the [report template](https://github.com/Kazu-Labs/repick/issues/new/choose) for a small reproducible example. Read [SECURITY.md](SECURITY.md) before reporting an unintended write.
 
+## Prompt history and integrations
+
+- `plugin/timeline.mjs` handles captured turns and reversing edits. `plugin/workspaces.mjs` manages experiment copies, Git overlays, hooks, recent projects and the optional background recorder.
+- `viewer/Studio.tsx` and `viewer/Replay.tsx` implement search, recovery and offline exports. `site/` contains the standalone practice session. Run `npm run demo` to try it.
+- [Contribute an adapter](docs/adapters.md) or add a small [example](examples/README.md). Test fresh and existing databases and make sure stale changes or excluded files cannot be overwritten.
+- Use `npm run benchmark -- 5000` to exercise the file cap. Desktop compatibility checks run on Linux, macOS and Windows in CI. Measure changes on comparable hardware.
+- `npm run build:editor` creates an installable VSIX in `dist/editor/`. It runs the pinned VS Code packaging tool via npm. `node scripts/walkthrough.mjs` refreshes the walkthrough using the built viewer, Chromium, FFmpeg and a temporary fixture. Check both artifacts before distributing them.
+
 ## Release checklist
 
 Verify the production app contains no viewer API or inspector markers. Inspect the tarball contents and install it in a separate project. Keep private stores, captures, test outputs, credentials and local configuration out of the release. Run `npm publish --dry-run --access public --tag latest` to inspect the proposed release. Only a maintainer with npm access to `@kazu-labs` can publish it.

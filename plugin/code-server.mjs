@@ -1,3 +1,4 @@
+import { remember, recents, commits, importCommit, service } from './workspaces.mjs'
 import { createServer } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -33,15 +34,19 @@ export function recorder(h, headless = false) {
         }
         pause()
       }
-    }, 2000)
+    }, h.settings().interval * 1000)
   }
   return { start, pause, status: () => ({ recording: !!timer, notice }) }
 }
 export async function dashboard(h) {
+  remember(h)
   const token = randomUUID()
   const clock = recorder(h)
   const state = () => ({
     name: h.name,
+    activePrompt: h.activity(),
+    settings: h.settings(),
+    background: !!service(h),
     versions: h.list(),
     recovery: h.recovery(),
     ...clock.status(),
@@ -52,6 +57,34 @@ export async function dashboard(h) {
         return { token, ...state() }
       case 'state':
         return state()
+      case 'begin':
+        h.begin(data.label)
+        break
+      case 'end':
+        h.end()
+        break
+      case 'suggest':
+        return h.suggest(data.ids, data.restore)
+      case 'projects':
+        return recents(h)
+      case 'commits':
+        return commits(h)
+      case 'import':
+        importCommit(h, data.oid)
+        break
+      case 'preferences': {
+        if (clock.status().recording || service(h))
+          throw Error('Pause recording and stop the background recorder before changing settings.')
+        h.settings(data)
+        remember(h)
+        break
+      }
+      case 'stage': {
+        const { stamp } = h.review(data.picks)
+        if (stamp !== data.stamp) throw Error('Files changed. Refresh the review.')
+        h.set('staged', { picks: data.picks, stamp })
+        return { stamp }
+      }
       case 'compare':
         return h.compare(data.id, data.target, data.name)
       case 'review':

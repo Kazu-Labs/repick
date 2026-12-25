@@ -1,3 +1,5 @@
+import { Studio, titles, search as lookup, type Version, type Pick, type Settings } from './Studio'
+import { Command, Undo, ShieldCheck } from 'lucide-react'
 import { useState, useEffect, useRef, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -32,10 +34,12 @@ import '@fontsource-variable/inter'
 import logo from './icon.svg'
 import './code.css'
 
-type Version = { id: number; created: number; label: string; ref: string; kind: string }
 type State = {
   name: string
   versions: Version[]
+  activePrompt?: { title: string }
+  background: boolean
+  settings: Settings
   recording: boolean
   notice: string
   recovery?: { id: number; names: string[]; state: string }
@@ -56,8 +60,9 @@ type Detail = {
   stamp: string
   choices: { key: string; label: string; line: number }[]
 }
-type Pick = { name: string; id: number; key: string; stamp: string; label: string }
 type Review = {
+  warnings: string[]
+  validation?: { status: number; program: string }
   stamp: string
   changes: { name: string; before: Source; after: Source; diff: string }[]
 }
@@ -207,6 +212,18 @@ function App() {
   const [picks, setPicks] = useState<Pick[]>([])
   const [review, setReview] = useState<Review>()
   const [modal, setModal] = useState('')
+  const [query, findVersion] = useState('')
+  const [staged, stage] = useState(false)
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault()
+        if (!document.querySelector('dialog')) setModal('commands')
+      }
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [])
   const [scope, setScope] = useState<Summary>()
   useEffect(() => {
     setScope(undefined)
@@ -300,6 +317,7 @@ function App() {
   function close() {
     setModal('')
     setReview(undefined)
+    stage(false)
     warn('')
   }
   async function act(action: string, data: unknown = {}) {
@@ -308,8 +326,16 @@ function App() {
     warn('')
     try {
       if (action === 'review') {
-        setReview(await api<Review>('review', { picks }))
+        setReview(
+          await api<Review>(
+            'review',
+            typeof data === 'object' && data && 'picks' in data ? data : { picks },
+          ),
+        )
         setModal('review')
+      } else if (action === 'stage') {
+        await api('stage', { picks, stamp: review?.stamp })
+        stage(true)
       } else if (action === 'backup') {
         const a = document.createElement('a')
         a.href = URL.createObjectURL(
@@ -321,7 +347,7 @@ function App() {
       } else {
         const next = await api<State>(action, data)
         setState(next)
-        if (['checkpoint', 'start', 'remove'].includes(action)) {
+        if (['checkpoint', 'start', 'remove', 'import', 'begin', 'end'].includes(action)) {
           select(next.versions[0]?.id || 0)
           setTarget(0)
           reset()
@@ -344,7 +370,9 @@ function App() {
     const keep = picks.filter(
       (p) =>
         p.name !== name ||
-        (!exists ? key !== 'file' && p.key !== 'file' : p.key !== key || p.id !== id),
+        (!exists
+          ? key !== 'file' && p.key !== 'file' && p.key !== 'rewind'
+          : p.key !== key || p.id !== id),
     )
     setPicks(exists ? keep : [...keep, { name, id, key, stamp: detail.stamp, label: title }])
   }
@@ -412,6 +440,13 @@ function App() {
   const recovery = state.recovery
   const stop = () => act(state.recording ? 'pause' : 'start')
   const enabled = summary && selection === context
+  function jump(i: number, t = 0) {
+    select(i)
+    setTarget(t)
+    findVersion('')
+    reset()
+    close()
+  }
   const actions = (
     <>
       <button
@@ -441,6 +476,15 @@ function App() {
           <small>{[...stacks].slice(0, 3).join(' · ')}</small>
         </div>
         <button
+          aria-label="Quick actions"
+          title="Quick actions (Ctrl or ⌘ K)"
+          className="quick border"
+          onClick={() => setModal('commands')}
+        >
+          <Command />
+          <span>Actions</span>
+        </button>
+        <button
           aria-label="Guide"
           title="Commands and integrations"
           onClick={() => setModal('guide')}
@@ -466,9 +510,20 @@ function App() {
             <History />
             Timeline <small>{versions.length}</small>
           </h3>
+          {!!versions.length && (
+            <label className="finder timelineSearch">
+              <Search />
+              <input
+                aria-label="Search history"
+                placeholder="Search history"
+                value={query}
+                onChange={(e) => findVersion(e.target.value)}
+              />
+            </label>
+          )}
           {!versions.length && <p>Your checkpoints and recorded edits will appear here.</p>}
           <div className="timeline">
-            {versions.map((v) => (
+            {lookup(versions, query).map((v) => (
               <button
                 key={v.id}
                 className={v.id === id ? 'active' : ''}
@@ -481,11 +536,18 @@ function App() {
                   }
                 }}
               >
-                <Icon kind={v.kind} />
+                {v.passed ? (
+                  <ShieldCheck className="Added" />
+                ) : v.kind === 'prompt' ? (
+                  <Undo />
+                ) : (
+                  <Icon kind={v.kind} />
+                )}
                 <div>
                   <strong>{v.label}</strong>
                   <small>
-                    #{v.id} · {time(v.created)}
+                    #{v.id} · {v.agent || time(v.created)}
+                    {v.passed ? ' · Passed' : ''}
                   </small>
                 </div>
               </button>
@@ -494,7 +556,11 @@ function App() {
           <div className="foot">
             <span className={state.recording ? 'live' : ''}>
               <i />
-              {state.recording ? 'Recording every 2s' : 'Recording off'}
+              {state.recording
+                ? 'Recording every ' + state.settings.interval + 's'
+                : state.background
+                  ? 'Background active'
+                  : 'Recording off'}
             </span>
             <button onClick={() => setModal('scope')}>
               <Files />
@@ -503,6 +569,25 @@ function App() {
           </div>
         </aside>
         <main>
+          <div className="shortcuts">
+            <button className={state.activePrompt ? 'rec' : ''} onClick={() => setModal('begin')}>
+              {state.activePrompt ? 'Finish prompt' : 'Start prompt'}
+            </button>
+            {versions.some((v) => v.kind === 'prompt') && (
+              <button onClick={() => setModal('rewind')}>
+                <Undo />
+                Undo prompts
+              </button>
+            )}
+            {versions.some((v) => v.passed) && (
+              <button onClick={() => setModal('passing')}>
+                <ShieldCheck />
+                Last passing
+              </button>
+            )}
+            {versions.length > 1 && <button onClick={() => setModal('replay')}>Replay</button>}
+            {state.background && <small>Background recording active</small>}
+          </div>
           {recovery && (
             <div className="undo">
               <span>
@@ -536,7 +621,7 @@ function App() {
                   <Clock3 />
                   <div>
                     <strong>Record as you work</strong>
-                    <small>Capture saved changes every two seconds.</small>
+                    <small>Capture saved changes every {state.settings.interval}s.</small>
                   </div>
                   <ChevronRight />
                 </button>
@@ -589,6 +674,25 @@ function App() {
                   <Trash2 />
                 </button>
               </div>
+              {active.summary && (
+                <div className="summary">
+                  <span>{active.summary}</span>
+                  {active.before && (
+                    <button className="border" onClick={() => jump(active.before!, id)}>
+                      View prompt diff
+                    </button>
+                  )}
+                  {active.kind === 'test' && (
+                    <b>
+                      {active.passed
+                        ? 'Passed'
+                        : active.status === 0
+                          ? 'Files changed during test'
+                          : 'Failed'}
+                    </b>
+                  )}
+                </div>
+              )}
               {result && (
                 <details open className="results">
                   <summary>
@@ -660,7 +764,7 @@ function App() {
                         #{id} → {target ? '#' + target : 'Working files'} · {status}
                       </small>
                       <nav>
-                        {['Changes', 'Saved', target ? 'Compared' : 'Working'].map((t) => (
+                        {['Changes', 'Split', 'Saved', target ? 'Compared' : 'Working'].map((t) => (
                           <button
                             className={tab === t ? 'active' : ''}
                             key={t}
@@ -689,7 +793,18 @@ function App() {
                               )}
                             </div>
                           )}
-                          {tab === 'Changes' ? (
+                          {tab === 'Split' ? (
+                            <div className="pair">
+                              <section>
+                                <strong>Saved</strong>
+                                <SourceView file={detail.old} />
+                              </section>
+                              <section>
+                                <strong>{target ? 'Compared' : 'Working'}</strong>
+                                <SourceView file={detail.now} />
+                              </section>
+                            </div>
+                          ) : tab === 'Changes' ? (
                             detail.diff ? (
                               <Diff text={detail.diff} />
                             ) : (
@@ -737,11 +852,33 @@ function App() {
               review: 'Review restore',
               undo: 'Undo last restore',
               delete: 'Delete version',
-            }[modal] || 'Repick'
+            }[modal] ||
+            titles[modal] ||
+            'Repick'
           }
           close={close}
         >
           {alert}
+          {titles[modal] && (
+            <Studio
+              key={modal}
+              mode={modal}
+              versions={versions}
+              id={id}
+              settings={state.settings}
+              activePrompt={state.activePrompt}
+              setMode={setModal}
+              busy={busy}
+              api={api}
+              jump={jump}
+              warn={warn}
+              act={act}
+              review={(next) => {
+                setPicks(next)
+                act('review', { picks: next })
+              }}
+            />
+          )}
           {['save', 'record', 'scope'].includes(modal) && (
             <>
               <p>
@@ -784,8 +921,8 @@ function App() {
               {modal === 'record' && (
                 <>
                   <p>
-                    Capture changes every two seconds until paused or the server stops. New eligible
-                    files are included automatically.
+                    Capture changes every {state.settings.interval}s until paused or the server
+                    stops. New eligible files are included automatically.
                   </p>
                   <button className="solid" disabled={busy || !scope} onClick={stop}>
                     Start recording
@@ -806,8 +943,9 @@ function App() {
                 From another terminal in this folder
               </h3>
               <p>
-                Run only trusted commands. Each result includes a checkpoint of the files before the
-                run. Outputs may contain sensitive data.
+                Use the same Repick build as this dashboard. Replace <code>repick</code> below with
+                the command you used to start it. Run only trusted commands. Each result includes a
+                checkpoint of the files before the run. Outputs may contain sensitive data.
               </p>
               <pre>
                 {[
@@ -819,7 +957,7 @@ function App() {
                   '--web',
                   'mcp',
                 ]
-                  .map((s) => 'npx @kazu-labs/repick@latest ' + s)
+                  .map((s) => 'repick ' + s)
                   .join('\n')}
               </pre>
               <p>
@@ -913,6 +1051,34 @@ function App() {
                 Review each change below. This edits real files and replaces the previous undo. Run
                 your checks afterward.
               </p>
+              {review.warnings.map((msg) => (
+                <p key={msg} className="danger">
+                  {msg}
+                </p>
+              ))}
+              <details>
+                <summary>Run checks before applying</summary>
+                <p>
+                  Prepare a private copy of eligible files with this proposal. Run a trusted test in
+                  a terminal in your project. The copy has no installed dependencies. This is not a
+                  security sandbox.
+                </p>
+                <button className="border" onClick={() => act('stage')}>
+                  Prepare check
+                </button>
+                {staged && (
+                  <>
+                    <pre>repick validate -- python -m unittest</pre>
+                    <button onClick={() => act('review')}>Refresh check</button>
+                  </>
+                )}
+              </details>
+              {review.validation && (
+                <p className={review.validation.status ? 'danger' : 'Added'}>
+                  {review.validation.program} ·{' '}
+                  {review.validation.status ? 'Check failed' : 'Check passed'}
+                </p>
+              )}
               {review.changes.map((c) => (
                 <section key={c.name}>
                   <h3>
@@ -932,7 +1098,7 @@ function App() {
               ))}
               <button
                 className="solid"
-                disabled={busy}
+                disabled={busy || !!review.validation?.status}
                 onClick={() => act('apply', { picks, stamp: review.stamp })}
               >
                 Apply restore

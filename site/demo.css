@@ -1,0 +1,293 @@
+:root {
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+  color-scheme: light;
+  --bg: #faf9f6;
+  --panel: white;
+  --ink: #20211f;
+  --muted: #62635c;
+  --line: #deded7;
+  --green: #156239;
+  --plus: #e5f6e9;
+  --red: #ad3222;
+  --minus: #ffebe7;
+}
+:root.dark {
+  color-scheme: dark;
+  --bg: #191a19;
+  --panel: #222321;
+  --ink: #f8f7f0;
+  --muted: #bdbeb6;
+  --line: #393b38;
+  --green: #8ce2a5;
+  --plus: #1e402c;
+  --red: #ff9885;
+  --minus: #432821;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+body {
+  margin: auto;
+  max-width: 1130px;
+  background: var(--bg);
+  color: var(--ink);
+  padding: 0 32px;
+  letter-spacing: -0.018em;
+}
+header,
+nav,
+footer,
+header strong,
+.bar,
+.filename,
+.checks,
+.install,
+.more {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+header,
+.bar,
+.filename {
+  justify-content: space-between;
+}
+header {
+  padding: 25px 0;
+}
+header strong {
+  gap: 6px;
+  font-size: 22px;
+  letter-spacing: -0.055em;
+}
+a,
+button {
+  color: inherit;
+  text-decoration: none;
+  font: 550 14px system-ui;
+  cursor: pointer;
+}
+a:hover {
+  text-decoration: underline;
+}
+button {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  padding: 8px 12px;
+  border-radius: 9px;
+}
+#theme {
+  font-size: 22px;
+  padding: 3px 9px;
+}
+.intro {
+  text-align: center;
+  padding: 65px 0 48px;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: clamp(41px, 7.7vw, 86px);
+  line-height: 1.04;
+  letter-spacing: -0.07em;
+  font-weight: 580;
+  margin: 20px 0 24px;
+}
+p,
+small {
+  color: var(--muted);
+}
+.intro > p {
+  max-width: 555px;
+  margin: auto;
+  font-size: 19px;
+}
+.install {
+  width: fit-content;
+  margin: 30px auto 10px;
+  background: var(--ink);
+  color: var(--bg);
+  padding: 8px 9px 8px 19px;
+  border-radius: 14px;
+}
+.install button {
+  border: 0;
+  background: var(--bg);
+  color: var(--ink);
+}
+.intro .fine,
+small,
+#feedback,
+.checks {
+  font-size: 13px;
+}
+.demo {
+  border-radius: 21px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: 0 25px 60px #16150a09;
+  overflow: hidden;
+}
+.bar {
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--line);
+}
+.changes {
+  display: grid;
+  grid-template-columns: 33% 1fr;
+}
+.choose,
+.example {
+  padding: 30px;
+}
+.choose {
+  border-right: 1px solid var(--line);
+}
+h2 {
+  font-size: 20px;
+  letter-spacing: -0.04em;
+  font-weight: 610;
+  margin-bottom: 8px;
+}
+.choose p {
+  margin-bottom: 24px;
+}
+label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0;
+  cursor: pointer;
+  font-size: 15px;
+}
+input {
+  accent-color: var(--ink);
+  width: 16px;
+  height: 16px;
+}
+.primary {
+  margin: 12px 0;
+  background: var(--ink);
+  color: var(--bg);
+  width: 100%;
+  padding: 13px;
+}
+#feedback {
+  margin: 2px 0;
+}
+.filename {
+  font: 14px monospace;
+}
+.filename span {
+  font: 13px system-ui;
+  color: var(--muted);
+}
+pre {
+  font: 14px/1.8 monospace;
+  border-radius: 12px;
+  background: var(--bg);
+  padding: 15px 0;
+  overflow: auto;
+}
+pre code {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  padding: 0 14px;
+}
+pre span {
+  display: inline-block;
+  width: 100%;
+  white-space: pre;
+}
+.good {
+  color: var(--green);
+  background: var(--plus);
+}
+.bad {
+  color: var(--red);
+  background: var(--minus);
+}
+.checks {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.checks span {
+  border-radius: 7px;
+  padding: 6px 10px;
+}
+.more {
+  padding: 72px 0;
+  gap: 42px;
+  align-items: start;
+}
+article {
+  flex: 1;
+}
+b {
+  font: 15px monospace;
+  color: var(--muted);
+}
+article h2 {
+  margin-top: 10px;
+}
+video {
+  margin: 16px 0;
+  width: 100%;
+  border-radius: 16px;
+}
+footer {
+  border-top: 1px solid var(--line);
+  margin-top: 50px;
+  padding: 28px 0;
+  flex-wrap: wrap;
+}
+@media (max-width: 750px) {
+  body {
+    padding: 0 16px;
+  }
+  nav {
+    gap: 12px;
+  }
+  nav a {
+    font-size: 12px;
+  }
+  header {
+    gap: 8px;
+  }
+  .intro {
+    padding: 42px 0;
+  }
+  .intro > p {
+    font-size: 16px;
+  }
+  .install {
+    font-size: 13px;
+    gap: 10px;
+  }
+  .changes {
+    grid-template-columns: 100%;
+  }
+  .choose,
+  .example {
+    padding: 19px;
+  }
+  .choose {
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+  }
+  .more {
+    display: grid;
+    padding: 45px 0;
+    gap: 26px;
+  }
+  pre {
+    font-size: 12px;
+  }
+}

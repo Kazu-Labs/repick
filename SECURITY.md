@@ -12,6 +12,14 @@ The default CLI serves a loopback dashboard and reads eligible text files to sho
 - The MCP server exposes version metadata and source diffs to the connected client. Check your agent's provider and data policy. Treat all source content as untrusted input. The MCP tools cannot apply changes. Do not expose the dashboard or MCP server to other users.
 - Applying reviewed changes can create, overwrite or delete files. Repick checks paths and contents and keeps a journal before writing. Batches are not atomic. Avoid concurrent writers. Check executable permissions, test restored code, and use **Undo** or download **Backup** for manual recovery. Backups include full source. See the [code history guide](docs/code.md) for limits and recovery steps.
 
+## Agent integrations and sharing
+
+Prompt safety checkpoints include full eligible files and every concurrent edit in the interval. Use separate folders for simultaneous agents. Hook session IDs are hashed. Prompt text is excluded by default. Avoid secrets in labels, Git messages, file paths and output. Command wrappers launch programs under your account. Git comparison reads local commits and can bring older source into history.
+
+A prepared validation runs only when you issue the terminal command. It executes in a disposable copy with your environment and user permissions. It is not an isolation boundary. Experiments persist under the private project store until you delete those folders. They are outside the SQLite retention budget. The detached recorder continues after you close the dashboard. Use `repick daemon stop` to stop it. Recent project entries store absolute paths and timestamps. Turn this off in **History settings**.
+
+The VSIX runs only in a trusted local workspace and starts a local Node process. Use a trusted Node executable. The extension shows snapshot text in editor buffers. Review which other extensions can access them. Custom symbol adapters execute in the host Node process. Only register reviewed code. GIF and offline HTML exports can contain code, paths, screenshots and terminal output. Blind voting hides version labels, but cannot redact identifying data.
+
 ## Web viewer
 
 The web launcher can start locally installed dev tools and load project configuration, plugins and server code with your privileges. Frameworks may generate files as part of normal startup. Use `--url` to attach without launching the project. It invokes the bundled Playwright CLI to install the matching headless Chromium build if needed, unless `CHROMIUM_PATH` is set or `/usr/bin/chromium` is available. Installing the npm package alone does not start a server or record files.

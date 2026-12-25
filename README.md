@@ -8,6 +8,7 @@
 
 <p align="center">
   <a href="#install">Install</a> ·
+  <a href="#undo-a-prompt">Undo a prompt</a> ·
   <a href="#your-first-restore">First restore</a> ·
   <a href="#compare-results">Compare results</a> ·
   <a href="#coding-agents">Coding agents</a> ·
@@ -34,6 +35,25 @@ Open the **Repick** link in your terminal. Works in a plain folder with no Git r
 
 **Local alpha · MIT · Light and dark modes**
 
+## Undo a prompt
+
+**0.4 preview.** From this checkout, run `npm ci && npm run build:viewer` once. Run `node /absolute/path/to/repick/plugin/cli.mjs` in your project. For a practice session with synthetic data, run `npm run demo` from this checkout. The npm command above follows the published release.
+
+If you downloaded the 0.4 preview package, run this in your project with the path to the archive.
+
+```sh
+npx --yes --package="$HOME/Downloads/kazu-labs-repick-0.4.0-alpha.1.tgz" -- repick
+```
+
+1. Click **Start prompt** and give it a short label before asking an agent to edit your project.
+2. Click **Finish prompt** when the agent stops. Repick records all saved changes during the interval. Work in one agent session at a time per folder.
+3. Open **Undo prompts**, select the turns to reverse, and uncheck files you want to keep. Repick preserves non-overlapping later edits when it can and flags conflicts.
+4. Review the diff. Optionally run checks on a private copy before applying. **Undo** remains available afterward.
+
+Press **⌘K** or **Ctrl+K** to search actions and local history. Try `before I changed pricing` or `last passing`. Search uses local keywords, labels and file paths. **Replay** creates a GIF, an offline review or a two-option blind vote. Inspect every frame for sensitive data.
+
+[30-second walkthrough](site/walkthrough.mp4) · [Examples](examples/README.md) · [Prompt hooks and experiments](docs/prompts.md) · [VS Code and Cursor](editor/README.md) · [Roadmap](ROADMAP.md)
+
 ## Your first restore
 
 1. Open **Capture scope** and check the file list. Add private paths to `.repickignore`. Select **Checkpoint** to name a starting point or **Record** to save changes every two seconds.
@@ -45,6 +65,7 @@ Open the **Repick** link in your terminal. Works in a plain folder with no Git r
 | --- | --- |
 | Any eligible UTF-8 source, config or document | Files, deleted files and changed groups of lines |
 | Python, JavaScript and TypeScript | Recognized named functions and methods |
+| Go, Rust, Java and Swift in 0.4 | Named functions and methods with optional native parsers |
 | Jupyter notebooks | Cells with matching unique IDs, including saved outputs |
 | Backend, CLI and test projects | Terminal output, local HTTP responses, exit status and elapsed time |
 | Mobile apps and charts | Source changes plus side-by-side imported screenshots |
@@ -66,6 +87,8 @@ npx @kazu-labs/repick@latest image screenshot.png
 Only run trusted programs and safe local GET routes. Screenshots and output are stored as supplied. Repick does not start a simulator, run notebook cells or deploy infrastructure.
 
 ## Coding agents
+
+The 0.4 preview includes lifecycle hooks for clients that expose prompt start and stop events, a command wrapper, background recording and isolated experiment folders. [Read the setup guide](docs/prompts.md). The [adapter SDK](docs/adapters.md) lets trusted launchers register more language readers.
 
 Record while using any editor or agent. For explicit checkpoints, ask your agent to run these commands before and after a change. Replace `1` with the checkpoint number.
 

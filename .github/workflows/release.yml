@@ -35,3 +35,11 @@ jobs:
           tag="v$(node -p 'require("./package.json").version')"
           test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true
           gh release upload "$tag" repick.tgz SHA256SUMS
+      - name: Package the editor extension
+        run: node scripts/editor.mjs
+      - name: Attach the editor extension and walkthrough
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(node -p 'require("./package.json").version')"
+          gh release upload "$tag" dist/editor/*.vsix site/walkthrough.mp4

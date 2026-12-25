@@ -1,0 +1,147 @@
+import { merge } from 'node-diff3'
+import { maxFile } from './worktree.mjs'
+
+export function describe(previous, current) {
+  let added = 0,
+    removed = 0,
+    edited = 0
+  const paths = []
+  for (const name of new Set([...previous.keys(), ...current.keys()])) {
+    if (String(previous.get(name)) === String(current.get(name))) continue
+    if (!previous.has(name)) added++
+    else if (!current.has(name)) removed++
+    else edited++
+    paths.push(name)
+  }
+  const summary = [
+    ['Added', added],
+    ['Edited', edited],
+    ['Removed', removed],
+  ]
+    .filter(([, n]) => n)
+    .map(([label, n]) => label + ' ' + n)
+    .join(' · ')
+  return {
+    summary: summary
+      ? summary +
+        ' · ' +
+        paths.slice(0, 2).join(', ') +
+        (paths.length > 2 ? ' +' + (paths.length - 2) : '')
+      : 'No file changes',
+    paths,
+  }
+}
+
+function equal(a, b) {
+  return a?.text === b?.text && a?.mode === b?.mode
+}
+function reverse(name, prior, end, live) {
+  if (equal(prior, end) || equal(prior, live)) return live
+  if (equal(live, end)) return prior
+  if (prior && end && live && (prior.mode === end.mode || end.mode === live.mode)) {
+    const lines = (s) => s.match(/[^\n]*\n|[^\n]+$/g) || []
+    const files = [live.text, end.text, prior.text].map(lines)
+    if (files.every((a) => a.length <= 3000)) {
+      const result = merge(...files)
+      if (!result.conflict && Buffer.byteLength(result.result.join('')) <= maxFile)
+        return {
+          text: result.result.join(''),
+          mode: prior.mode === end.mode ? live.mode : prior.mode,
+        }
+    }
+  }
+  throw Error(name + ' has overlapping edits. Compare this file manually.')
+}
+export function timeline({ query, locked, version, get, current, save, hash, check, root }) {
+  function setting(name, fallback = null) {
+    const row = query('SELECT data FROM preferences WHERE name=?').get(name)
+    return row ? JSON.parse(row.data) : fallback
+  }
+  const set = (name, data) =>
+    query('INSERT OR REPLACE INTO preferences VALUES(?,?)').run(name, JSON.stringify(data))
+  function begin(label = 'Agent edit', agent = 'Manual', session = 'local') {
+    return locked(() => {
+      if (setting('open'))
+        throw Error('A prompt is already open. Finish it with repick end before starting another.')
+      const turn = {
+        agent: String(agent).slice(0, 40),
+        session: String(session).slice(0, 80),
+        title: String(label || 'Agent edit')
+          .trim()
+          .slice(0, 120),
+      }
+      const before = save('Before · ' + turn.title, 'safety', null, current(), turn)
+      set('open', { ...turn, before })
+      return before
+    })
+  }
+  function end(session, exit) {
+    return locked(() => {
+      const turn = setting('open')
+      if (!turn || (session !== undefined && session !== turn.session))
+        throw Error('No matching prompt is open.')
+      const snapshot = current()
+      const info = describe(version(turn.before).files, snapshot.files)
+      const id = save(turn.title, 'prompt', null, snapshot, { ...turn, ...info, exit })
+      set('open', null)
+      return id
+    })
+  }
+  function pair(id) {
+    const row = query(
+      "SELECT details.data FROM details JOIN versions USING(id) WHERE id=? AND kind='prompt'",
+    ).get(id)
+    if (!row) throw Error('Select a completed prompt.')
+    const { before } = JSON.parse(row.data)
+    return [version(before), version(id)]
+  }
+  function rewind(name, live, pairs) {
+    for (const [start, end] of pairs) live = reverse(name, get(start, name), get(end, name), live)
+    return live
+  }
+  function turns(ids) {
+    if (
+      !Array.isArray(ids) ||
+      ids.length < 1 ||
+      ids.length > 10 ||
+      ids.some((i) => !Number.isSafeInteger(i)) ||
+      new Set(ids).size !== ids.length
+    )
+      throw Error('Choose up to ten completed prompts.')
+    return [...ids].sort((a, b) => b - a).map(pair)
+  }
+  function suggest(ids, restore) {
+    const snapshot = current()
+    const pairs = restore ? null : turns(ids)
+    const names = pairs
+      ? new Set(pairs.flatMap(([a, b]) => describe(a.files, b.files).paths))
+      : new Set(version(restore).files.keys())
+    const picks = [],
+      conflicts = []
+    const saved = restore ? version(restore) : null
+    for (const name of names) {
+      try {
+        const now = get(snapshot, name)
+        const after = pairs ? rewind(name, now, pairs) : get(saved, name)
+        if (equal(now, after)) continue
+        if (/(^|\/)\.(gitignore|repickignore)$/.test(name))
+          throw Error('Ignore rules are read-only.')
+        check(root, name, now)
+        picks.push({
+          name,
+          key: pairs ? 'rewind' : 'file',
+          ids: pairs ? ids : undefined,
+          id: restore || ids[0],
+          stamp: hash(now),
+          label: pairs ? 'Undo prompt' : 'Restore file',
+          deletes: !after,
+        })
+      } catch (e) {
+        conflicts.push({ name, message: e.message })
+      }
+    }
+    return { picks, conflicts }
+  }
+  const activity = () => setting('open')
+  return { begin, end, activity, suggest, rewind, turns, setting, set }
+}

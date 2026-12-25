@@ -31,7 +31,7 @@ const hidden = new Set([
 ])
 const privateName =
   /(?:^|[_.-])(?:secrets?|credentials?|tokens?|passwords?|auth\.(?:json|ini|ya?ml|toml|config)|service[-_]?account|id_dsa|id_rsa|id_ecdsa|id_ed25519|apikey|api_key|passwd|private[-_]?key|kubeconfig|keystore|env)(?:[_.-]|$)|\.(?:pem|key|p12|pfx|cer|crt|jks|kdbx|tfstate|db|sqlite|log|tgz|zip|map)$|\.repick-tmp-/i
-const sensitive =
+export const sensitive =
   /-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:gh[pousr]_|github_pat_|npm_|sk-(?:proj-)?)[a-zA-Z0-9_-]{24,}|AKIA[A-Z0-9]{16}/
 const allowed = (name) =>
   name &&

@@ -1,0 +1,25 @@
+{
+  "name": "repick",
+  "displayName": "Repick",
+  "publisher": "kazu-labs",
+  "version": "0.4.0-alpha.1",
+  "description": "Save checkpoints, capture agent prompts and review local changes with Repick.",
+  "engines": {"vscode": "^1.94.0"},
+  "repository": {"type":"git","url":"https://github.com/Kazu-Labs/repick.git"},
+  "license": "MIT",
+  "categories": ["Other"],
+  "main": "./extension.cjs",
+  "activationEvents": [],
+  "capabilities": {"untrustedWorkspaces":{"supported":false},"virtualWorkspaces":{"supported":false}},
+  "contributes": {
+    "commands": [
+      {"command":"repick.open","title":"Open History","category":"Repick"},
+      {"command":"repick.checkpoint","title":"Save Checkpoint","category":"Repick"},
+      {"command":"repick.begin","title":"Start Prompt","category":"Repick"},
+      {"command":"repick.end","title":"Finish Prompt","category":"Repick"},
+      {"command":"repick.diff","title":"Compare File with Checkpoint","category":"Repick"}
+    ],
+    "configuration":{"title":"Repick","properties":{"repick.node":{"type":"string","default":"node","scope":"machine","description":"Node.js 24.11+ executable or absolute path."}}}
+  },
+  "files":["extension.cjs","plugin","ui","LICENSE","README.md","THIRD_PARTY.md","SECURITY.md"]
+}

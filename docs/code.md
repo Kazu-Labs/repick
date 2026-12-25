@@ -2,6 +2,8 @@
 
 Run `npx @kazu-labs/repick@latest` in the folder you want to track. All examples use that folder as the project root. Keep it consistent between the dashboard, agents and terminal commands. The dashboard never starts your app. The web viewer is available separately with `--web`.
 
+For prompt undo, experiments, editor integration, keyboard search and optional pre-apply checks, see [prompt history](prompts.md). For the 0.4 source build use `node /absolute/path/to/repick/plugin/cli.mjs` after running `npm ci && npm run build:viewer` in the checkout.
+
 ## Capture scope
 
 Review **Capture scope** before saving. A snapshot contains the entire eligible text of every included file, even untracked files. Checkpoints survive restarts. Recording samples saved files every two seconds, skips identical versions and can miss intermediate writes. An unsaved editor buffer is invisible. Add a checkpoint before an experiment you want to keep.
@@ -24,7 +26,7 @@ Each file can be up to 1 MiB. A scan stops above 5,000 eligible files, 50 MiB to
 Select a saved version on the timeline. Use **Working files** to compare against disk or select another saved version for a read-only comparison. **Changes** runs from the selected saved version to the comparison target. **Review picks** shows the proposed changes from disk to the restored result.
 
 - Choose **Pick file** to restore the exact text and basic permissions. A file that was absent in the selected version offers **Pick deletion**. Check the path carefully, particularly after a rename. Empty directories can remain.
-- **Pick parts** offers contiguous line changes and up to 500 total choices. It recognizes matching top-level JS/TS functions, function-valued variables, class methods, Python definitions and notebook cells with stable IDs. Ambiguous names or incomplete syntax can fall back to lines. A saved notebook cell includes its metadata and output.
+- **Pick parts** offers contiguous line changes and up to 500 total choices. It recognizes matching top-level JS/TS functions, function-valued variables, class methods, Python definitions, Go, Rust, Java and Swift declarations with optional native parsers, and notebook cells with stable IDs. Ambiguous names or incomplete syntax can fall back to lines. A saved notebook cell includes its metadata and output.
 - Choose another timeline entry to mix edits. Use the selection count to remove picks. Whole-file choices replace part choices for that file. Overlapping edits block review. Review at most 100 picks and 12 MiB of combined before and after text per batch.
 - Check the combined diff, especially for missing imports or changed signatures. For very large diffs, inspect **Full contents**. Repick does not compile or test restored code automatically. Save your editor buffers first and stop concurrent writers before applying.
 
@@ -88,6 +90,6 @@ Treat diffs as untrusted content. A connected client may transmit file names, Gi
 
 ## Retention and recovery
 
-The default database is `~/.repick/code/<project-hash>/history.sqlite`. It is keyed by the canonical absolute directory. Moving the project creates a separate history. Use the same private, absolute `REPICK_STORE` outside your project for every process to override the base directory. The data is unencrypted. Up to 300 automatic versions are retained. Older automatic versions are evicted first to keep active SQLite pages near 500 MiB. Named checkpoints and result versions stay until deleted. Recovery data and SQLite overhead can require additional space.
+The default database is `~/.repick/code/<project-hash>/history.sqlite`. It is keyed by the canonical absolute directory. Moving the project creates a separate history. Use the same private, absolute `REPICK_STORE` outside your project for every process to override the base directory. The data is unencrypted. By default up to 300 automatic versions are retained. Older automatic versions are evicted first to keep active SQLite pages near 500 MiB. Named checkpoints and result versions stay until deleted. Recovery data and SQLite overhead can require additional space.
 
 Repick checks current files before replacing them one at a time. **Undo** handles the last restore, including a partially applied batch, when each file still matches a recorded state. **Backup** downloads the last restore's before and after contents. If further edits block recovery, save the current work elsewhere and compare it with the backup manually. A new restore replaces the previous undo. Use separate backups and version control for long-term recovery.

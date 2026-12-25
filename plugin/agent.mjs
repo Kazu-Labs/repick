@@ -2,6 +2,7 @@ import { createInterface } from 'node:readline'
 import { spawn } from 'node:child_process'
 import { basename, resolve } from 'node:path'
 import { readFileSync, statSync } from 'node:fs'
+import { fork, collect, recents, discover, event, validate } from './workspaces.mjs'
 import { localURL } from './launch.mjs'
 
 const limit = 128 * 1024
@@ -37,7 +38,13 @@ const tools = [
   },
 ]
 function tool(h, name, args) {
-  if (name === 'repick_list') return JSON.stringify(h.list().slice(0, 100))
+  if (name === 'repick_list')
+    return JSON.stringify(
+      h
+        .list()
+        .slice(0, 100)
+        .map(({ paths, ...item }) => item),
+    )
   if (name === 'repick_checkpoint' && typeof args.label === 'string')
     return 'Checkpoint #' + h.save(args.label)
   if (
@@ -119,9 +126,13 @@ async function mcp(h) {
     }
   }
 }
-async function execute(args) {
+async function execute(args, cwd) {
   if (!args.length) throw Error('Pass a program and its arguments, e.g. run -- node app.js')
-  const child = spawn(args[0], args.slice(1), { shell: false, stdio: ['inherit', 'pipe', 'pipe'] })
+  const child = spawn(args[0], args.slice(1), {
+    cwd,
+    shell: false,
+    stdio: ['inherit', 'pipe', 'pipe'],
+  })
   const chunks = []
   let size = 0
   for (const [stream, dest] of [
@@ -177,6 +188,34 @@ function image(file) {
   return { image: 'data:image/' + mime + ';base64,' + bytes.toString('base64') }
 }
 export async function command(h, cmd, args) {
+  if (cmd === 'begin') return console.log('Safety checkpoint #' + h.begin(...args))
+  if (cmd === 'end') return console.log('Prompt #' + h.end())
+  if (cmd === 'event') return event(h, args[0])
+  if (cmd === 'prompt') {
+    const split = args.indexOf('--')
+    if (split < 1 || !args[split + 1]) throw Error('Use prompt "label" -- program [args].')
+    const agent = basename(args[split + 1])
+    const session = process.env.REPICK_SESSION || agent
+    h.begin(args.slice(0, split).join(' '), agent, session)
+    let status = 1
+    try {
+      status = (await execute(args.slice(split + 1))).status
+    } finally {
+      console.error('Saved prompt #' + h.end(session, status))
+    }
+    return
+  }
+  if (cmd === 'validate') return validate(h, execute, args)
+  if (cmd === 'projects')
+    return console.log(JSON.stringify({ recent: recents(h), nearby: discover(h.root) }, null, 2))
+  if (cmd === 'passing')
+    return console.log(JSON.stringify(h.list().find((v) => v.passed) || null, null, 2))
+  if (cmd === 'fork') {
+    if (!args[0] || (args[1] !== undefined && !/^[1-9]\d*$/.test(args[1])))
+      throw Error('Use fork "name" [version].')
+    return console.log(JSON.stringify(fork(h, args[0], Number(args[1]))))
+  }
+  if (cmd === 'collect') return console.log('Experiment #' + collect(h, args[0]))
   if (cmd === 'mcp') return mcp(h)
   if (cmd === 'hook') {
     h.save(args.join(' ') || 'Agent edit', 'auto')
@@ -200,7 +239,16 @@ export async function command(h, cmd, args) {
   result.ms = Math.round(performance.now() - start)
   const label =
     cmd === 'probe' ? 'GET ' + new URL(args[0]).pathname : cmd + ' · ' + basename(args[0])
-  const id = h.save(label, cmd, result, before)
+  const meta =
+    cmd === 'test'
+      ? {
+          passed:
+            result.status === 0 &&
+            JSON.stringify([...before.files]) === JSON.stringify([...h.current().files]),
+          status: result.status,
+        }
+      : {}
+  const id = h.save(label, cmd, result, before, meta)
   console.error(
     'Repick saved #' +
       id +

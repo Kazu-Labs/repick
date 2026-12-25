@@ -1,3 +1,4 @@
+import { readSymbols } from './adapters.mjs'
 import { parse } from '@babel/parser'
 import { parser } from '@lezer/python'
 import { parseTree, findNodeAtLocation } from 'jsonc-parser'
@@ -67,6 +68,7 @@ function symbols(name, text) {
       add('Cell ' + cell.id, part.offset, part.offset + part.length)
     })
   }
+  readSymbols(name, text, add)
   return found
 }
 function parts(name, current, saved) {

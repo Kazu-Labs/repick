@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="description"
+      content="Try undoing an agent edit while keeping the code that worked. Local history and selective restores for coding projects."
+    />
+    <title>Repick — Undo a prompt, keep the good parts</title>
+    <link rel="stylesheet" href="demo.css" />
+    <script src="demo.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg viewBox="0 0 36 36" width="27" aria-hidden="true">
+          <path
+            fill="#ef543d"
+            d="M2 16Q0 18 2 20L14.5 30Q18 32 18 28V8Q18 4 14.5 6Z M19 16Q17 18 19 20L31 30Q34.5 32 34.5 28V8Q34.5 4 31 6Z"
+          /></svg
+        >Repick</strong
+      >
+      <nav>
+        <a href="#video">Walkthrough</a><a href="https://github.com/Kazu-Labs/repick">GitHub</a
+        ><button id="theme" aria-label="Switch theme">◐</button>
+      </nav>
+    </header>
+    <main>
+      <section class="intro">
+        <small>Local code history &nbsp; / &nbsp; Open source</small>
+        <h1>Undo a prompt.<br />Keep the good parts.</h1>
+        <p>
+          Your agent fixed the cart but changed shipping. Restore the old threshold while keeping
+          the new quantity calculation.
+        </p>
+        <div class="install">
+          <code>npx @kazu-labs/repick@latest</code><button id="copy">Copy</button>
+        </div>
+        <p class="fine">Node.js 24.11+ · No account or Git required</p>
+      </section>
+      <section class="demo" aria-label="Interactive demo">
+        <div class="bar"><strong>Try a restore</strong><small>Practice project</small></div>
+        <div class="changes">
+          <section class="choose">
+            <h2>What should go back?</h2>
+            <p>Select the change to undo.</p>
+            <label><input type="checkbox" id="shipping" checked />Shipping threshold</label>
+            <label><input type="checkbox" id="cart" />Cart quantities</label>
+            <button class="primary" id="apply">Apply selection</button>
+            <p id="feedback" role="status">Nothing touches your files.</p>
+          </section>
+          <section class="example">
+            <div class="filename">checkout.py <span id="stage">Preview</span></div>
+            <pre><code>def shipping(subtotal):
+<span id="limit"></span>
+    return 5
+
+def total(items):
+<span id="amount"></span></code></pre>
+            <div class="checks"><span id="fee"></span><span id="qty"></span></div>
+          </section>
+        </div>
+      </section>
+      <section class="more">
+        <article>
+          <b>01</b>
+          <h2>Save the start</h2>
+          <p>Record changes as you work or capture a safety checkpoint before your next prompt.</p>
+        </article>
+        <article>
+          <b>02</b>
+          <h2>Choose what stays</h2>
+          <p>
+            Mix files, functions and changed lines across versions. Inspect the full diff before
+            restoring.
+          </p>
+        </article>
+        <article>
+          <b>03</b>
+          <h2>Check your work</h2>
+          <p>Run a test on a separate copy or return to a checkpoint from a passing test run.</p>
+        </article>
+      </section>
+      <section id="video">
+        <h2>See a real restore in 30 seconds</h2>
+        <video
+          controls
+          muted
+          playsinline
+          preload="metadata"
+          src="walkthrough.mp4"
+          aria-label="Repick dashboard restoring the shipping function"
+        ></video>
+      </section>
+    </main>
+    <footer>
+      <a href="https://github.com/Kazu-Labs/repick#install">Quick start</a
+      ><a href="https://github.com/Kazu-Labs/repick/blob/main/SECURITY.md">Privacy and recovery</a
+      ><a href="https://github.com/Kazu-Labs/repick/blob/main/CONTRIBUTING.md">Contribute</a>
+    </footer>
+  </body>
+</html>

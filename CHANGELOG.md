@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0-alpha.1 — preview
+
+- Capture agent turns with manual controls, a CLI wrapper or local hooks. Review a multi-prompt undo, retain unrelated edits and inspect conflicts.
+- Find stable passing tests, check dependency warnings, test proposals on private copies and compare experiments or recent Git commits.
+- Add local search, change summaries, split views, GIF and offline HTML exports, recent projects, background recording and project retention settings.
+- Add a VS Code and Cursor extension, an adapter SDK, optional native parsers for Go, Java, Swift and Rust, a practice site and walkthrough.
+- Existing 0.3 history remains readable. New prompt and stable test metadata applies only to new versions.
+
 ## 0.3.0-alpha.1
 
 - **Launcher change**. The default command opens code history in any project folder. Use `--web` for the existing visual viewer. Component paths and `--url` still work.

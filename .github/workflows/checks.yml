@@ -52,7 +52,7 @@ jobs:
           import assert from 'node:assert/strict'
           const [pkg] = JSON.parse(readFileSync(process.env.RUNNER_TEMP + '/repick-pack.json'))
           const files = pkg.files.map(f => f.path)
-          for (const file of ['plugin/cli.mjs', 'plugin/history.mjs', 'plugin/agent.mjs', 'ui/viewer/code.html', 'plugin/index.mjs', 'plugin/index.d.mts', 'plugin/openai.mjs', 'ui/viewer/index.html', 'LICENSE']) {
+          for (const file of ['plugin/cli.mjs', 'plugin/history.mjs', 'plugin/agent.mjs', 'plugin/sdk.mjs', 'site/index.html', 'site/walkthrough.mp4', 'ui/viewer/code.html', 'plugin/index.mjs', 'plugin/index.d.mts', 'plugin/openai.mjs', 'ui/viewer/index.html', 'LICENSE']) {
             assert(files.includes(file), 'Missing ' + file)
           }
           assert(!files.some(file => /^(trip|viewer|tests|dist|\.repick)\//.test(file)))

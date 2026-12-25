@@ -8,7 +8,10 @@
     "check": "tsc --noEmit",
     "build:viewer": "vite build --config viewer.config.mjs",
     "prepack": "npm run build:viewer",
-    "format": "prettier --check \"+(plugin|viewer|tests|trip)/*.{mjs,mts,tsx,ts,css}\" *.js *.mjs"
+    "format": "prettier --check \"+(plugin|viewer|tests|trip)/*.{mjs,mts,tsx,ts,css}\" *.js *.mjs",
+    "build:editor": "npm run build:viewer && node scripts/editor.mjs",
+    "benchmark": "node scripts/benchmark.mjs",
+    "demo": "node plugin/cli.mjs demo"
   },
   "engines": {
     "node": "^22.18.0 || >=24.11.0"
@@ -19,6 +22,7 @@
     "diff": "^10.0.1",
     "ignore": "^7.0.18",
     "jsonc-parser": "^3.3.1",
+    "node-diff3": "^4.0.0",
     "parse5": "^8.1.1",
     "playwright-core": "^1.66.1",
     "postcss": "^8.5.35",
@@ -32,6 +36,8 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "esbuild": "^0.28.2",
+    "gifenc": "^1.0.3",
     "lucide-react": "^1.96.0",
     "prettier": "^3.10.3",
     "react": "^19.3.1",
@@ -39,8 +45,8 @@
     "vite": "^8.4.4"
   },
   "license": "MIT",
-  "version": "0.3.0-alpha.1",
-  "description": "Local history for any coding project. Compare changes, pick files, functions and lines across checkpoints, and undo restores. No Git required.",
+  "version": "0.4.0-alpha.1",
+  "description": "Undo coding prompts, compare experiments and restore selected changes from local history. Works with or without Git.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Kazu-Labs/repick.git"
@@ -54,7 +60,13 @@
     "THIRD_PARTY.md",
     "SECURITY.md",
     "docs/plugin.md",
-    "docs/code.md"
+    "docs/code.md",
+    "site",
+    "docs/prompts.md",
+    "docs/adapters.md",
+    "ROADMAP.md",
+    "examples",
+    "editor/README.md"
   ],
   "exports": {
     ".": {
@@ -64,6 +76,10 @@
     "./openai": {
       "types": "./plugin/openai.d.mts",
       "import": "./plugin/openai.mjs"
+    },
+    "./sdk": {
+      "types": "./plugin/sdk.d.mts",
+      "import": "./plugin/sdk.mjs"
     }
   },
   "homepage": "https://github.com/Kazu-Labs/repick#readme",
@@ -100,5 +116,12 @@
     "vite": {
       "optional": true
     }
+  },
+  "optionalDependencies": {
+    "@ast-grep/lang-go": "^0.0.7",
+    "@ast-grep/lang-java": "^0.0.8",
+    "@ast-grep/lang-rust": "^0.0.8",
+    "@ast-grep/lang-swift": "^0.0.9",
+    "@ast-grep/napi": "^0.51.4"
   }
 }

@@ -8,6 +8,18 @@ import { detect, launch, listen, localURL, vite } from './launch.mjs'
 const usage = `Usage: npx --no -- repick [command | --web | files ...] [--url http://localhost:3000] [--route /path]
 
 Run npx @kazu-labs/repick@latest in any project for local code history.
+  begin [label] [agent] [session]    Save a safety checkpoint
+  end                               Finish the active prompt
+  prompt <label> -- cmd [args]      Wrap one coding agent invocation
+  event claude|codex                Read a lifecycle hook from stdin
+  passing                           Show the latest verified test checkpoint
+  fork <label> [id]                 Create an isolated experiment
+  collect <copy-id>                 Add an experiment to the timeline
+  validate -- cmd [args]            Test the prepared restore on a private copy
+  projects                          List recent and nearby projects
+  open <key>                         Open a recent dashboard
+  daemon start|status|stop          Manage background recording
+  demo                              Open the interactive practice project
   checkpoint [name]    Save eligible project text, even without Git
   hook [label]         Quiet checkpoint for a trusted agent hook, if changed
   list                 List checkpoints and automatic versions
@@ -44,6 +56,18 @@ async function main() {
   if (
     !cmd ||
     [
+      'begin',
+      'end',
+      'prompt',
+      'event',
+      'passing',
+      'fork',
+      'collect',
+      'validate',
+      'projects',
+      'open',
+      'daemon',
+      'demo',
       'checkpoint',
       'hook',
       'list',
@@ -57,10 +81,22 @@ async function main() {
     ].includes(cmd)
   ) {
     const { history } = await import('./history.mjs')
-    const h = history(cmd === 'mcp' ? rest[0] : undefined)
-    if (!cmd || cmd === 'watch') {
+    if (cmd === 'demo') return (await import('./demo.mjs')).demo()
+    let h = history(cmd === 'mcp' ? rest[0] : undefined)
+    if (cmd === 'daemon') {
+      const { background } = await import('./workspaces.mjs')
+      return background(h, ...rest)
+    }
+    if (cmd === 'open') {
+      const { recents } = await import('./workspaces.mjs')
+      const entry = recents(h).find((r) => r.key === rest[0])
+      h.close()
+      if (!entry) throw Error('Unknown project. Run projects first.')
+      h = history(entry.root)
+    }
+    if (!cmd || cmd === 'open' || cmd === 'watch') {
       const { dashboard, recorder } = await import('./code-server.mjs')
-      if (!cmd) return dashboard(h)
+      if (cmd !== 'watch') return dashboard(h)
       recorder(h, true).start()
       console.log('Recording project files every two seconds. Press Ctrl+C to stop.')
       return
