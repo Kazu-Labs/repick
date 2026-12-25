@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0-alpha.1
+
+- Start a supported app with `npx @kazu-labs/repick@latest` or attach to a running local HTTP page with `--url`. Vite is now optional for standalone capture.
+- Record, compare, inspect and share snapshots without granting source access. The standalone viewer loads pages in isolated browser contexts.
+- Launch Next.js, Nuxt, Astro, Angular CLI, Vue and Svelte on Vite, SvelteKit and static HTML projects. Keep the existing React/Vite plugin for interactive previews.
+- Preview, combine, apply and undo supported static classes, inline styles and simple CSS rules in selected files. Standalone previews require review and acknowledgment of unverified checks.
+
 ## 0.1.0-alpha.2
 
 - Install and launch from npm with `npm install -D @kazu-labs/repick && npx --no repick`, or try it once with `npx --yes @kazu-labs/repick@latest`.

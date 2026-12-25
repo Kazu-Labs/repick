@@ -34,6 +34,7 @@ export type Preview = Snapshot & {
   checks: { types: boolean; interaction: boolean }
   changes: {
     key: string
+    kind?: string
     slot: string
     file: string
     line: number
@@ -44,6 +45,8 @@ export type Preview = Snapshot & {
   }[]
 }
 export type Session = {
+  web?: string
+  framework?: string
   token: string
   root: string
   sizes: number[][]
@@ -64,7 +67,7 @@ export const session: Promise<Session> = fetch('/__rewind/session', {
 })
   .then((r) => r.json())
   .then((value) => {
-    if (!value.token) throw Error('Repick requires a local Vite session.')
+    if (!value.token) throw Error('Repick requires a local session.')
     return value
   })
 export async function request(action: string, data: object) {

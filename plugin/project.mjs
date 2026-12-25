@@ -5,13 +5,17 @@ import { createTwoFilesPatch } from 'diff'
 import { analyze, modulePath, file, read, replace, stale, hash, plan } from './source.mjs'
 
 export function project(root, options) {
+  const web = !!options.web
   const demo = options.demo === true
   const files = demo ? [modulePath] : options.files
-  if (!Array.isArray(files) || !files.length || files.length !== new Set(files).size)
+  if (!Array.isArray(files) || (!web && !files.length) || files.length !== new Set(files).size)
     throw Error('Repick needs a list of unique project files.')
-  for (const name of files) file(root, name)
+  for (const name of files) {
+    if (!web && !/\.[jt]sx$/.test(name)) throw Error('Vite plugin requires JSX or TSX files.')
+    file(root, name)
+  }
   const route = demo ? '/trip' : (options.route ?? '/')
-  if (!/^\/(?:[a-zA-Z0-9_-]+\/?)*$/.test(route) || route.startsWith('/__'))
+  if (!web && (!/^\/(?:[a-zA-Z0-9_-]+\/?)*$/.test(route) || route.startsWith('/__')))
     throw Error('Choose a local route without query parameters.')
   const name = options.name || basename(root)
   const pack = (parts) =>
@@ -21,7 +25,15 @@ export function project(root, options) {
   function nodes(source) {
     const parts = unpack(source)
     return files
-      .flatMap((f) => analyze(parts[f], f))
+      .flatMap((f) => {
+        if (!web) return analyze(parts[f], f)
+        try {
+          return analyze(parts[f], f, true)
+        } catch {
+          return []
+        }
+      })
+      .filter((n, _, all) => !web || all.filter((other) => other.key === n.key).length === 1)
       .map((n) => {
         const slot = n.id
         return { ...n, slot: slot || null }
@@ -65,7 +77,7 @@ export function project(root, options) {
       const n = current.find((n) => n.key === key)
       if (!n || !version.items.some((i) => i.key === key))
         throw Error('Historical target unavailable.')
-      const edit = plan(parts[n.file], unpack(version.source)[n.file], key, n.file)
+      const edit = plan(parts[n.file], unpack(version.source)[n.file], key, n.file, web)
       parts[n.file] = edit.next
       return {
         key,
@@ -73,6 +85,7 @@ export function project(root, options) {
         slot: n.slot || n.tag,
         file: n.file,
         line: n.line,
+        kind: n.kind,
         before: n.classes,
         after: edit.prior.classes,
       }
@@ -116,7 +129,7 @@ export function project(root, options) {
   // Only literal class strings cross the variant boundary. Never execute a branch or model output.
   function variant(source, classes) {
     const parts = unpack(source)
-    const slots = nodes(source).filter((n) => n.slot && n.classes)
+    const slots = nodes(source).filter((n) => n.slot && n.classes && (!web || n.kind === 'class'))
     for (const [key, value] of Object.entries(classes)) {
       const n = slots.find((n) => n.key === key)
       if (
@@ -126,11 +139,11 @@ export function project(root, options) {
         !/^[\w .\-:/%[\]#]+$/.test(value)
       )
         throw Error('Incompatible style for ' + key)
-      const current = analyze(parts[n.file], n.file).find((node) => node.key === key)
+      const current = analyze(parts[n.file], n.file, web).find((node) => node.key === key)
       const candidate =
         parts[n.file].slice(0, current.start + 1) + value + parts[n.file].slice(current.end - 1)
       if (current.classes !== value)
-        parts[n.file] = plan(parts[n.file], candidate, key, n.file).next
+        parts[n.file] = plan(parts[n.file], candidate, key, n.file, web).next
     }
     if (pack(parts) === source) throw Error('No compatible style changes found.')
     return pack(parts)
@@ -145,13 +158,15 @@ export function project(root, options) {
     ...(demo ? ['trip/style.css', 'trip/main.tsx', 'trip/amalfi.webp', 'trip/stops.webp'] : []),
   ]
   const inputs = () =>
-    hash(
-      JSON.stringify(
-        dependencies.map((f) =>
-          existsSync(resolve(root, f)) ? hash(readFileSync(resolve(root, f))) : null,
-        ),
-      ),
-    )
+    web
+      ? hash(snapshot())
+      : hash(
+          JSON.stringify(
+            dependencies.map((f) =>
+              existsSync(resolve(root, f)) ? hash(readFileSync(resolve(root, f))) : null,
+            ),
+          ),
+        )
   return {
     root,
     demo,

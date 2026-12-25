@@ -128,6 +128,76 @@ function Canvas({
   )
 }
 
+function SnapshotCanvas({
+  label,
+  picks,
+  baseline,
+  width,
+  height,
+  highlight,
+}: {
+  label: string
+  picks: { key: string; id: number }[]
+  baseline: string
+  width: number
+  height: number
+  highlight: string
+}) {
+  const [result, show] = useState<{ image: string; items: import('./Frame').Item[] }>()
+  const [error, warn] = useState('')
+  useEffect(() => {
+    let live = true
+    show(undefined)
+    warn('')
+    const timer = setTimeout(
+      () =>
+        request('candidate', { width, baseline, picks })
+          .then((v) => {
+            if (live) show(v)
+          })
+          .catch((e) => {
+            if (live) warn(e.message)
+          }),
+      250,
+    )
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
+  }, [width, baseline, JSON.stringify(picks)])
+  const item = result?.items.find((i) => i.key === highlight)
+  return (
+    <div
+      className="proof snapshotCandidate"
+      style={{ aspectRatio: width + '/' + height }}
+      onScroll={(e) => {
+        document.querySelectorAll<HTMLElement>('.snapshotCandidate').forEach((other) => {
+          if (other !== e.currentTarget) other.scrollTop = e.currentTarget.scrollTop
+        })
+      }}
+    >
+      {result ? (
+        <>
+          <img src={result.image} alt={label} />
+          {item && (
+            <div
+              className="outline"
+              style={{
+                left: (item.x / width) * 100 + '%',
+                top: (item.y / height) * 100 + '%',
+                width: (item.width / width) * 100 + '%',
+                height: (item.height / height) * 100 + '%',
+              }}
+            />
+          )}
+        </>
+      ) : (
+        <span>{error || 'Rendering…'}</span>
+      )}
+    </div>
+  )
+}
+
 export function Cherry({ settings, data, width, setWidth, onChange, onApply }: Props) {
   const versions = data.versions.filter((v) => v.width === width)
   const ids = versions.map((v) => v.id)
@@ -292,7 +362,9 @@ export function Cherry({ settings, data, width, setWidth, onChange, onApply }: P
                     Object.fromEntries(
                       review.changes.map((c) => [
                         c.file + '#' + c.slot,
-                        { classes: c.after.split(/\s+/), version: c.id },
+                        c.kind && c.kind !== 'class'
+                          ? { style: c.after, version: c.id }
+                          : { classes: c.after.split(/\s+/), version: c.id },
                       ]),
                     ),
                     null,
@@ -471,15 +543,30 @@ export function Cherry({ settings, data, width, setWidth, onChange, onApply }: P
                     </>
                   )}
                 </div>
-                <Canvas
-                  route={settings.route}
-                  label={['Source A preview', 'Source B preview', 'Combined preview'][i]}
-                  width={width}
-                  height={height}
-                  styles={i === 2 ? result : { ...current, ...model.variants[i] }}
-                  css={model.css}
-                  highlight={highlight}
-                />
+                {settings.web ? (
+                  <SnapshotCanvas
+                    label={['Source A preview', 'Source B preview', 'Combined preview'][i]}
+                    width={width}
+                    height={height}
+                    highlight={highlight}
+                    baseline={model.baseline}
+                    picks={model.nodes.flatMap((n) => {
+                      const id = i === 2 ? choices[n.key] : pair[i]
+                      const val = option(n.key, id)
+                      return id && val && val !== n.classes ? [{ key: n.key, id }] : []
+                    })}
+                  />
+                ) : (
+                  <Canvas
+                    route={settings.route}
+                    label={['Source A preview', 'Source B preview', 'Combined preview'][i]}
+                    width={width}
+                    height={height}
+                    styles={i === 2 ? result : { ...current, ...model.variants[i] }}
+                    css={model.css}
+                    highlight={highlight}
+                  />
+                )}
               </div>
             ))}
           </div>
@@ -490,7 +577,7 @@ export function Cherry({ settings, data, width, setWidth, onChange, onApply }: P
             </div>
             {!model.nodes.length && (
               <p>
-                Add data-rewind-id to an element with a static className, then record both versions.
+                Add data-rewind-id to an element with a static class, then record both versions.
               </p>
             )}
             {model.nodes.map((n) => (

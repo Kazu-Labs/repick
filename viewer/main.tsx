@@ -18,6 +18,7 @@ import {
   Monitor,
   Smartphone,
   Globe,
+  RefreshCw,
   ArrowUpRight,
   History,
   Pin,
@@ -74,6 +75,11 @@ function App() {
   const [ack, accept] = useState(false)
   const [width, resize] = useState(window.innerWidth <= 650 ? 390 : 1200)
   const [settings, configure] = useState<Session>()
+  const [still, showStill] = useState<{ image: string; items: Item[]; width: number }>()
+  const [fetching, setFetching] = useState(false)
+  const [captureError, setCaptureError] = useState('')
+  const web = settings?.web
+  const readOnly = !!web && !settings?.files.length
   const [data, setData] = useState<State>()
   const [selected, select] = useState(0)
   const [detail, details] = useState<Detail>()
@@ -129,13 +135,15 @@ function App() {
   const journal = data?.journal
   const all = preview?.changes[0]?.count || 0
   const blocked =
-    !node || !historical
-      ? 'Target unavailable in this version.'
-      : !node.classes || !historical.classes
-        ? 'Read-only · Requires a static className.'
-        : node.classes === historical.classes
-          ? 'Same style as current.'
-          : ''
+    readOnly || (web && focus?.key.startsWith('dom:'))
+      ? 'Read-only · Visual comparison'
+      : !node || !historical
+        ? 'Target unavailable in this version.'
+        : !node.classes || !historical.classes
+          ? 'Read-only · Requires a static className.'
+          : node.classes === historical.classes
+            ? 'Same style as current.'
+            : ''
   function cancel() {
     if (preview) void api('cancel', { plan: preview.plan })
     proposal(undefined)
@@ -209,7 +217,7 @@ function App() {
     })
   }
   useEffect(() => {
-    session.then(configure).catch(() => warn('Start Vite with the Repick plugin on loopback.'))
+    session.then(configure).catch(() => warn('Restart Repick on loopback and reload the viewer.'))
     const observer = new ResizeObserver(([entry]) =>
       measure([entry.contentRect.width, entry.contentRect.height]),
     )
@@ -241,6 +249,32 @@ function App() {
       clearInterval(timer)
     }
   }, [width])
+  useEffect(() => {
+    if (!web) return
+    let valid = true
+    setCaptureError('')
+    if (current) {
+      setFetching(false)
+      return
+    }
+    setFetching(true)
+    api('still')
+      .then((v) => {
+        if (valid) showStill(v)
+      })
+      .catch((e) => {
+        if (valid) {
+          showStill(undefined)
+          setCaptureError(e.message)
+        }
+      })
+      .finally(() => {
+        if (valid) setFetching(false)
+      })
+    return () => {
+      valid = false
+    }
+  }, [web, width, refresh, !!current])
   useEffect(() => {
     let live = true
     details(undefined)
@@ -282,7 +316,7 @@ function App() {
       if (e.key === 'ArrowLeft') step(-1)
       if (e.key === 'ArrowRight') step(1)
       if (e.key === 'Enter' && e.target === document.body && !preview) previewStyle()
-      if (e.key === 'i' && !e.ctrlKey && !e.metaKey) inspectMode(!inspect)
+      if (e.key === 'i' && !e.ctrlKey && !e.metaKey && !preview) inspectMode(!inspect)
     }
     window.addEventListener('keydown', keydown)
     return () => window.removeEventListener('keydown', keydown)
@@ -293,7 +327,31 @@ function App() {
     (focus && liveItems().filter((i) => i.key === focus.key)[instance]) ||
     focus
   const canvas = (right = false) => {
-    const src = right ? preview?.image : historic && target ? image(target) : undefined
+    const live = web
+      ? current && latest
+        ? image(latest)
+        : still?.width === width
+          ? still.image
+          : undefined
+      : undefined
+    const src = right ? preview?.image || live : historic && target ? image(target) : live
+    if (web && !src)
+      return (
+        <div className="captureEmpty">
+          {fetching ? (
+            <>
+              <LoaderCircle className="spin" />
+              Loading local page…
+            </>
+          ) : (
+            <>
+              <strong>Couldn’t load this page</strong>
+              <span>{captureError || 'Check that the local app is running.'}</span>
+              <button onClick={() => reload((v) => v + 1)}>Try again</button>
+            </>
+          )}
+        </div>
+      )
     return (
       <div className="view">
         {dual && (
@@ -329,7 +387,7 @@ function App() {
           }}
           sync={dual && !crop}
           cropping={crop}
-          items={right ? preview?.items : detail?.items}
+          items={right ? preview?.items || liveItems() : historic ? detail?.items : liveItems()}
           focus={right ? rightItem : historic ? leftItem : focus}
         />
       </div>
@@ -342,6 +400,7 @@ function App() {
   )
   const elements = detail?.items || []
   function liveItems(): Item[] {
+    if (web) return current ? detail?.items || [] : still?.width === width ? still.items : []
     const doc = document.querySelector('iframe')?.contentDocument
     return Array.from(doc?.querySelectorAll<HTMLElement>('[data-rw]') || [])
       .filter((el) => el.getBoundingClientRect().width)
@@ -398,28 +457,31 @@ function App() {
               </Menu>
             )}
           </div>
-          <div className="modes" aria-label="Workspace">
-            <button
-              aria-pressed={!cherry}
-              disabled={!!busy}
-              onClick={() => {
-                mix(false)
-                reset()
-              }}
-            >
-              <History /> Rewind
-            </button>
-            <button
-              aria-pressed={cherry}
-              disabled={!!busy}
-              onClick={() => {
-                reset()
-                mix(true)
-              }}
-            >
-              <Fruit /> Cherry
-            </button>
-          </div>
+          {!readOnly && (
+            <div className="modes" aria-label="Workspace">
+              <button
+                aria-pressed={!cherry}
+                disabled={!!busy}
+                onClick={() => {
+                  mix(false)
+                  reset()
+                }}
+              >
+                <History /> Rewind
+              </button>
+              <button
+                aria-pressed={cherry}
+                disabled={!!busy}
+                onClick={() => {
+                  reset()
+                  mix(true)
+                }}
+              >
+                <Fruit /> Cherry
+              </button>
+            </div>
+          )}
+          {readOnly && <div className="captureMode">Visual history</div>}
           <div className="push" />
           <button title="Quick guide" className="help" onClick={() => modal('guide')}>
             <CircleHelp />
@@ -495,9 +557,21 @@ function App() {
               <span>Compare</span>
             </button>
           </div>
-          <a className="route" href={settings?.route} target="_blank" rel="noreferrer">
+          {web && (
+            <button
+              title="Refresh snapshot"
+              disabled={fetching || !!current || !!preview}
+              onClick={() => {
+                reset()
+                reload((v) => v + 1)
+              }}
+            >
+              <RefreshCw className={fetching ? 'spin' : ''} />
+            </button>
+          )}
+          <a className="route" href={web || settings?.route} target="_blank" rel="noreferrer">
             <Globe size={15} />
-            {settings?.route}
+            <span>{web ? new URL(web).host + settings?.route : settings?.route}</span>
             <ArrowUpRight size={14} />
           </a>
           <div className="push" />
@@ -603,7 +677,7 @@ function App() {
                 ) : focus ? (
                   <>
                     <code>
-                      {node?.tag || historical?.tag} · {node?.file}:{node?.line}
+                      {node ? node.tag + ' · ' + node.file + ':' + node.line : focus.label}
                     </code>
                     {preview ? (
                       <>
@@ -655,11 +729,17 @@ function App() {
                       </>
                     ) : (
                       <>
-                        <span>{historic ? blocked : 'Choose a past version'}</span>
+                        <span>
+                          {historic
+                            ? blocked
+                            : !node && web
+                              ? 'Compare this element across versions'
+                              : 'Choose a past version'}
+                        </span>
                         <button onClick={() => modal('elements')} title="Change element">
                           <Layers />
                         </button>
-                        {historic && (
+                        {historic && (!web || node) && (
                           <button className="primary" disabled={!!blocked} onClick={previewStyle}>
                             Preview style
                           </button>
@@ -723,7 +803,15 @@ function App() {
                         Recording · {isRecording}px
                       </span>
                     ) : (
-                      <span>{list.length ? 'Live · Unrecorded changes' : 'Live preview'}</span>
+                      <span>
+                        {web
+                          ? readOnly
+                            ? 'Screenshots only · Read-only'
+                            : settings?.framework + ' · Snapshot preview'
+                          : list.length
+                            ? 'Live · Unrecorded changes'
+                            : 'Live preview'}
+                      </span>
                     )}
                   </>
                 )}
@@ -742,8 +830,12 @@ function App() {
                 {preview.items.map((item, i) => '#' + (i + 1) + ' ' + item.label).join(' · ')}
               </span>
             )}
-            <code>− className="{preview.changes[0].before}"</code>
-            <code>+ className="{preview.changes[0].after}"</code>
+            <code>
+              − {web ? preview.changes[0].before : `className="${preview.changes[0].before}"`}
+            </code>
+            <code>
+              + {web ? preview.changes[0].after : `className="${preview.changes[0].after}"`}
+            </code>
           </section>
         )}
         {!full && !preview && (
@@ -854,14 +946,26 @@ function App() {
           ) : dialog === 'guide' ? (
             <>
               <h2>Get started with Repick</h2>
-              <p>
-                <strong>Rewind a style.</strong> Click Inspect, pick an element and choose an
-                earlier version. Preview the change before you apply it.
-              </p>
-              <p>
-                <strong>Mix designs in Cherry.</strong> Choose two versions and pick the parts you
-                like. Review the combined change at two sizes.
-              </p>
+              {web && (
+                <p>
+                  <strong>{readOnly ? 'Visual history' : 'Snapshot preview'}.</strong> Repick
+                  captures the local page in a fresh browser. Use the address above the preview to
+                  interact with the app. While recording, Repick checks for changes every few
+                  seconds.
+                </p>
+              )}
+              {!readOnly && (
+                <>
+                  <p>
+                    <strong>Rewind a style.</strong> Click Inspect, pick an element and choose an
+                    earlier version. Preview the change before you apply it.
+                  </p>
+                  <p>
+                    <strong>Mix designs in Cherry.</strong> Choose two versions and pick the parts
+                    you like. Review the combined change at two sizes.
+                  </p>
+                </>
+              )}
               <p>
                 <strong>Build your timeline.</strong> Start recording before you edit a file. Use
                 the menu on a version to name or pin it.
@@ -893,9 +997,11 @@ function App() {
                   const n = (historic ? detail?.nodes : data?.current)?.find((n) => n.key === i.key)
                   const index = choices.slice(0, k).filter((el) => el.key === i.key).length
                   return (
-                    (n?.tag + ' ' + i.label).toLowerCase().includes(search.toLowerCase()) && (
+                    ((n?.tag || i.key.split(':')[1]) + ' ' + i.label)
+                      .toLowerCase()
+                      .includes(search.toLowerCase()) && (
                       <button key={k} onClick={() => choose(i, index)}>
-                        <code>{n?.tag}</code>
+                        <code>{n?.tag || i.key.split(':')[1]}</code>
                         {i.label}
                         <small>#{index + 1}</small>
                       </button>
@@ -957,14 +1063,29 @@ function App() {
               <p>
                 {settings?.name} · {settings?.route} · {width} × {height}
               </p>
-              <code>{settings?.root}</code>
-              <p>
-                {settings?.demo ? 'V01–V08 are sample versions of Roam. ' : ''}Recording saves
-                screenshots in a fresh browser and full copies of the files below. Use test data
-                only.
-              </p>
-              <code>{settings?.files.join(', ')}</code>
-              <p>Keep credentials out of these files.</p>
+              <code>{web || settings?.root}</code>
+              {web && (
+                <p>
+                  While recording, Repick reloads this page in a fresh browser every few seconds.
+                  Use a test page that is safe to reload. External assets may be missing.
+                </p>
+              )}
+              {readOnly ? (
+                <p>
+                  Only screenshots, visible element labels and positions are saved. No source files
+                  are recorded or changed.
+                </p>
+              ) : (
+                <>
+                  <p>
+                    {settings?.demo ? 'V01–V08 are sample versions of Roam. ' : ''}Recording saves
+                    screenshots in a fresh browser and full copies of the files below. Use test data
+                    only.
+                  </p>
+                  <code>{settings?.files.join(', ')}</code>
+                  <p>Keep credentials out of these files.</p>
+                </>
+              )}
               <p>
                 Stored locally · 500 MB limit. Oldest unpinned captures expire first. Recovery
                 copies are separate.

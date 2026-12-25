@@ -22,4 +22,4 @@ Can you reproduce it in the Roam demo? Include the version, target and viewport 
 
 - Repick version or commit
 - OS, Node and Chromium versions
-- Vite, React and Tailwind versions if using your own project
+- Framework, dev server, CSS tools, and launcher command (remove private paths and URLs)

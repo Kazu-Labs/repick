@@ -240,3 +240,19 @@
     font-size: 11px;
   }
 }
+.snapshotCandidate {
+  position: relative;
+  overflow: auto;
+  color: var(--muted);
+  background: var(--bg);
+  scrollbar-width: none;
+}
+.snapshotCandidate img {
+  width: 100%;
+  display: block;
+}
+.snapshotCandidate span {
+  display: block;
+  padding: 16px;
+  font-size: 13px;
+}

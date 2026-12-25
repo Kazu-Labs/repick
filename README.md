@@ -1,6 +1,6 @@
 <h1 align="center"><img src="https://raw.githubusercontent.com/Kazu-Labs/repick/main/viewer/icon.svg" width="34" alt=""> Repick</h1>
 
-<p align="center"><strong>Visual history for React and Vite. Bring back the style you liked and keep the code that works.</strong></p>
+<p align="center"><strong>Visual history for web apps. Bring back the style you liked and keep the code that works.</strong></p>
 
 <p align="center">
   <a href="https://github.com/Kazu-Labs/repick/actions/workflows/checks.yml?query=branch%3Amain"><img src="https://github.com/Kazu-Labs/repick/actions/workflows/checks.yml/badge.svg?branch=main" alt="Repick checks on main"></a>
@@ -9,7 +9,7 @@
 <p align="center">
   <a href="#install">Install</a> ·
   <a href="#try-it">Try the demo</a> ·
-  <a href="https://github.com/Kazu-Labs/repick/blob/main/docs/plugin.md">Connect your app</a> ·
+  <a href="#framework-support">Frameworks</a> ·
   <a href="#mix-two-designs">Mix two designs</a> ·
   <a href="https://github.com/Kazu-Labs/repick/blob/main/CONTRIBUTING.md">Contribute</a>
 </p>
@@ -18,49 +18,67 @@ Your coding agent fixed checkout but redesigned the button along the way. **Rewi
 
 ![Repick selecting a button, restoring its old styling and testing the new Add stop flow in Roam](https://raw.githubusercontent.com/Kazu-Labs/repick/main/docs/rewind.gif)
 
-**Local alpha · React · Vite 7 and 8 · MIT**
+**Local alpha · Framework-agnostic capture · MIT**
 
 No account or model key required. Recording is opt-in. Your project starts with an empty timeline. The demo includes eight sample versions.
 
 ## Install
 
-Use a React app with Vite 7 or 8 and Node.js 24.11+. [No app handy? Try the demo.](#try-it)
-
-**From the folder where you run `npm run dev`**, install [Repick](https://www.npmjs.com/package/@kazu-labs/repick) and start your app.
+From a **trusted app folder** with its dependencies installed, run this with Node.js 24.11+ and npm. [No project handy? Try the demo.](#try-it)
 
 ```sh
-npm install -D @kazu-labs/repick && npx --no repick
+npx @kazu-labs/repick@latest
 ```
 
-This adds `@kazu-labs/repick` as a dev dependency and leaves your Vite config alone. The launcher looks for `src/App.tsx` or `src/App.jsx` and installs headless Chromium on first use unless you have `/usr/bin/chromium` or set `CHROMIUM_PATH`.
+Repick starts a supported dev server or serves a static `index.html`. If it cannot detect your stack, paste the address of your running local site when prompted. The first run can install headless Chromium. Set `CHROMIUM_PATH` to use an existing browser.
 
-1. Open the **Repick** URL printed in your terminal. It ends in `/__repick/`.
-2. Click **Record**, confirm the file list and wait for the first snapshot. Use a test page with synthetic data. Snapshots include the selected source files and screenshots.
-3. Edit a literal `className` and save. Once the new version appears, inspect the element, pick the earlier look and click **Preview style**.
-
-Stop with **Ctrl+C**. Next time, run `npx --no repick` from the same folder. Always install the scoped package. The unscoped npm package `repick` belongs to a different project.
-
-<details>
-<summary>Seeing “Choose a component”?</summary>
-
-The install succeeded. Open the folder containing your app’s `package.json` and pass the path to an existing component. For example, if `src/Checkout.tsx` renders on `/checkout`, run this command.
+**Already running a server?** Attach to its local HTTP address. This works with server-rendered apps, custom build tools, and plain HTML. With no files, this command records visual history only.
 
 ```sh
-npx --no repick src/Checkout.tsx --route /checkout
+npx @kazu-labs/repick@latest --url http://localhost:3000
 ```
 
-</details>
+1. Open the **Repick** URL printed in the terminal. It ends in `/__repick/`.
+2. Click **Record**, check the file list and wait for the first snapshot. Use a page that is safe to reload with test data. History includes screenshots, element labels and full copies of selected files.
+3. Edit and save a file. Click **Compare** when the next version appears. For supported styles, use **Inspect**, pick an element, select an earlier version and click **Preview style**.
 
-<details>
-<summary>Try Repick once without changing package.json</summary>
+Press **Ctrl+C** to stop. To pin [Repick](https://www.npmjs.com/package/@kazu-labs/repick) in your app instead, run `npm install -D @kazu-labs/repick && npx --no repick`. The unscoped npm package `repick` belongs to a different project.
+
+## Framework support
+
+| Project | What the launcher does | Example file for editing |
+| --- | --- | --- |
+| React with Vite 7 or 8 | Starts your Vite server and interactive viewer | `src/App.tsx`, `src/App.jsx` |
+| Next.js | Starts Next dev | `app/page.tsx`, `pages/index.js` |
+| Vue with Vite, Nuxt | Starts Vite or Nuxt | `src/App.vue`, `app/app.vue` |
+| Svelte with Vite, SvelteKit | Starts Vite with your plugins | `src/App.svelte`, `src/routes/+page.svelte` |
+| Astro | Starts Astro dev | `src/pages/index.astro` |
+| Angular CLI | Starts the Angular dev server | `src/app/app.html` |
+| Static HTML, CSS and JavaScript | Serves local files | `index.html`, `styles.css` |
+| Django, Laravel, Rails and other local servers | Connect with `--url` for visual history | No backend template edits |
+
+The standalone viewer shows **snapshots**. Open the app link to interact with the site. While recording, Repick reloads the page every few seconds in a fresh browser and skips identical captures. It cannot reuse your login. Third-party assets, WebSockets and requests that change server state may be blocked. React with the Vite plugin keeps its interactive preview and file watcher.
+
+### Enable style restores
+
+Pass project-relative files to override the detected entry or enable edits with `--url`. For example, to work on a Vue checkout running on port 5173, run this from its project root.
 
 ```sh
-npx --yes @kazu-labs/repick@latest
+npx @kazu-labs/repick@latest --url http://localhost:5173/checkout src/Checkout.vue
 ```
 
-This downloads the launcher to npm’s cache. It can use a different Vite version from your project. For your app’s own Vite version, use the dev dependency above.
+For standalone previews, give the element a unique `id` or `data-rewind-id` and a literal class. In JSX use `className`. Record before and after a change. Repick only offers a restore when it can match the element and style on the current page.
 
-</details>
+```html
+<button id="checkout" class="primary">Checkout</button>
+```
+
+- **Classes and Tailwind** work with the app’s existing stylesheets. Pass `--tailwind v4` or `--tailwind v3` for default utility previews. Your app must generate the classes after you apply them.
+- **CSS and CSS Modules** require an explicit CSS path, for example `npx @kazu-labs/repick@latest index.html styles.css`. A simple top-level class or ID rule must match a single loaded rule and its current declarations. Module names must retain a recognizable local name. Restoring a shared rule affects every use.
+- **Inline styles** support literal declarations and simple JSX objects with string values in standalone mode. A literal class takes priority. Dynamic bindings, spreads, nested rules and uncertain matches stay read-only.
+- **Custom routes** use `--route /checkout`. For async content, add `--ready "#checkout"` to wait for a visible element.
+
+Standalone previews apply styles to a fresh rendering in memory. They cannot verify framework compilation or interaction behavior. Review the diff before applying and test the result. [See how capture, file access and undo work](https://github.com/Kazu-Labs/repick/blob/main/SECURITY.md).
 
 ## Try it
 
@@ -97,7 +115,7 @@ For feedback, open **Rewind → Share** beside Pinned. Choose 2–8 screenshots 
 
 ## Connect your app
 
-Prefer to use your existing dev command? After [installing](#install), stop the launcher and add Repick to your existing Vite config. Use this setup for [custom checks, routes and Tailwind](https://github.com/Kazu-Labs/repick/blob/main/docs/plugin.md).
+**React with Vite** can also use the plugin directly. Run `npm install -D @kazu-labs/repick`, stop the launcher and add Repick to your existing Vite config. Use this setup for [custom checks, routes and Tailwind](https://github.com/Kazu-Labs/repick/blob/main/docs/plugin.md).
 
 ```ts
 // vite.config.ts
@@ -110,7 +128,7 @@ export default defineConfig({
 })
 ```
 
-Run your usual dev command and open `/__repick/` on the local server. Repick stays out of production builds.
+Run your usual dev command and open `/__repick/` on the local server. Repick stays out of production builds. The following limits apply to the React plugin.
 
 | Capability | Scope |
 | --- | --- |
@@ -122,7 +140,7 @@ Run your usual dev command and open `/__repick/` on the local server. Repick sta
 
 The viewer follows your system theme until you choose light or dark. Press **I** to inspect, **← / →** to browse versions and **Esc** to cancel. For keyboard selection use **Inspect → Element list**.
 
-Generation is optional. [Connect a generator](https://github.com/Kazu-Labs/repick/blob/main/docs/plugin.md#sources-for-cherry) or [configure the OpenAI adapter](https://github.com/Kazu-Labs/repick/blob/main/docs/plugin.md#optional-openai-adapter) to try up to three alternatives per request. Provider charges may apply.
+Generation is optional in the Vite plugin. [Connect a generator](https://github.com/Kazu-Labs/repick/blob/main/docs/plugin.md#sources-for-cherry) or [configure the OpenAI adapter](https://github.com/Kazu-Labs/repick/blob/main/docs/plugin.md#optional-openai-adapter) to try up to three alternatives per request. Provider charges may apply.
 
 ## Help improve Repick
 
