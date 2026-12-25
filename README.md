@@ -1,6 +1,6 @@
 <h1 align="center"><img src="https://raw.githubusercontent.com/Kazu-Labs/repick/main/viewer/icon.svg" width="34" alt=""> Repick</h1>
 
-<p align="center"><strong>Visual history for web apps. Bring back the style you liked and keep the code that works.</strong></p>
+<p align="center"><strong>Local history for any coding project. Bring back the parts that worked.</strong></p>
 
 <p align="center">
   <a href="https://github.com/Kazu-Labs/repick/actions/workflows/checks.yml?query=branch%3Amain"><img src="https://github.com/Kazu-Labs/repick/actions/workflows/checks.yml/badge.svg?branch=main" alt="Repick checks on main"></a>
@@ -8,29 +8,85 @@
 
 <p align="center">
   <a href="#install">Install</a> ·
-  <a href="#try-it">Try the demo</a> ·
-  <a href="#framework-support">Frameworks</a> ·
-  <a href="#mix-two-designs">Mix two designs</a> ·
+  <a href="#your-first-restore">First restore</a> ·
+  <a href="#compare-results">Compare results</a> ·
+  <a href="#coding-agents">Coding agents</a> ·
+  <a href="#visual-history">Web apps</a> ·
   <a href="https://github.com/Kazu-Labs/repick/blob/main/CONTRIBUTING.md">Contribute</a>
 </p>
 
-Your coding agent fixed checkout but redesigned the button along the way. **Rewind** lets you point at the button, find its old look, and restore just its CSS classes. The new label and click handler stay in place. If recording was on, you can even recover a style you never committed.
-
-![Repick selecting a button, restoring its old styling and testing the new Add stop flow in Roam](https://raw.githubusercontent.com/Kazu-Labs/repick/main/docs/rewind.gif)
-
-**Local alpha · Framework-agnostic capture · MIT**
-
-No account or model key required. Recording is opt-in. Your project starts with an empty timeline. The demo includes eight sample versions.
+Your coding agent fixed the cart but changed the free shipping threshold. You never committed the old version. With recording on, you can bring back the shipping function and keep the new cart logic.
 
 ## Install
 
-From a **trusted app folder** with its dependencies installed, run this with Node.js 24.11+ and npm. [No project handy? Try the demo.](#try-it)
+From a trusted project folder, run one command with Node.js 24.11+ and npm.
 
 ```sh
 npx @kazu-labs/repick@latest
 ```
 
-Repick starts a supported dev server or serves a static `index.html`. If it cannot detect your stack, paste the address of your running local site when prompted. The first run can install headless Chromium. Set `CHROMIUM_PATH` to use an existing browser.
+Open the **Repick** link in your terminal. Works in a plain folder with no Git repository, project dependencies, account or API key. Press **Ctrl+C** to stop. Use the scoped package above. The unscoped package belongs to a different project.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Kazu-Labs/repick/main/docs/code-dark.png">
+  <img alt="Repick comparing Python shipping logic with an earlier checkpoint and one change selected for review" src="https://raw.githubusercontent.com/Kazu-Labs/repick/main/docs/code.png">
+</picture>
+
+**Local alpha · MIT · Light and dark modes**
+
+## Your first restore
+
+1. Open **Capture scope** and check the file list. Add private paths to `.repickignore`. Select **Checkpoint** to name a starting point or **Record** to save changes every two seconds.
+2. Edit and save a file. If recording is off, click **Refresh**. Select the earlier version in the timeline to compare it with **Working files**.
+3. Select **Pick file** or **Pick parts**. You can pick a function from one version and a change in a different file from another.
+4. Click **Review picks**. Read the combined diff, then **Apply restore** to edit the files. Run your tests. **Undo** can reverse the latest restore if the files still match.
+
+| What you work on | What you can recover or compare |
+| --- | --- |
+| Any eligible UTF-8 source, config or document | Files, deleted files and changed groups of lines |
+| Python, JavaScript and TypeScript | Recognized named functions and methods |
+| Jupyter notebooks | Cells with matching unique IDs, including saved outputs |
+| Backend, CLI and test projects | Terminal output, local HTTP responses, exit status and elapsed time |
+| Mobile apps and charts | Source changes plus side-by-side imported screenshots |
+| Web apps | Code history plus [visual snapshots and style restores](#visual-history) |
+
+**Check your scope before recording.** History includes full text and can contain secrets. Repick skips common credential files, binary data, links, dependencies and ignored paths. Detection is best effort. Limits include 1 MiB per file, 5,000 files and 50 MiB per scan. For a monorepo, start in a subfolder. [Scope, retention and recovery](https://github.com/Kazu-Labs/repick/blob/main/docs/code.md).
+
+## Compare results
+
+Run a command in a second terminal from the same project. Each run saves the starting files and attaches its result. Select two saved versions using the timeline and the **Working files** menu. Compare output, status and timing in **Results**.
+
+```sh
+npx @kazu-labs/repick@latest run -- python main.py
+npx @kazu-labs/repick@latest test -- npm test
+npx @kazu-labs/repick@latest probe http://localhost:3000/health
+npx @kazu-labs/repick@latest image screenshot.png
+```
+
+Only run trusted programs and safe local GET routes. Screenshots and output are stored as supplied. Repick does not start a simulator, run notebook cells or deploy infrastructure.
+
+## Coding agents
+
+Record while using any editor or agent. For explicit checkpoints, ask your agent to run these commands before and after a change. Replace `1` with the checkpoint number.
+
+```sh
+npx @kazu-labs/repick@latest checkpoint "Before refactor"
+npx @kazu-labs/repick@latest diff 1
+```
+
+The optional **MCP server** supports listing versions, creating checkpoints and reading diffs. Restores require review in the dashboard. [Set up MCP, agent hooks or terminal-only recording](https://github.com/Kazu-Labs/repick/blob/main/docs/code.md#coding-agents).
+
+## Visual history
+
+**Upgrading from 0.2?** The default command now opens code history. Add `--web` to open the previous visual viewer in a trusted web project with dependencies installed. Your visual history stays separate.
+
+```sh
+npx @kazu-labs/repick@latest --web
+```
+
+![Repick selecting a button, restoring its old styling and testing the new Add stop flow in Roam](https://raw.githubusercontent.com/Kazu-Labs/repick/main/docs/rewind.gif)
+
+Repick starts a supported dev server or serves a static `index.html`. The first web launch can install headless Chromium. Set `CHROMIUM_PATH` to use an existing browser. [Try the included web demo](#try-it).
 
 **Already running a server?** Attach to its local HTTP address. This works with server-rendered apps, custom build tools, and plain HTML. With no files, this command records visual history only.
 
@@ -42,7 +98,7 @@ npx @kazu-labs/repick@latest --url http://localhost:3000
 2. Click **Record**, check the file list and wait for the first snapshot. Use a page that is safe to reload with test data. History includes screenshots, element labels and full copies of selected files.
 3. Edit and save a file. Click **Compare** when the next version appears. For supported styles, use **Inspect**, pick an element, select an earlier version and click **Preview style**.
 
-Press **Ctrl+C** to stop. To pin [Repick](https://www.npmjs.com/package/@kazu-labs/repick) in your app instead, run `npm install -D @kazu-labs/repick && npx --no repick`. The unscoped npm package `repick` belongs to a different project.
+Press **Ctrl+C** to stop. To pin [Repick](https://www.npmjs.com/package/@kazu-labs/repick) in your app instead, run `npm install -D @kazu-labs/repick && npx --no -- repick --web`. The unscoped npm package `repick` belongs to a different project.
 
 ## Framework support
 
@@ -113,7 +169,7 @@ Click **Review** to compare the result at two widths and see how many places eac
 
 For feedback, open **Rewind → Share** beside Pinned. Choose 2–8 screenshots to create an offline HTML file with blind voting and timeline playback. Check the full images before sharing them. Repick never sends the file or votes anywhere.
 
-## Connect your app
+## Configure the React plugin
 
 **React with Vite** can also use the plugin directly. Run `npm install -D @kazu-labs/repick`, stop the launcher and add Repick to your existing Vite config. Use this setup for [custom checks, routes and Tailwind](https://github.com/Kazu-Labs/repick/blob/main/docs/plugin.md).
 
@@ -144,6 +200,6 @@ Generation is optional in the Vite plugin. [Connect a generator](https://github.
 
 ## Help improve Repick
 
-A small React example that Repick couldn’t safely restore makes a great [bug report](https://github.com/Kazu-Labs/repick/issues/new/choose). Use synthetic data. Recordings contain screenshots and complete copies of the selected files. Read the [security and recovery guide](https://github.com/Kazu-Labs/repick/blob/main/SECURITY.md) before recording or reporting a sensitive issue.
+A small example that Repick couldn’t safely restore makes a great [bug report](https://github.com/Kazu-Labs/repick/issues/new/choose). Use synthetic data. Recordings contain screenshots and complete copies of the selected files. Read the [security and recovery guide](https://github.com/Kazu-Labs/repick/blob/main/SECURITY.md) before recording or reporting a sensitive issue.
 
 [Contributing](https://github.com/Kazu-Labs/repick/blob/main/CONTRIBUTING.md) · [Code of conduct](https://github.com/Kazu-Labs/repick/blob/main/CODE_OF_CONDUCT.md) · [Changelog](https://github.com/Kazu-Labs/repick/blob/main/CHANGELOG.md) · [MIT license](https://github.com/Kazu-Labs/repick/blob/main/LICENSE) · [Third-party notices](https://github.com/Kazu-Labs/repick/blob/main/THIRD_PARTY.md)

@@ -1,0 +1,947 @@
+import { useState, useEffect, useRef, type ReactNode } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  Archive,
+  ArrowRight,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Clock3,
+  CodeXml,
+  FileCode2,
+  Files,
+  Folder,
+  GitBranch,
+  History,
+  Image,
+  Layers,
+  Monitor,
+  Moon,
+  Pause,
+  Plus,
+  RefreshCw,
+  Search,
+  Sun,
+  Terminal,
+  Trash2,
+  Undo2,
+  X,
+} from 'lucide-react'
+import { diffLines } from 'diff'
+import '@fontsource-variable/inter'
+import logo from './icon.svg'
+import './code.css'
+
+type Version = { id: number; created: number; label: string; ref: string; kind: string }
+type State = {
+  name: string
+  versions: Version[]
+  recording: boolean
+  notice: string
+  recovery?: { id: number; names: string[]; state: string }
+}
+type Evidence = { text?: string; status?: number; image?: string; ms: number }
+type Summary = {
+  files: { name: string; status: string }[]
+  from?: Evidence
+  to?: Evidence
+  skipped?: number
+  bytes?: number
+}
+type Source = { text: string; mode: number } | null
+type Detail = {
+  old: Source
+  now: Source
+  diff: string
+  stamp: string
+  choices: { key: string; label: string; line: number }[]
+}
+type Pick = { name: string; id: number; key: string; stamp: string; label: string }
+type Review = {
+  stamp: string
+  changes: { name: string; before: Source; after: Source; diff: string }[]
+}
+let token = 'viewer'
+async function api<T>(action: string, data: unknown = {}): Promise<T> {
+  const response = await fetch('/api/' + action, {
+    method: 'POST',
+    headers: {
+      'X-Repick': action === 'session' ? 'viewer' : token,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(data),
+  })
+  if (response.status === 403) throw Error('Session expired. Reload this page.')
+  const result = await response.json()
+  if (result.error) throw Error(result.error)
+  if (action === 'session') token = result.token
+  return result
+}
+const label = (v: Version) => '#' + v.id + ' · ' + v.label
+const time = (date: number) =>
+  new Date(date).toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+const Icon = ({ kind }: { kind: string }) =>
+  kind === 'auto' ? (
+    <Clock3 />
+  ) : kind === 'checkpoint' ? (
+    <Archive />
+  ) : kind === 'image' ? (
+    <Image />
+  ) : (
+    <Terminal />
+  )
+function Dialog({
+  children,
+  title,
+  close,
+}: {
+  children: ReactNode
+  title: string
+  close: () => void
+}) {
+  const el = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    el.current?.showModal()
+  }, [])
+  return (
+    <dialog ref={el} aria-label={title} onCancel={close}>
+      <header>
+        <h2>{title}</h2>
+        <button onClick={close} aria-label="Close">
+          <X />
+        </button>
+      </header>
+      {children}
+    </dialog>
+  )
+}
+function Diff({ text }: { text: string }) {
+  const lines = text.replace(/^=+\n--- [^\n]*\n\+\+\+ [^\n]*\n/, '').split('\n')
+  if (lines.length > 4000) return <pre>{text}</pre>
+  return (
+    <pre className="patch">
+      {lines.map((s, i) => (
+        <span
+          key={i}
+          className={
+            s.startsWith('@@') ? 'chunk' : s[0] === '+' ? 'plus' : s[0] === '-' ? 'minus' : ''
+          }
+        >
+          {s + '\n'}
+        </span>
+      ))}
+    </pre>
+  )
+}
+function SourceView({ file }: { file: Source }) {
+  return file ? (
+    <>
+      <small>Mode {file.mode.toString(8)}</small>
+      <pre>{file.text || '(empty file)'}</pre>
+    </>
+  ) : (
+    <p>File absent</p>
+  )
+}
+function Output({ a, b, from, to }: { a?: Evidence; b?: Evidence; from: string; to: string }) {
+  const parts =
+    a?.text !== undefined && b?.text !== undefined
+      ? diffLines(a.text, b.text, { timeout: 150, maxEditLength: 3000 })
+      : null
+  return (
+    <div className="output">
+      <div className="pair">
+        {[a, b].map(
+          (value, i) =>
+            value && (
+              <section key={i}>
+                <strong>{i ? to : from}</strong>
+                {value.image ? (
+                  <img src={value.image} alt={'Screenshot for ' + (i ? to : from)} />
+                ) : (
+                  <>
+                    <p>
+                      Status {value.status} · {value.ms} ms
+                    </p>
+                    <pre>{value.text || '(no output)'}</pre>
+                  </>
+                )}
+              </section>
+            ),
+        )}
+      </div>
+      {parts && (
+        <>
+          <h3>
+            Output changes · {b!.ms - a!.ms > 0 ? '+' : ''}
+            {b!.ms - a!.ms} ms
+          </h3>
+          <pre>
+            {parts.map((p, i) => (
+              <span key={i} className={p.added ? 'plus' : p.removed ? 'minus' : ''}>
+                {p.value}
+              </span>
+            ))}
+          </pre>
+        </>
+      )}
+    </div>
+  )
+}
+function App() {
+  const [state, setState] = useState<State>()
+  const [id, select] = useState(0),
+    [target, setTarget] = useState(0)
+  const [summary, setSummary] = useState<Summary>()
+  const [name, open] = useState('')
+  const [detail, show] = useState<Detail>()
+  const [refresh, bump] = useState(0)
+  const [filter, search] = useState('')
+  const [all, setAll] = useState(false)
+  const [tab, view] = useState('Changes')
+  const [picks, setPicks] = useState<Pick[]>([])
+  const [review, setReview] = useState<Review>()
+  const [modal, setModal] = useState('')
+  const [scope, setScope] = useState<Summary>()
+  useEffect(() => {
+    setScope(undefined)
+    if (['save', 'record', 'scope'].includes(modal))
+      api<Summary>('compare', { id: 0 }).then(setScope).catch(failed)
+  }, [modal])
+  const [error, warn] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [dark, theme] = useState(() =>
+    localStorage.theme
+      ? localStorage.theme === 'dark'
+      : matchMedia('(prefers-color-scheme: dark)').matches,
+  )
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+  }, [dark])
+  const failed = (e: Error) => warn(e.message || 'Connection lost. Check the terminal and reload.')
+  useEffect(() => {
+    let done = false
+    let first = true
+    async function poll() {
+      try {
+        const next = await api<State>(first ? 'session' : 'state')
+        if (done) return
+        first = false
+        setState(next)
+        select((i) => (next.versions.some((v) => v.id === i) ? i : next.versions[0]?.id || 0))
+        setTarget((t) => (next.versions.some((v) => v.id === t) ? t : 0))
+      } catch (e) {
+        failed(e as Error)
+      }
+    }
+    poll()
+    const timer = setInterval(poll, 2200)
+    return () => {
+      done = true
+      clearInterval(timer)
+    }
+  }, [])
+  const versions = state?.versions || []
+  const latest = versions[0]?.id
+  const active = versions.find((v) => v.id === id)
+  const other = versions.find((v) => v.id === target)
+  const [selection, setSelection] = useState('')
+  const hasSession = !!state
+  const context = [id, target, refresh, latest].join('/')
+  useEffect(() => {
+    if (!hasSession) return
+    let done = false
+    api<Summary>('compare', { id, target })
+      .then((s) => {
+        if (done) return
+        setSummary(s)
+        setSelection(context)
+        open(
+          (old) =>
+            s.files.find((f) => f.name === old && f.status !== 'Same')?.name ||
+            s.files.find((f) => f.status !== 'Same')?.name ||
+            s.files[0]?.name ||
+            '',
+        )
+      })
+      .catch(failed)
+    return () => {
+      done = true
+    }
+  }, [hasSession, context])
+  useEffect(() => {
+    let done = false
+    show(undefined)
+    if (id && selection === context && name)
+      api<Detail>('compare', { id, target, name })
+        .then((d) => {
+          if (!done) show(d)
+        })
+        .catch(failed)
+    return () => {
+      done = true
+    }
+  }, [selection, context, name])
+  function reset() {
+    view('Changes')
+    search('')
+    setAll(false)
+    open('')
+    setSummary(undefined)
+    setSelection('')
+    show(undefined)
+    bump((r) => r + 1)
+  }
+  function close() {
+    setModal('')
+    setReview(undefined)
+    warn('')
+  }
+  async function act(action: string, data: unknown = {}) {
+    if (busy) return
+    setBusy(true)
+    warn('')
+    try {
+      if (action === 'review') {
+        setReview(await api<Review>('review', { picks }))
+        setModal('review')
+      } else if (action === 'backup') {
+        const a = document.createElement('a')
+        a.href = URL.createObjectURL(
+          new Blob([JSON.stringify(await api(action), null, 2)], { type: 'application/json' }),
+        )
+        a.download = 'repick-recovery.json'
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+      } else {
+        const next = await api<State>(action, data)
+        setState(next)
+        if (['checkpoint', 'start', 'remove'].includes(action)) {
+          select(next.versions[0]?.id || 0)
+          setTarget(0)
+          reset()
+        }
+        if (['apply', 'undo'].includes(action)) {
+          setPicks([])
+          reset()
+        }
+        close()
+      }
+    } catch (e) {
+      failed(e as Error)
+    } finally {
+      setBusy(false)
+    }
+  }
+  function pick(key: string, title: string) {
+    if (!detail) return
+    const exists = picks.some((p) => p.name === name && p.key === key && p.id === id)
+    const keep = picks.filter(
+      (p) =>
+        p.name !== name ||
+        (!exists ? key !== 'file' && p.key !== 'file' : p.key !== key || p.id !== id),
+    )
+    setPicks(exists ? keep : [...keep, { name, id, key, stamp: detail.stamp, label: title }])
+  }
+  const selected = (key: string) =>
+    picks.some((p) => p.name === name && p.key === key && p.id === id)
+  const stacks = new Set<string>()
+  const languages: Record<string, string> = {
+    py: 'Python',
+    js: 'JavaScript',
+    mjs: 'JavaScript',
+    ts: 'TypeScript',
+    tsx: 'TypeScript',
+    jsx: 'JavaScript',
+    rs: 'Rust',
+    go: 'Go',
+    swift: 'Swift',
+    kt: 'Kotlin',
+    dart: 'Dart',
+    java: 'Java',
+    rb: 'Ruby',
+    cs: 'C#',
+    php: 'PHP',
+    sql: 'SQL',
+    c: 'C',
+    cpp: 'C++',
+    html: 'HTML',
+    ipynb: 'Jupyter',
+    sh: 'Shell',
+    tf: 'Terraform',
+    vue: 'Vue',
+    svelte: 'Svelte',
+  }
+  for (const f of summary?.files || []) {
+    const lang = languages[f.name.split('.').pop()!.toLowerCase()]
+    if (typeof lang === 'string') stacks.add(lang)
+  }
+  const issue = error || state?.notice
+  const alert = issue && (
+    <div role="alert">
+      {issue}
+      {error && (
+        <button aria-label="Dismiss" onClick={() => warn('')}>
+          <X />
+        </button>
+      )}
+    </div>
+  )
+  if (!state) return <div className="waiting">{alert || 'Opening Repick…'}</div>
+  const files = summary?.files || []
+  const changed = files.filter((f) => f.status !== 'Same')
+  const visible = (!changed.length || all || filter ? files : changed).filter((f) =>
+    f.name.toLowerCase().includes(filter.toLowerCase()),
+  )
+  const status = files.find((f) => f.name === name)?.status
+  const canPick = !!(
+    id &&
+    !target &&
+    status &&
+    status !== 'Same' &&
+    detail &&
+    selection === context &&
+    !/(^|\/)\.(gitignore|repickignore)$/.test(name)
+  )
+  const result = summary?.from || summary?.to
+  const recovery = state.recovery
+  const stop = () => act(state.recording ? 'pause' : 'start')
+  const enabled = summary && selection === context
+  const actions = (
+    <>
+      <button
+        className={'border ' + (state.recording ? 'rec' : '')}
+        disabled={busy || (!enabled && !state.recording)}
+        onClick={() => (state.recording ? stop() : setModal('record'))}
+      >
+        {state.recording ? <Pause /> : <i />}
+        {state.recording ? 'Pause' : 'Record'}
+      </button>
+      <button className="solid" disabled={busy || !enabled} onClick={() => setModal('save')}>
+        <Plus />
+        Checkpoint
+      </button>
+    </>
+  )
+  return (
+    <>
+      <header className="top">
+        <div className="brand">
+          <img src={logo} alt="" />
+          Repick
+        </div>
+        <div className="project">
+          <Folder />
+          <strong>{state.name}</strong>
+          <small>{[...stacks].slice(0, 3).join(' · ')}</small>
+        </div>
+        <button
+          aria-label="Guide"
+          title="Commands and integrations"
+          onClick={() => setModal('guide')}
+        >
+          <Terminal />
+          <span>Guide</span>
+        </button>
+        <button
+          aria-label={dark ? 'Light mode' : 'Dark mode'}
+          onClick={() => {
+            localStorage.theme = dark ? 'light' : 'dark'
+            theme(!dark)
+          }}
+        >
+          {dark ? <Sun /> : <Moon />}
+        </button>
+        {actions}
+      </header>
+      {!modal && alert}
+      <div className="layout">
+        <aside>
+          <h3>
+            <History />
+            Timeline <small>{versions.length}</small>
+          </h3>
+          {!versions.length && <p>Your checkpoints and recorded edits will appear here.</p>}
+          <div className="timeline">
+            {versions.map((v) => (
+              <button
+                key={v.id}
+                className={v.id === id ? 'active' : ''}
+                aria-pressed={v.id === id}
+                onClick={() => {
+                  if (id !== v.id) {
+                    select(v.id)
+                    if (target === v.id) setTarget(0)
+                    reset()
+                  }
+                }}
+              >
+                <Icon kind={v.kind} />
+                <div>
+                  <strong>{v.label}</strong>
+                  <small>
+                    #{v.id} · {time(v.created)}
+                  </small>
+                </div>
+              </button>
+            ))}
+          </div>
+          <div className="foot">
+            <span className={state.recording ? 'live' : ''}>
+              <i />
+              {state.recording ? 'Recording every 2s' : 'Recording off'}
+            </span>
+            <button onClick={() => setModal('scope')}>
+              <Files />
+              Capture scope
+            </button>
+          </div>
+        </aside>
+        <main>
+          {recovery && (
+            <div className="undo">
+              <span>
+                {recovery.state === 'Pending' ? 'Interrupted restore' : 'Last restore'} ·{' '}
+                {recovery.names.length} file(s)
+              </span>
+              <button onClick={() => act('backup')}>Backup</button>
+              <button disabled={busy} onClick={() => setModal('undo')}>
+                <Undo2 />
+                Undo
+              </button>
+            </div>
+          )}
+          {!active ? (
+            <section className="welcome">
+              <div className="heroIcon">
+                <History size={31} />
+              </div>
+              <h1>Save a starting point</h1>
+              <p>
+                Keep a copy of your code before the next change. Come back for a whole file, a
+                function or a few lines.
+              </p>
+              <button className="border" onClick={() => setModal('scope')}>
+                <Files />
+                {summary ? files.length + ' files in scope' : 'Scanning files…'}
+                <ChevronRight />
+              </button>
+              <div className="steps">
+                <button disabled={!enabled} onClick={() => setModal('record')}>
+                  <Clock3 />
+                  <div>
+                    <strong>Record as you work</strong>
+                    <small>Capture saved changes every two seconds.</small>
+                  </div>
+                  <ChevronRight />
+                </button>
+                <button disabled={!enabled} onClick={() => setModal('save')}>
+                  <Archive />
+                  <div>
+                    <strong>Save a checkpoint</strong>
+                    <small>Name this version and keep it until you delete it.</small>
+                  </div>
+                  <ChevronRight />
+                </button>
+              </div>
+              <small>Local history · No Git or account required</small>
+            </section>
+          ) : (
+            <>
+              <div className="heading">
+                <div>
+                  <small>
+                    <GitBranch />
+                    {active.ref} · #{id}
+                  </small>
+                  <h1>{active.label}</h1>
+                </div>
+                <ArrowRight />
+                <label>
+                  <select
+                    aria-label="Compare with"
+                    value={target}
+                    onChange={(e) => {
+                      setTarget(+e.target.value)
+                      reset()
+                    }}
+                  >
+                    <option value={0}>Working files</option>
+                    {versions
+                      .filter((v) => v.id !== id)
+                      .map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {label(v)}
+                        </option>
+                      ))}
+                  </select>
+                  <ChevronDown />
+                </label>
+                <button aria-label="Refresh" title="Refresh working files" onClick={reset}>
+                  <RefreshCw />
+                </button>
+                <button aria-label="Delete version" onClick={() => setModal('delete')}>
+                  <Trash2 />
+                </button>
+              </div>
+              {result && (
+                <details open className="results">
+                  <summary>
+                    <Terminal />
+                    Results
+                  </summary>
+                  <Output
+                    a={summary?.from}
+                    b={summary?.to}
+                    from={label(active)}
+                    to={other ? label(other) : 'Working files'}
+                  />
+                </details>
+              )}
+              <div className="panel">
+                <section className="explorer">
+                  <button className="count" disabled={!changed.length} onClick={() => setAll(!all)}>
+                    {changed.length && !all ? changed.length + ' changed' : files.length + ' files'}
+                    {changed.length > 0 && <small>{all ? 'Changed' : 'Show all'}</small>}
+                  </button>
+                  <label>
+                    <Search />
+                    <input
+                      aria-label="Find file"
+                      placeholder="Find file"
+                      value={filter}
+                      onChange={(e) => search(e.target.value)}
+                    />
+                  </label>
+                  <div className="filelist">
+                    {visible.map((f) => (
+                      <button
+                        className={f.name === name ? 'active' : ''}
+                        key={f.name}
+                        title={f.name}
+                        onClick={() => {
+                          if (f.name !== name) show(undefined)
+                          open(f.name)
+                          view('Changes')
+                        }}
+                      >
+                        <FileCode2 />
+                        <span dir="rtl">
+                          <bdi>{f.name}</bdi>
+                        </span>
+                        {picks.some((p) => p.name === f.name) ? (
+                          <Check />
+                        ) : f.status !== 'Same' ? (
+                          <small className={f.status}>{f.status[0]}</small>
+                        ) : null}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+                <section className="viewer">
+                  {!name ? (
+                    <p>
+                      {enabled
+                        ? 'No eligible files yet. Add a text file and refresh.'
+                        : 'Comparing…'}
+                    </p>
+                  ) : (
+                    <>
+                      <h3>
+                        <CodeXml />
+                        {name}
+                      </h3>
+                      <small className="direction">
+                        #{id} → {target ? '#' + target : 'Working files'} · {status}
+                      </small>
+                      <nav>
+                        {['Changes', 'Saved', target ? 'Compared' : 'Working'].map((t) => (
+                          <button
+                            className={tab === t ? 'active' : ''}
+                            key={t}
+                            onClick={() => view(t)}
+                          >
+                            {t}
+                          </button>
+                        ))}
+                      </nav>
+                      {detail && (
+                        <>
+                          {canPick && (
+                            <div className="actions">
+                              <button
+                                className={selected('file') ? 'solid' : 'border'}
+                                onClick={() => pick('file', 'Whole file')}
+                              >
+                                {selected('file') ? <Check /> : <Plus />}
+                                {!detail.old ? 'Pick deletion' : 'Pick file'}
+                              </button>
+                              {!!detail.choices.length && (
+                                <button className="border" onClick={() => setModal('choose')}>
+                                  <Layers />
+                                  Pick parts
+                                </button>
+                              )}
+                            </div>
+                          )}
+                          {tab === 'Changes' ? (
+                            detail.diff ? (
+                              <Diff text={detail.diff} />
+                            ) : (
+                              <p>
+                                {status === 'Same'
+                                  ? 'No changes here. Save an edit, then refresh or start recording.'
+                                  : 'File created, removed or permissions changed. Inspect both versions.'}
+                              </p>
+                            )
+                          ) : (
+                            <SourceView file={tab === 'Saved' ? detail.old : detail.now} />
+                          )}
+                        </>
+                      )}
+                    </>
+                  )}
+                </section>
+              </div>
+            </>
+          )}
+        </main>
+      </div>
+      {!!picks.length && (
+        <footer>
+          <button onClick={() => setModal('basket')}>
+            <Layers />
+            {picks.length} selected
+          </button>
+          <button className="solid" disabled={busy} onClick={() => act('review', { picks })}>
+            Review picks
+            <ArrowRight />
+          </button>
+        </footer>
+      )}
+      {modal && (
+        <Dialog
+          title={
+            {
+              save: 'New checkpoint',
+              record: 'Start recording',
+              scope: 'Capture scope',
+              guide: 'Quick guide',
+              basket: 'Selected changes',
+              choose: 'Pick parts',
+              review: 'Review restore',
+              undo: 'Undo last restore',
+              delete: 'Delete version',
+            }[modal] || 'Repick'
+          }
+          close={close}
+        >
+          {alert}
+          {['save', 'record', 'scope'].includes(modal) && (
+            <>
+              <p>
+                {scope
+                  ? scope.files.length +
+                    ' eligible text files · ' +
+                    Math.round((scope.bytes || 0) / 1024) +
+                    ' KiB · ' +
+                    scope.skipped +
+                    ' entries skipped'
+                  : 'Checking files…'}
+              </p>
+              <p>
+                Full text stays on this computer. Check for private data. Use .repickignore to
+                exclude more paths and refresh before saving.
+              </p>
+              <details open={modal === 'scope'}>
+                <summary>Included files</summary>
+                <pre>{scope?.files.map((f) => f.name).join('\n') || 'No files yet'}</pre>
+              </details>
+              {modal === 'save' && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    act('checkpoint', { label: new FormData(e.currentTarget).get('label') })
+                  }}
+                >
+                  <input
+                    name="label"
+                    aria-label="Checkpoint name"
+                    autoFocus
+                    maxLength={100}
+                    placeholder="Before refactor"
+                  />
+                  <button disabled={busy || !scope} className="solid">
+                    Save checkpoint
+                  </button>
+                </form>
+              )}
+              {modal === 'record' && (
+                <>
+                  <p>
+                    Capture changes every two seconds until paused or the server stops. New eligible
+                    files are included automatically.
+                  </p>
+                  <button className="solid" disabled={busy || !scope} onClick={stop}>
+                    Start recording
+                  </button>
+                </>
+              )}
+            </>
+          )}
+          {modal === 'guide' && (
+            <>
+              <p>
+                Save a checkpoint, edit a file, then refresh. Select a version on the left and
+                compare it with working files. Pick changes across versions, review the combined
+                diff, then restore.
+              </p>
+              <h3>
+                <Monitor />
+                From another terminal in this folder
+              </h3>
+              <p>
+                Run only trusted commands. Each result includes a checkpoint of the files before the
+                run. Outputs may contain sensitive data.
+              </p>
+              <pre>
+                {[
+                  'checkpoint "Before refactor"',
+                  'test -- npm test',
+                  'run -- python main.py',
+                  'probe http://localhost:3000/health',
+                  'image screen.png',
+                  '--web',
+                  'mcp',
+                ]
+                  .map((s) => 'npx @kazu-labs/repick@latest ' + s)
+                  .join('\n')}
+              </pre>
+              <p>
+                Use --web for visual history. Use mcp with a trusted agent client. Choose another
+                saved version in the comparison menu to see two results together.
+              </p>
+            </>
+          )}
+          {modal === 'delete' && active && (
+            <>
+              <p>
+                Delete {label(active)} from local history? This cannot be undone. Working files stay
+                unchanged.
+              </p>
+              <button
+                className="danger"
+                disabled={busy}
+                onClick={() => {
+                  setPicks(picks.filter((p) => p.id !== id))
+                  act('remove', { id })
+                }}
+              >
+                Delete permanently
+              </button>
+            </>
+          )}
+          {modal === 'undo' && recovery && (
+            <>
+              <p>
+                Return these files to their state before the last restore. New edits block undo.
+              </p>
+              <pre>{recovery.names.join('\n')}</pre>
+              <button
+                className="solid"
+                disabled={busy}
+                onClick={() => act('undo', { id: recovery.id })}
+              >
+                Confirm undo
+              </button>
+            </>
+          )}
+          {modal === 'choose' && detail && (
+            <>
+              <p>
+                Choose functions, cells or individual changed regions from #{id}. Overlapping picks
+                must be resolved before applying.
+              </p>
+              {detail.choices.map((c) => (
+                <button
+                  key={c.key}
+                  className="option"
+                  aria-pressed={selected(c.key)}
+                  onClick={() => pick(c.key, c.label)}
+                >
+                  {selected(c.key) ? <Check /> : <Plus />}
+                  {c.label}
+                  <small>Working line {c.line}</small>
+                </button>
+              ))}
+              <button className="solid" onClick={close}>
+                Done
+              </button>
+            </>
+          )}
+          {modal === 'basket' && (
+            <>
+              {picks.map((p, i) => (
+                <button
+                  className="option"
+                  key={i}
+                  onClick={() => setPicks(picks.filter((q) => p !== q))}
+                >
+                  #{p.id} · {p.name} · {p.label}
+                  <X />
+                </button>
+              ))}
+              <button
+                className="border"
+                onClick={() => {
+                  setPicks([])
+                  close()
+                }}
+              >
+                Clear selection
+              </button>
+            </>
+          )}
+          {modal === 'review' && review && (
+            <>
+              <p>
+                Review each change below. This edits real files and replaces the previous undo. Run
+                your checks afterward.
+              </p>
+              {review.changes.map((c) => (
+                <section key={c.name}>
+                  <h3>
+                    {!c.after ? 'Delete' : !c.before ? 'Create' : 'Update'} {c.name}
+                  </h3>
+                  <small>
+                    {c.before?.mode.toString(8) || 'Absent'} →{' '}
+                    {c.after?.mode.toString(8) || 'Absent'}
+                  </small>
+                  <Diff text={c.diff} />
+                  <details>
+                    <summary>Full contents</summary>
+                    <SourceView file={c.before} />
+                    <SourceView file={c.after} />
+                  </details>
+                </section>
+              ))}
+              <button
+                className="solid"
+                disabled={busy}
+                onClick={() => act('apply', { picks, stamp: review.stamp })}
+              >
+                Apply restore
+              </button>
+            </>
+          )}
+        </Dialog>
+      )}
+    </>
+  )
+}
+createRoot(document.getElementById('root')!).render(<App />)

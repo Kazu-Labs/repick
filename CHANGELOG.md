@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0-alpha.1
+
+- **Launcher change**. The default command opens code history in any project folder. Use `--web` for the existing visual viewer. Component paths and `--url` still work.
+- Save named checkpoints and record eligible UTF-8 file changes with or without Git. Compare versions and review a combined restore of files, changed regions, recognized functions and notebook cells.
+- Attach terminal runs, test results, local HTTP responses and screenshots. Keep a recovery copy for the latest restore.
+- Add a terminal watcher, quiet agent hook and optional MCP tools for listing, checkpointing and comparing versions.
+
 ## 0.2.0-alpha.1
 
 - Start a supported app with `npx @kazu-labs/repick@latest` or attach to a running local HTTP page with `--url`. Vite is now optional for standalone capture.

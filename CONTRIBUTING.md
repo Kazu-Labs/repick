@@ -1,6 +1,6 @@
 # Contributing to Repick
 
-Start with the [Roam demo](README.md#try-it). Useful contributions make it easier to recover a style without losing a newer interaction.
+After `npm ci`, run `npm run build:viewer` and launch `node /absolute/path/to/repick/plugin/cli.mjs` from a disposable fixture. For the web tools, start with the [Roam demo](README.md#try-it).
 
 ## Start a contribution
 
@@ -30,6 +30,9 @@ Browser tests use disposable projects, synthetic data, isolated stores and a tem
 
 ## Source map
 
+- **plugin/worktree.mjs** handles traversal and checked writes. **history.mjs** stores code versions and the journal. **segments.mjs** selects line changes, functions and cells.
+- **plugin/code-server.mjs** serves the code dashboard in **viewer/code.tsx**. **plugin/agent.mjs** handles CLI results and MCP. Keep command execution out of the HTTP server.
+
 - **trip/** contains the React fixture. **viewer/samples/** contains eight example sources, geometry and screenshots at three widths.
 - **viewer/** hosts the timeline, inspector, Cherry workspace and offline review exporter. **viewer.config.mjs** packages this interface separately from the app.
 - **plugin/launch.mjs** detects projects, starts local servers and validates URL targets. **browser.mjs** captures standalone pages and checks DOM matches. **templates.mjs** handles HTML-like templates and CSS.
@@ -47,6 +50,6 @@ For interface changes, check light and dark modes, keyboard navigation, a narrow
 
 Verify the production app contains no viewer API or inspector markers. Inspect the tarball contents and install it in a separate project. Keep private stores, captures, test outputs, credentials and local configuration out of the release. Run `npm publish --dry-run --access public --tag latest` to inspect the proposed release. Only a maintainer with npm access to `@kazu-labs` can publish it.
 
-To prepare a GitHub release, create a draft on the tested main commit with a tag matching the package version (for example, `v0.2.0-alpha.1`). Run **Prepare Repick release** from Actions on that commit. It attaches `repick.tgz` and `SHA256SUMS` to the draft. Review the checksum and test the archive before publishing. The workflow never publishes to npm.
+To prepare a GitHub release, create a draft on the tested main commit with a tag matching the package version (for example, `v0.3.0-alpha.1`). Run **Prepare Repick release** from Actions on that commit. It attaches `repick.tgz` and `SHA256SUMS` to the draft. Review the checksum and test the archive before publishing. The workflow never publishes to npm.
 
 To publish that same archive to npm, run **Publish Repick to npm** from Actions on `main`. Supply the SHA-256 of the archive you tested. The workflow checks the public release against that digest and the package name and version before publishing with the `latest` tag. It requires a GitHub Actions repository secret named `NPM_TOKEN` with publish access to the npm scope. The workflow downloads the public `latest` package and checks that it matches the tested archive. Use **Check the npm release without publishing again** to retry verification after a registry delay or approval. Revoke temporary tokens after use.

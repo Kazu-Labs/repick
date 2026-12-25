@@ -10,17 +10,17 @@ import { chromium } from 'playwright-core'
 
 const cli = resolve(dirname(fileURLToPath(import.meta.resolve('@kazu-labs/repick'))), 'cli.mjs')
 
-test('CLI gives setup help before starting Vite when the component is ambiguous', (t) => {
+test('Web CLI gives setup help before starting Vite when the component is ambiguous', (t) => {
   const cwd = mkdtempSync(resolve(tmpdir(), 'repick-empty-'))
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
   const run = (...args) => spawnSync(process.execPath, [cli, ...args], { cwd, encoding: 'utf8' })
   assert.match(run('--help').stdout, /Usage:/)
-  assert.match(run().stderr, /Choose a component/)
+  assert.match(run('--web').stderr, /Choose a component/)
   assert.match(run('src/Missing.tsx').stderr, /Cannot find/)
 })
 
 test(
-  'CLI starts the viewer for an existing React app without writing configuration',
+  'Web CLI starts the viewer for an existing React app without writing configuration',
   { timeout: 40000 },
   async (t) => {
     const base = mkdtempSync(resolve(tmpdir(), 'repick-cli-'))
@@ -37,7 +37,7 @@ test(
     function App(){return <button className="item">Checkout</button>}
     createRoot(document.getElementById('root')).render(<App/>)`,
     )
-    const child = spawn(process.execPath, [cli], {
+    const child = spawn(process.execPath, [cli, '--web'], {
       cwd,
       env: { ...process.env, REPICK_STORE: resolve(base, 'history'), NO_COLOR: '1' },
       stdio: ['ignore', 'pipe', 'pipe'],

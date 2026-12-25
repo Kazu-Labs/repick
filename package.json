@@ -15,7 +15,10 @@
   },
   "dependencies": {
     "@babel/parser": "^8.1.9",
+    "@lezer/python": "^1.1.22",
     "diff": "^10.0.1",
+    "ignore": "^7.0.18",
+    "jsonc-parser": "^3.3.1",
     "parse5": "^8.1.1",
     "playwright-core": "^1.66.1",
     "postcss": "^8.5.35",
@@ -36,8 +39,8 @@
     "vite": "^8.4.4"
   },
   "license": "MIT",
-  "version": "0.2.0-alpha.1",
-  "description": "Local visual history for web apps. Compare UI changes and restore supported styles while keeping the latest behavior.",
+  "version": "0.3.0-alpha.1",
+  "description": "Local history for any coding project. Compare changes, pick files, functions and lines across checkpoints, and undo restores. No Git required.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Kazu-Labs/repick.git"
@@ -50,7 +53,8 @@
     "ui",
     "THIRD_PARTY.md",
     "SECURITY.md",
-    "docs/plugin.md"
+    "docs/plugin.md",
+    "docs/code.md"
   ],
   "exports": {
     ".": {
@@ -67,21 +71,22 @@
     "url": "https://github.com/Kazu-Labs/repick/issues"
   },
   "keywords": [
-    "visual-history",
+    "local-history",
     "developer-tools",
+    "coding-agents",
+    "checkpoints",
+    "diff",
+    "undo",
+    "mcp",
     "local-first",
-    "visual-regression",
-    "css",
-    "html",
+    "version-control",
+    "visual-history",
+    "typescript",
+    "python",
     "react",
-    "nextjs",
-    "vue",
-    "nuxt",
-    "svelte",
-    "astro",
-    "angular",
     "vite-plugin",
-    "tailwindcss"
+    "css",
+    "cli"
   ],
   "publishConfig": {
     "access": "public",

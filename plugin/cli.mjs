@@ -5,13 +5,25 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { detect, launch, listen, localURL, vite } from './launch.mjs'
 
-const usage = `Usage: npx --no repick [files ...] [--url http://localhost:3000] [--route /path]
+const usage = `Usage: npx --no -- repick [command | --web | files ...] [--url http://localhost:3000] [--route /path]
 
-Run npx @kazu-labs/repick from a trusted app folder to start your local app.
+Run npx @kazu-labs/repick@latest in any project for local code history.
+  checkpoint [name]    Save eligible project text, even without Git
+  hook [label]         Quiet checkpoint for a trusted agent hook, if changed
+  list                 List checkpoints and automatic versions
+  diff <id> [file]     Compare a version with disk
+  watch                Record file changes without the dashboard
+  run -- cmd [args]    Capture output, status and duration
+  test -- cmd [args]   Capture a test run
+  probe <url>          Capture a local HTTP GET response
+  image <path>         Attach a PNG or JPEG to a checkpoint
+  mcp [project]        Run the local stdio server for a trusted AI client
+
+  --web                Start the visual viewer for a supported web app
 Use --url to attach to an existing local site. Without files this is screenshot-only.
 Pass project-relative files to enable reviewed edits, e.g. src/App.vue or index.html.
 --ready <selector> waits for a visible element. --tailwind v4 or v3 previews utilities.
-Recording starts only when you choose Record. Set CHROMIUM_PATH or let Repick install Chromium.`
+For web capture choose Record. Set CHROMIUM_PATH or let Repick install Chromium.`
 
 function chromium() {
   if (process.env.CHROMIUM_PATH && !existsSync(process.env.CHROMIUM_PATH))
@@ -28,9 +40,43 @@ function chromium() {
 }
 
 async function main() {
+  const [cmd, ...rest] = process.argv.slice(2)
+  if (
+    !cmd ||
+    [
+      'checkpoint',
+      'hook',
+      'list',
+      'diff',
+      'watch',
+      'run',
+      'test',
+      'probe',
+      'image',
+      'mcp',
+    ].includes(cmd)
+  ) {
+    const { history } = await import('./history.mjs')
+    const h = history(cmd === 'mcp' ? rest[0] : undefined)
+    if (!cmd || cmd === 'watch') {
+      const { dashboard, recorder } = await import('./code-server.mjs')
+      if (!cmd) return dashboard(h)
+      recorder(h, true).start()
+      console.log('Recording project files every two seconds. Press Ctrl+C to stop.')
+      return
+    }
+    try {
+      const { command } = await import('./agent.mjs')
+      await command(h, cmd, rest[0] === '--' ? rest.slice(1) : rest)
+    } finally {
+      h.close()
+    }
+    return
+  }
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
+      web: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
       version: { type: 'boolean', short: 'v' },
       route: { type: 'string' },

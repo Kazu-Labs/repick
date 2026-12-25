@@ -9,15 +9,15 @@ Use an existing React app with Vite 7 or 8, a root base path, and a repeatable f
 From your React app’s root directory, install Repick from npm and start your app with the plugin enabled.
 
 ```sh
-npm install -D @kazu-labs/repick && npx --no repick
+npm install -D @kazu-labs/repick && npx --no -- repick --web
 ```
 
-Open the **Repick** URL printed in the terminal. The launcher runs on loopback and detects `tsconfig.app.json` when present. See [Install](../README.md#install) for your first recording.
+Open the **Repick** URL printed in the terminal. The launcher runs on loopback and detects `tsconfig.app.json` when present. See [Visual history](../README.md#visual-history) for your first recording.
 
 To record a specific route, stop the launcher with **Ctrl+C** and pass the component paths and route.
 
 ```sh
-npx --no repick src/App.tsx src/Cart.tsx --route /cart
+npx --no -- repick src/App.tsx src/Cart.tsx --route /cart
 ```
 
 Use forward slashes and list only files you want recorded. For React with Vite, Repick looks for `src/App.tsx` first, then `src/App.jsx`. Without either file, pass a path for plugin mode or use the standalone snapshot viewer. If the plugin is already in your Vite config, start your normal dev server instead. The launcher and plugin share the same local history when the file list, fixture, project and route match.
@@ -36,7 +36,7 @@ npm pack
 In your app directory, install the archive as a dev dependency. These commands assume your app and `repick` are sibling directories. Adjust the path if needed.
 
 ```sh
-npm install -D ../repick/kazu-labs-repick-0.2.0-alpha.1.tgz
+npm install -D ../repick/kazu-labs-repick-0.3.0-alpha.1.tgz
 ```
 
 Run `npx playwright-core install --only-shell chromium` in the app if you haven’t installed the matching browser yet. You can also use `/usr/bin/chromium` or set `CHROMIUM_PATH` to your browser executable.
@@ -122,7 +122,7 @@ The UI allows 1–3 runs per request. Runs may execute concurrently. A failed ru
 
 | Symptom | What to check |
 | --- | --- |
-| **Choose a component** | Run the launcher from the folder containing your app’s `package.json`. If you want a different file, pass a path explicitly, e.g. `npx --no repick src/Cart.tsx --route /cart`. |
+| **Choose a component** | Run the launcher from the folder containing your app’s `package.json`. If you want a different file, pass a path explicitly, e.g. `npx --no -- repick src/Cart.tsx --route /cart`. |
 | Empty timeline | Confirm recording, the selected width, route, and fixture. No Git history is automatically imported. |
 | No selectable targets | The module must render a visible intrinsic element on the configured route. Select the right file and restart Vite. |
 | Read-only target | Use one literal className and a stable ID. Pick the definition, never one runtime occurrence. |

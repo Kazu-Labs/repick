@@ -16,10 +16,10 @@ What did you expect? What did you see?
 2.
 3.
 
-Can you reproduce it in the Roam demo? Include the version, target and viewport when relevant.
+Include the file type and commands or dashboard steps. For web issues, mention the viewport and whether the Roam demo reproduces it.
 
 ## Environment
 
 - Repick version or commit
-- OS, Node and Chromium versions
-- Framework, dev server, CSS tools, and launcher command (remove private paths and URLs)
+- OS, Node version and browser
+- Language, optional framework and launcher command (remove private paths and URLs)

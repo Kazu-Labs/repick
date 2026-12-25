@@ -52,11 +52,21 @@ jobs:
           import assert from 'node:assert/strict'
           const [pkg] = JSON.parse(readFileSync(process.env.RUNNER_TEMP + '/repick-pack.json'))
           const files = pkg.files.map(f => f.path)
-          for (const file of ['plugin/cli.mjs', 'plugin/index.mjs', 'plugin/index.d.mts', 'plugin/openai.mjs', 'ui/viewer/index.html', 'LICENSE']) {
+          for (const file of ['plugin/cli.mjs', 'plugin/history.mjs', 'plugin/agent.mjs', 'ui/viewer/code.html', 'plugin/index.mjs', 'plugin/index.d.mts', 'plugin/openai.mjs', 'ui/viewer/index.html', 'LICENSE']) {
             assert(files.includes(file), 'Missing ' + file)
           }
           assert(!files.some(file => /^(trip|viewer|tests|dist|\.repick)\//.test(file)))
           JS
+      - name: Smoke test code history without a web project
+        run: |
+          app=$(mktemp -d "$RUNNER_TEMP/repick-code-XXXXXX")
+          cd "$app"
+          echo '{"private": true}' > package.json
+          npm install --no-audit --no-fund --ignore-scripts "$GITHUB_WORKSPACE"/kazu-labs-repick-*.tgz
+          echo "print(1)" > main.py
+          npm exec --no -- repick checkpoint Before
+          echo "print(2)" > main.py
+          npm exec --no -- repick diff 1 main.py | grep -F '+print(2)'
       - name: Test the tarball with Vite 8 and Vite 7
         run: |
           app=$(mktemp -d "$RUNNER_TEMP/repick-app-XXXXXX")
@@ -75,6 +85,6 @@ jobs:
             cd "$project"
             npm install --no-audit --no-fund --ignore-scripts "$GITHUB_WORKSPACE"/kazu-labs-repick-*.tgz
             npm ls vite @vitejs/plugin-react --depth=0
-            npm exec --no -- repick --help | grep -F 'Usage: npx --no repick'
+            npm exec --no -- repick --help | grep -F 'Usage: npx --no -- repick'
             node --test --test-concurrency=1 cli.test.mjs plugin.test.mjs
           done

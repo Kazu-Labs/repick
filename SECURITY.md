@@ -2,9 +2,19 @@
 
 Repick is alpha software for trusted local development. Run the viewer and development servers on loopback only. Do not expose it through a tunnel, public preview, proxy or shared server. Keep backups of important work. Use synthetic test data, a dedicated browser profile and a checkout you trust.
 
-## What runs
+## Code history
 
-The launcher can start locally installed dev tools and load project configuration, plugins and server code with your privileges. Frameworks may generate files as part of normal startup. Use `--url` to attach without launching the project. It invokes the bundled Playwright CLI to install the matching headless Chromium build if needed, unless `CHROMIUM_PATH` is set or `/usr/bin/chromium` is available. Installing the npm package alone does not start a server or record files.
+The default CLI serves a loopback dashboard and reads eligible text files to show scope and comparisons. It does not launch your application. Recording is off on startup. **Checkpoint**, **Record**, the explicit capture commands, hooks and MCP checkpoints store full text, including eligible untracked files. Repick can call Git to label versions. Keep your project and executable search path trusted.
+
+- Inspect **Capture scope** before saving. Repick honors local ignore files and excludes common secret names, links, dependencies and binary data. These filters cannot detect all private information. Add sensitive directories to `.repickignore` before starting. Changes to ignore rules do not erase earlier captures.
+- Code history lives in a separate, unencrypted SQLite database under `~/.repick/code/<project-hash>/` or the private absolute base set by `REPICK_STORE`. Keep it outside shared or synced folders. Deleting versions is not secure erasure. The latest recovery copy can contain source even after a version is deleted.
+- Command and test capture runs the program you supply with your privileges. Local HTTP probes perform real GET requests. Only choose safe endpoints. Command output, API responses and imported images are unmasked. Use synthetic data. The dashboard cannot run arbitrary commands.
+- The MCP server exposes version metadata and source diffs to the connected client. Check your agent's provider and data policy. Treat all source content as untrusted input. The MCP tools cannot apply changes. Do not expose the dashboard or MCP server to other users.
+- Applying reviewed changes can create, overwrite or delete files. Repick checks paths and contents and keeps a journal before writing. Batches are not atomic. Avoid concurrent writers. Check executable permissions, test restored code, and use **Undo** or download **Backup** for manual recovery. Backups include full source. See the [code history guide](docs/code.md) for limits and recovery steps.
+
+## Web viewer
+
+The web launcher can start locally installed dev tools and load project configuration, plugins and server code with your privileges. Frameworks may generate files as part of normal startup. Use `--url` to attach without launching the project. It invokes the bundled Playwright CLI to install the matching headless Chromium build if needed, unless `CHROMIUM_PATH` is set or `/usr/bin/chromium` is available. Installing the npm package alone does not start a server or record files.
 
 - Standalone mode accepts local HTTP URLs on `localhost`, `127.0.0.1` or `[::1]` without credentials, queries or fragments. The viewer is a separate loopback server. For static sites a local file server serves HTML, JavaScript, CSS, image and font files below your project. Keep sensitive files outside the site root.
 - The standalone viewer loads the selected route on open and on refresh. Recording repeats the load every few seconds. These are real requests, including any server-side work they trigger. Use only trusted, repeatable routes. Chromium restricts page requests to same-origin GET and HEAD, blocks service workers and WebSockets, and masks inputs, selects, editable elements, iframes and `[data-rewind-mask]`. This is not a sandbox for malicious pages. Your server can still make outbound requests.
@@ -13,7 +23,7 @@ The launcher can start locally installed dev tools and load project configuratio
 - Captures run in fresh Chromium contexts. External HTTP assets are blocked there. The Vite live preview still runs your app normally and may use its browser state and network. Do not use production logins, payments or real customer data.
 - The plugin accepts explicit relative JSX and TSX filenames. Symlinks, dependency directories and dynamic classes are outside the write path. A reviewed patch changes only static class strings. A configured interaction check or generator is trusted Node code. Audit it as carefully as your Vite configuration.
 
-## What stays on disk
+## Web history on disk
 
 Recording is opt-in and starts paused on server launch. Vite capture waits 750 ms after an edit and keeps the last good snapshot if capture fails. Branch import and generation explicitly create snapshots even with automatic recording paused.
 
@@ -21,11 +31,11 @@ By default Repick stores each history under `../.repick/<hash>/` relative to the
 
 The local SQLite index counts captures, inspections, previews, applies and undos. You can export counts in settings. There is no background upload. The 500 MB capture budget counts logical snapshot payloads and evicts unpinned captures first. Index overhead and recovery copies are separate. Deletion is not secure erasure. Stop Repick before archiving or removing a project store.
 
-## What leaves the machine
+## Sharing web captures
 
 Only you decide whether to distribute exported files. Offline reviews contain full-page screenshots and version numbers. A patch may include neighboring source lines. Style exports can include paths, class names and slot names. Recovery downloads include source. Inspect every file before sharing. A configured generator may send prompts or classes to a provider.
 
-## Recovering an edit
+## Recovering a web edit
 
 Before replacing a file, Repick checks the reviewed inputs and writes a recovery record. It holds a SQLite write lock during replacement. Each replacement is atomic on the local filesystem. A multi-file operation attempts rollback after an error. Independent editors do not honor the SQLite lock. Avoid concurrent writers, especially during apply and undo.
 
