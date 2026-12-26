@@ -4,6 +4,12 @@ Save a checkpoint before an agent edits your project. Compare the result in your
 
 ![Repick code history with a preview of the selected change](https://raw.githubusercontent.com/Kazu-Labs/repick/main/docs/code.png)
 
+## Install
+
+Download [repick-0.6.0.vsix](https://github.com/Kazu-Labs/repick/releases/download/v0.6.0-alpha.1/repick-0.6.0.vsix) for the published alpha. To try all the features below, run `npm ci && npm run build:editor` in the [Repick checkout](https://github.com/Kazu-Labs/repick) and use `dist/editor/repick-0.9.0.vsix`.
+
+In VS Code or Cursor, run **Extensions: Install from VSIX** and choose the file.
+
 ## Try it in a minute
 
 Open a trusted local folder with Node.js 24.11+ installed. The extension includes the dashboard. If your editor can't find Node, set `repick.node` to the absolute path of the executable in your user settings.
@@ -15,9 +21,11 @@ Open a trusted local folder with Node.js 24.11+ installed. The extension include
 
 To track a prompt, run **Repick: Start Prompt** before the agent works and **Repick: Finish Prompt** after it saves. History is shared with the local Repick CLI by default. The dashboard stops when the extension host exits.
 
-If an agent stops early in the 0.8 preview, use **Repick: Open History** and select **Review or close**. Inspect the changed files and choose **Finish prompt** to save the result or **Close without saving** to keep the existing snapshots. Both leave your files untouched.
+## More ways to recover work in the 0.9 preview
 
-## Restore a function in the 0.9 preview
+If an agent stops early, use **Repick: Open History** and select **Review or close**. Inspect the changed files and choose **Finish prompt** to save the result or **Close without saving** to keep the existing snapshots. Both leave your files untouched.
+
+### Restore a function
 
 1. Right-click a saved file in the editor or Explorer and choose **Repick: Restore File or Function from History**. Choose a different saved copy.
 2. Select a function, a line change or the entire file. Changes near the cursor are listed first. Available selections depend on the language and whether the code can be parsed.
@@ -25,16 +33,12 @@ If an agent stops early in the 0.8 preview, use **Repick: Open History** and sel
 
 **Ctrl+Alt+R** (Control+Option+R on macOS) opens a review of the latest change in the dashboard. Reassign it in Keyboard Shortcuts if your desktop already uses the shortcut.
 
-## Recover a deleted file in the 0.8 preview
+### Recover a deleted file
 
 Run **Repick: Recover Deleted File** in the Command Palette. The dashboard finds missing paths in local history and Git, even on your first run if Git has a copy. Open a filename to compare versions or check several files to recover them together. Check for moves or renames, then review the diff before **Apply restore**. Git staging stays unchanged. Without Git, Repick needs an earlier saved copy.
 
-## Optional history on save in the 0.8 preview
+### Optional history on save
 
 Run **Repick: Toggle History on Save** in a trusted local folder and choose **Enable**. The extension records eligible files across that folder immediately, on workspace reopen and after editor saves. Repeated identical snapshots are skipped. Concurrent saves may be combined. Use the same command to turn it off. The setting is local to the workspace. This is separate from the dashboard recorder. Use **Record** for changes made outside the editor.
-
-## Install from a file
-
-Download [repick-0.6.0.vsix](https://github.com/Kazu-Labs/repick/releases/download/v0.6.0-alpha.1/repick-0.6.0.vsix), then run **Extensions: Install from VSIX** and choose the file. This is a pre-release.
 
 [CLI and agent integrations](https://github.com/Kazu-Labs/repick) · [Security and privacy](https://github.com/Kazu-Labs/repick/blob/main/SECURITY.md) · [Report a bug](https://github.com/Kazu-Labs/repick/issues)

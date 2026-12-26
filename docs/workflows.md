@@ -1,6 +1,6 @@
 # Working with Repick
 
-Run commands from the same trusted project root. Examples use `repick` for brevity. Replace it with `npx @kazu-labs/repick@latest` if you have no global install. Prefer Node.js 24.11+ and npm. Before recording, inspect **Capture scope** in the dashboard, add private paths to `.repickignore` and save editor buffers.
+Run commands from the same trusted project root. These examples use the [0.9 preview](quickstart.md). Agent hooks need npm and use a pinned release. Before recording, inspect **Capture scope** in the dashboard, add private paths to `.repickignore` and save editor buffers.
 
 ## Set up your agent
 
@@ -14,13 +14,13 @@ Run commands from the same trusted project root. Examples use `repick` for brevi
 | Codex | `repick init --hooks codex` | `.codex/hooks.json` | UserPromptSubmit, Stop |
 | Cursor | `repick init --hooks cursor` | `.cursor/hooks.json` | beforeSubmitPrompt, stop |
 
-Restart the client, grant trust only to known projects and check client-specific hook support. Send a small test request. In **History**, verify a safety checkpoint and completed turn. A missing Stop event can leave an open interval. Review the folder and use `repick end` to finish it. In the 0.8 preview, [inspect or close an unfinished prompt](prompts.md#interrupted-and-shared-prompts-in-the-08-preview) with `repick status` and `repick close`. Run `repick init --remove-hooks claude` to remove generated entries. Multiple clients may be comma-separated. Keep one active writer per folder. Use [manual prompt boundaries or a wrapper](prompts.md) if a client lacks hook support.
+Restart the client, grant trust only to known projects and check client-specific hook support. Send a small test request. In **History**, verify a safety checkpoint and completed turn. A missing Stop event can leave an open interval. Review the folder and use `repick end` to finish it. [Inspect or close an unfinished prompt](prompts.md#interrupted-and-shared-prompts) with `repick status` and `repick close`. Run `repick init --remove-hooks claude` to remove generated entries. Multiple clients may be comma-separated. Keep one active writer per folder. Use [manual prompt boundaries or a wrapper](prompts.md) if a client lacks hook support.
 
 ## Restore only part of a prompt
 
 1. Run `repick undo` or `repick undo 3` and open the terminal link. The count selects the latest completed turns, up to ten.
 2. Uncheck a file to keep it. Expand **Choose functions or lines** and tick the pieces to restore. The first tick replaces the whole-file selection. Avoid overlapping functions and lines.
-3. Review the diff and dependency warnings. Check the path on renamed files. For a single prompt, a unique exact match at a new path can follow a move. Renames with edits and uncertain merges may require manual comparison.
+3. Review the diff and dependency warnings. For a single prompt, Repick can follow a unique unchanged move. If the file also changed, [review both paths](quickstart.md#a-file-moved-after-the-edit) before selecting the suggested match. Edited moves start unchecked.
 4. Use **Prepare check** and `repick validate -- python -m unittest` for a disposable copy, then refresh the check. **Apply restore** writes the reviewed changes. **Undo** reverses the last apply if files still match. An open prompt blocks applying.
 
 If a file changes during a batch, Repick attempts to roll back completed writes without overwriting new work. An interrupted operation leaves a journal. Download a **Backup** and use **Undo** to reconcile matching files. Resolve conflicts manually. See [safety and recovery](../SECURITY.md).
@@ -64,7 +64,7 @@ Supply two to four argument arrays or objects, each with a separate `{task}` arg
 
 ## Desktop menu
 
-In the 0.8 preview, run `repick menu` in a trusted project. macOS requires Xcode Command Line Tools. The Windows tray uses the 64-bit .NET Framework 4.8 compiler and builds a temporary helper locally. On Linux use the dashboard or the background recorder below.
+Run `repick menu` in a trusted project. macOS requires Xcode Command Line Tools. The Windows tray uses the 64-bit .NET Framework 4.8 compiler and builds a temporary helper locally. On Linux use the dashboard or the background recorder below.
 
 - Press **Ctrl+Option+R** on macOS or **Ctrl+Alt+R** on Windows to review the last change while the 0.9 menu runs. If the shortcut is occupied, use **Review last change**.
 - Choose **Review last change** to open a review. The shortcut and menu never apply changes directly. You can also save a checkpoint, start or finish a prompt or open a recent project. Menu controls stay attached to the original folder.
@@ -74,7 +74,7 @@ In the 0.8 preview, run `repick menu` in a trusted project. macOS requires Xcode
 ## Background and privacy
 
 - All platforms support `repick daemon start`, `repick daemon status`, and `repick daemon stop`. The process persists after the terminal closes. It does not register itself for login.
-- On a large project, open a package folder and exclude generated trees. In **Actions → Storage and privacy**, adjust the recording interval, automatic retention and database budget. Automatic versions are pruned first. Manual checkpoints and agent turns require explicit deletion.
+- On a large project, open a package folder and exclude generated trees. In **Advanced → Storage and privacy**, adjust the recording interval, automatic retention and database budget. Automatic versions are pruned first. Manual checkpoints and agent turns require explicit deletion.
 
 ### Optional encrypted content
 

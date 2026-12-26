@@ -1,6 +1,6 @@
 # Working with coding agents
 
-[Guided setup, Cursor, selective undo and regression tracing](workflows.md)
+[Set up the 0.9 preview](quickstart.md) · [Connect an agent and trace regressions](workflows.md)
 
 ## Undo a prompt
 
@@ -13,7 +13,7 @@ Use **Start prompt** in the dashboard before sending a request. Give it a short,
 
 A prompt records a time interval. It includes edits from any other writer in that interval. Save your buffers first. Work on separate copies for simultaneous agents. Plain recording cannot infer which messages caused earlier edits.
 
-## Interrupted and shared prompts in the 0.8 preview
+## Interrupted and shared prompts
 
 If an agent stops unexpectedly or Repick says a prompt is still open, save your editor buffers and wait for any writers to stop. Open **Recent work → Review or close** or run `repick status` in the same folder. You’ll see the start time, safety checkpoint and files added, modified or removed on disk. **Compare with start** opens the diff. Use **Refresh** after more edits.
 
@@ -99,7 +99,7 @@ repick collect copy-EXAMPLE
 
 The first command takes a fresh checkpoint. The second uses version 12. Both print the new directory and its copy ID. Send each agent to its own directory. In the original project run `collect` once for each ID. Compare the collected versions, then switch the comparison back to working files and mix picks. Copies are private folders outside your repository. They contain eligible files without Git metadata or installed packages. Keep regular backups. Delete the copy directories yourself when finished.
 
-**Actions → Import Git history** shows up to 30 recent commits for this folder. Selecting one overlays the contents of matching tracked text files on a snapshot. The 0.8 preview also includes eligible deleted files from Git. Working files added since the commit stay in place. This creates a comparison version without checking out a branch or changing the index.
+**Advanced → Import Git history** shows up to 30 recent commits for this folder. Selecting one overlays the contents of matching tracked text files on a snapshot. The preview also includes eligible deleted files from Git. Working files added since the commit stay in place. This creates a comparison version without checking out a branch or changing the index.
 
 ## Background recording and privacy
 
@@ -110,7 +110,7 @@ repick daemon stop
 repick projects
 ```
 
-The detached recorder is scoped to this folder. It persists after closing your terminal but does not register a login service. Stop it explicitly. Pausing the dashboard does not stop a separate watcher. Use **Actions → History settings** while paused to adjust recording intervals (1–120 seconds), automatic retention (1–2,000 versions) and the approximate history budget (50–4,096 MiB). These limits do not include separate experiment directories. The recorder samples saved files, so quick intermediate edits can be missed.
+The detached recorder is scoped to this folder. It persists after closing your terminal but does not register a login service. Stop it explicitly. Pausing the dashboard does not stop a separate watcher. Use **Advanced → Storage and privacy** while paused to adjust recording intervals (1–120 seconds), automatic retention (1–2,000 versions) and the approximate history budget (50–4,096 MiB). These limits do not include separate experiment directories. The recorder samples saved files, so quick intermediate edits can be missed.
 
 **Recent projects** stores canonical paths and timestamps in private storage. Disable it in settings for a sensitive project. The CLI also lists nearby child folders containing recognized project markers. Run `repick open KEY` from a registered project to open a recent folder. Only the CLI can switch project roots.
 

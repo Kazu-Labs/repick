@@ -1,6 +1,6 @@
 # Code history
 
-Run `npx @kazu-labs/repick@latest` in the folder you want to track. All examples use that folder as the project root. Keep it consistent between the dashboard, agents and terminal commands. The dashboard never starts your app. The web viewer is available separately with `--web`.
+Use the [0.9 preview setup](quickstart.md) for commands shown as `repick`. Commands using `npx @kazu-labs/repick@latest` run the published release. All examples use that folder as the project root. Keep it consistent between the dashboard, agents and terminal commands. The dashboard never starts your app. The web viewer is available separately with `--web`.
 
 For prompt undo, experiments, editor integration, keyboard search and optional pre-apply checks, see [prompt history](prompts.md).
 
@@ -23,7 +23,7 @@ Each file can be up to 1 MiB. A scan stops above 5,000 eligible files, 50 MiB to
 
 ## Optional automatic history
 
-In the 0.8 preview, choose **Record** and check **Resume when I reopen Repick here**. The preference belongs to this local history store. It starts recording on a normal dashboard launch in the same folder. No service runs after the dashboard process exits. A separate `watch`, editor capture or daemon is independent. Opening a prompt with `repick undo` does not start a new recorder.
+Choose **Record** and check **Resume when I reopen Repick here**. The preference belongs to this local history store. It starts recording on a normal dashboard launch in the same folder. No service runs after the dashboard process exits. A separate `watch`, editor capture or daemon is independent. Opening a prompt with `repick undo` does not start a new recorder.
 
 Run `repick init --auto` to save eligible files immediately and enable resume on the next dashboard launch. Use **Pause** or `repick init --no-auto` to disable it. A paused project still has its existing history. Open **Capture scope → Storage and privacy** to see storage use and adjust retention while paused.
 
@@ -31,13 +31,13 @@ Run `repick verify` to check SQLite integrity, prompt baselines, readable snapsh
 
 [The 0.9 quick start](quickstart.md) covers one-step protection, keyboard undo, moved files, natural search and updates.
 
-## Recent work in the 0.8 preview
+## Recent work
 
 Open the dashboard in a folder with history. Search for a file, date or prompt, or pick a session under **Today**. **View all history** keeps each individual snapshot accessible.
 
 Automatic saves on the same Git revision form a session until a gap exceeds 15 minutes, an hour passes, or another kind of checkpoint intervenes. Agent prompts use their own before and after snapshots. Repick suggests a short name from paths or a recognized function locally. **Review changes** compares the saved endpoints. **Undo session** proposes reversing that interval against the files on disk, keeping independent later edits. Overlaps are skipped for manual review. Without a previous checkpoint, recovery begins at the first retained snapshot.
 
-If a prompt is still open, choose **Review or close** to inspect its changes before starting a new one. The dashboard flags overlapping hook sessions and interrupted prompts. [Inspect or close a prompt](prompts.md#interrupted-and-shared-prompts-in-the-08-preview).
+If a prompt is still open, choose **Review or close** to inspect its changes before starting a new one. The dashboard flags overlapping hook sessions and interrupted prompts. [Inspect or close a prompt](prompts.md#interrupted-and-shared-prompts).
 
 ### Recover missing files
 
@@ -84,7 +84,7 @@ Replace the ID and path as needed. The optional watcher runs until stopped with 
 
 ### Recover after a test fails
 
-Run the same command through `repick test --` before and after your edits. The 0.8 dashboard shows a suggestion when a stable failure follows a stable pass with file changes. **Compare test runs** shows the two recorded states. **Preview recovery** proposes only files from the pass that changed by the failure and still match the failed version. Later edits, new files and unrelated changes stay in place. Conflicts are listed separately. Review the proposal, then rerun the tests. A new stable pass for that command clears the suggestion.
+Run the same command through `repick test --` before and after your edits. The dashboard shows a suggestion when a stable failure follows a stable pass with file changes. **Compare test runs** shows the two recorded states. **Preview recovery** proposes only files from the pass that changed by the failure and still match the failed version. Later edits, new files and unrelated changes stay in place. Conflicts are listed separately. Review the proposal, then rerun the tests. A new stable pass for that command clears the suggestion.
 
 History search uses local rules and keyword matching. Press Enter to include saved code. Dates such as `yesterday` use the recording machine’s local calendar. Search examines up to 300 recent versions and 32 MiB of source, returning up to 50 matches. A request like `undo last prompt but keep styling` offers a preview with CSS, Sass, SCSS, Less and Stylus files unchecked. It cannot identify all inline styling.
 
@@ -130,7 +130,7 @@ For a client that supports Model Context Protocol over stdio, configure this com
 - `repick_checkpoint` accepts a string `label` and saves a named version.
 - `repick_diff` accepts a numeric `id` and optional project-relative `file`. Without the file, it lists changed paths. With it, it exposes source differences including nearby lines.
 
-The 0.8 preview adds three read-only tools. To use the checkout with a trusted client, set the command to `node` and the arguments to `["/absolute/path/to/repick/plugin/cli.mjs", "mcp", "/absolute/project/path"]` after installing dependencies. The npm example above targets the published version.
+The source preview includes three read-only tools. To use the checkout with a trusted client, set the command to `node` and the arguments to `["/absolute/path/to/repick/plugin/cli.mjs", "mcp", "/absolute/project/path"]` after installing dependencies. The npm example above targets the published version.
 
 - `repick_find` accepts a string `query` and returns matching version metadata.
 - `repick_recovery` takes no arguments and reports the latest unresolved matching test failure, eligible paths and skipped conflicts.

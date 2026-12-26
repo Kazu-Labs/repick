@@ -30,7 +30,9 @@ uvx repick demo
 
 Open the link printed in your terminal and choose **Restore 1 change**. Free shipping should start at $75 again while the cart total stays at $60. Press **Ctrl+C** to stop.
 
-Prefer npm? Run `npx @kazu-labs/repick@latest demo` with Node.js 24.11+. You can also [download the offline demo](https://github.com/Kazu-Labs/repick/releases/download/v0.6.0-alpha.1/repick-demo.html) or [watch the 30-second walkthrough](https://github.com/Kazu-Labs/repick/releases/download/v0.6.0-alpha.1/walkthrough.mp4).
+Prefer npm? With Node.js 24.11+, run `npx @kazu-labs/repick@latest demo`. In the npm demo, leave only **Shipping threshold** checked and choose **Apply selection**. Both checks should pass.
+
+You can also [download the offline demo](https://github.com/Kazu-Labs/repick/releases/download/v0.6.0-alpha.1/repick-demo.html) or [watch the 30-second walkthrough](https://github.com/Kazu-Labs/repick/releases/download/v0.6.0-alpha.1/walkthrough.mp4).
 
 ### Start in your project
 
@@ -59,7 +61,15 @@ The [PyPI package](https://pypi.org/project/repick/) installs its own Node runti
 
 ### Try the 0.9 preview from source
 
-The registry commands above install the published release. To test the features below, clone this branch, run `npm ci && npm run build:viewer` in the checkout, then run `node /absolute/path/to/repick/plugin/cli.mjs` from a trusted project. Use that command in place of `repick` below.
+The commands above install the published 0.6 alpha. To try the 0.9 preview, use Node.js 24.11+ and run these commands in a new directory.
+
+```sh
+git clone https://github.com/Kazu-Labs/repick.git
+cd repick
+npm ci && npm run build:viewer
+```
+
+From a trusted project, run `node /absolute/path/to/repick/plugin/cli.mjs` in place of `repick` below. Use the path to your clone.
 
 Choose **Protect this project** to save a starting point and automatically record edits while Repick is running in that folder. **Pause** turns off automatic resume. Check **Capture scope** before recording. Local snapshots include eligible untracked files.
 
@@ -78,11 +88,11 @@ Choose **Protect this project** to save a starting point and automatically recor
 
 - **Lost files?** Run `repick recover` to find missing files in local history and Git. Select several to review and restore together. This works on your first run if Git has a copy.
 - **Already committed the deletion?** Run `repick recover src/cart.py` with the original path. Choose a saved copy or an earlier commit and review the diff. Applying changes leaves Git staging and branches alone.
-- **Agent stopped midway?** Run `repick status` or open the prompt on the dashboard to inspect changed files. Use `repick end` to save the result or `repick close` to keep the existing snapshots. Both leave your files untouched. [How shared and interrupted prompts work](https://github.com/Kazu-Labs/repick/blob/main/docs/prompts.md#interrupted-and-shared-prompts-in-the-08-preview)
+- **Agent stopped midway?** Run `repick status` or open the prompt on the dashboard to inspect changed files. Use `repick end` to save the result or `repick close` to keep the existing snapshots. Both leave your files untouched. [How shared and interrupted prompts work](https://github.com/Kazu-Labs/repick/blob/main/docs/prompts.md#interrupted-and-shared-prompts)
 - **Undo a session.** Open **Recent work** to see nearby saves grouped by time and named after the edits. Choose **Undo session**, keep the parts you want and review the diff. You decide when to apply.
 - **Change your mind.** Use **Undo** and **Redo** across restarts. **Details → Undo all** returns affected files to their state before the retained restores when safe. Repick keeps up to 20 restores within a 64 MiB budget.
 - **Explain a fix.** Choose **Export recovery report** during review or **Details → Prepare recovery report** after applying. HTML and Markdown stay local. File paths and code are opt-in.
-- **Keep Repick nearby.** Run `repick menu` for the experimental macOS menu bar or Windows tray. Press Ctrl+Option+R on macOS or Ctrl+Alt+R on Windows to review the last change. [Desktop setup](docs/workflows.md#desktop-menu)
+- **Keep Repick nearby.** Run `repick menu` for the experimental macOS menu bar or Windows tray. Press Ctrl+Option+R on macOS or Ctrl+Alt+R on Windows to review the last change. [Desktop setup](https://github.com/Kazu-Labs/repick/blob/main/docs/workflows.md#desktop-menu)
 - **Remember this folder.** Choose **Record**, review the included files and check **Resume when I reopen Repick here**. **Pause** turns off automatic resume. From the CLI, `repick init --auto` saves a starting point and enables resume on the next dashboard launch.
 - **Recover a failed test.** Run `repick test -- python -m unittest` before and after a change. When a matching test goes from passing to failing, choose **Preview recovery**. Review each file before applying and run your tests again.
 - **Find a change.** In history search, try `login yesterday` or `undo the last Claude change but keep the styling` and press Enter. The second query needs a recorded Claude prompt. It keeps stylesheet files unchecked. Check inline styles yourself.
@@ -113,7 +123,7 @@ Use **History** to browse the timeline, **Compare** to inspect a diff and **Rest
 3. Open **Undo prompts**, select the turns to reverse, and uncheck files you want to keep. Expand **Choose functions or lines** to restore only part of a file. Repick skips conflicts and preserves later edits where it can.
 4. Review the diff. Optionally run checks on a private copy before applying. **Undo** remains available afterward.
 
-Press **⌘K** or **Ctrl+K** to search actions and local history. Try `before I changed pricing` or `last passing`. In the timeline search box, press Enter to include saved code. **Actions → Make a replay or blind vote** creates a GIF, an offline review or a two-option blind vote. Inspect every frame for sensitive data.
+Press **⌘K** or **Ctrl+K** to search actions and local history. Try `before I changed pricing` or `last passing`. In the timeline search box, press Enter to include saved code. Choose **Make a replay or blind vote** under **Actions** (**Advanced** in the preview) to create a GIF, an offline review or a two-option blind vote. Inspect every frame for sensitive data.
 
 [Examples](https://github.com/Kazu-Labs/repick/blob/main/examples/README.md) · [Prompt hooks and experiments](https://github.com/Kazu-Labs/repick/blob/main/docs/prompts.md) · [VS Code and Cursor](https://github.com/Kazu-Labs/repick/blob/main/editor/README.md) · [Roadmap](https://github.com/Kazu-Labs/repick/blob/main/ROADMAP.md)
 

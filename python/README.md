@@ -7,13 +7,13 @@ Undo one part of an AI edit and keep the rest. Repick saves local checkpoints, c
 With [uv](https://docs.astral.sh/uv/), run the interactive exercise in a sample project.
 
 ```sh
-uvx repick@0.9.0a1 demo
+uvx repick demo
 ```
 
 Or install in a Python 3.10+ virtual environment.
 
 ```sh
-python -m pip install repick==0.9.0a1
+python -m pip install repick
 repick demo
 ```
 
@@ -21,13 +21,19 @@ Open the link from the terminal. Restore the free shipping threshold and check t
 
 ## Start a project history
 
-Choose **Protect this project** for automatic local history while the dashboard runs. Pause disables automatic resume. Use `repick quick` or press **Ctrl+Alt+R** in the dashboard to review your last change. You can check for a new release with `repick updates`. [See the quick start](https://github.com/Kazu-Labs/repick/blob/main/docs/quickstart.md).
-
-Run `repick` in a trusted project folder, or use `uvx repick@0.9.0a1` without a permanent install. If another tool owns the command, use `python -m repick` in the environment where you installed it.
+Run `repick` in a trusted project folder, or use `uvx repick` without a permanent install. If another tool owns the command, use `python -m repick` in the environment where you installed it.
 
 1. Check **Capture scope** and exclude private paths with `.repickignore`. Only saved files on disk are captured, including eligible untracked files.
 2. Save a checkpoint before editing, or use **Start prompt** and **Finish prompt** around an agent edit.
-3. Choose a version, inspect changes and select **Pick parts** or **Undo prompts**. Review the proposed changes before applying them. Use **Undo** and **Redo** to step through up to 20 retained restores.
+3. Choose a version, inspect changes and select **Pick parts** or **Undo prompts**. Review the proposed changes before applying them.
+
+## Try the 0.9 preview
+
+The commands above install the published release. For the features below, [build the preview wheel](https://github.com/Kazu-Labs/repick/blob/main/docs/distribution.md#python-packages) and install it in a virtual environment with `python -m pip install dist/python/*.whl`.
+
+Choose **Protect this project** for automatic local history while the dashboard runs. Pause disables automatic resume. Use `repick quick` or press **Ctrl+Alt+R** in the dashboard to review your last change. You can check for a new release with `repick updates`. [See the quick start](https://github.com/Kazu-Labs/repick/blob/main/docs/quickstart.md).
+
+Use **Undo** and **Redo** to step through up to 20 retained restores.
 
 If an agent stopped early, run `repick status` to see changed files. Once editing stops, run `repick end` to save the result for selective undo or `repick close` to keep only existing snapshots. Both leave your project files untouched.
 

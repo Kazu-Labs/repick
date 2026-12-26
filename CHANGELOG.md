@@ -84,4 +84,4 @@ This release updates packaging and documentation. The plugin, launcher and viewe
 - **Offline reviews** let you share selected screenshots for voting and timeline playback.
 - **Optional generation** supports a project callback or the OpenAI adapter.
 
-See the [support boundaries](README.md#connect-your-app) and [recovery instructions](SECURITY.md) before editing a project.
+See the [support boundaries](README.md#framework-support) and [recovery instructions](SECURITY.md) before editing a project.
