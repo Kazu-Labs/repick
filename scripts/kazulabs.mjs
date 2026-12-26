@@ -85,9 +85,16 @@ try {
     ['dark', 1280, 880],
   ]) {
     await tab.setViewportSize({ width, height })
-    if (name === 'dark') await tab.click('#theme')
+    if (name === 'dark') {
+      await tab.click('#theme')
+      await tab.mouse.move(0, 0)
+    }
     assert(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-    await tab.screenshot({ path: resolve(review, name + '.png'), fullPage: name === 'mobile' })
+    await tab.screenshot({
+      animations: 'disabled',
+      path: resolve(review, name + '.png'),
+      fullPage: name === 'mobile',
+    })
   }
   await tab.click('#theme')
   await tab.click('#apply')
@@ -111,7 +118,7 @@ try {
  `,
   })
   await tab.evaluate(() => document.fonts.ready)
-  await tab.screenshot({ path: resolve(site, 'social.png') })
+  await tab.screenshot({ animations: 'disabled', path: resolve(site, 'social.png') })
 } finally {
   await browser.close()
 }
