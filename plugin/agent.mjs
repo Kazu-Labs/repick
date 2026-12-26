@@ -1,3 +1,4 @@
+import { rephrase } from './assist.mjs'
 import { failure, recoveryPlan, trace, find, testInfo, summarize, race } from './insights.mjs'
 import { createInterface } from 'node:readline'
 import { spawn } from 'node:child_process'
@@ -187,7 +188,10 @@ async function mcp(h) {
 }
 async function execute(args, cwd, quiet = false) {
   if (!args.length) throw Error('Pass a program and its arguments, e.g. run -- node app.js')
+  // A nested Node test runner silently skips every file when it inherits this marker.
+  const { NODE_TEST_CONTEXT, ...env } = process.env
   const child = spawn(args[0], args.slice(1), {
+    env,
     cwd,
     shell: false,
     stdio: [quiet ? 'ignore' : 'inherit', 'pipe', 'pipe'],
@@ -258,7 +262,11 @@ export async function command(h, cmd, args) {
     )
   }
   if (['init', 'doctor'].includes(cmd)) return (await import('./setup.mjs')).setup(h, cmd, args)
-  if (cmd === 'find') return console.log(JSON.stringify(find(h, args.join(' ')), null, 2))
+  if (cmd === 'find') {
+    const i = args.indexOf('--')
+    const query = i < 0 ? args.join(' ') : rephrase(args.slice(0, i).join(' '), args.slice(i + 1))
+    return console.log(JSON.stringify(find(h, query), null, 2))
+  }
   if (cmd === 'trace') return trace(h, args, execute)
   if (cmd === 'summarize') return summarize(h, args)
   if (cmd === 'race') return race(h, args, execute)

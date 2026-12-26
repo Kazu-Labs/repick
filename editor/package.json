@@ -2,7 +2,7 @@
   "name": "repick",
   "displayName": "Repick",
   "publisher": "kazu-labs",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Save checkpoints, capture agent prompts and review local changes with Repick.",
   "engines": {
     "vscode": "^1.94.0"
@@ -71,6 +71,21 @@
         "command": "repick.recordSaves",
         "title": "Toggle History on Save",
         "category": "Repick"
+      },
+      {
+        "command": "repick.restore",
+        "title": "Restore File or Function from History",
+        "category": "Repick"
+      },
+      {
+        "command": "repick.quick",
+        "title": "Review Latest Change",
+        "category": "Repick"
+      },
+      {
+        "command": "repick.undoRestore",
+        "title": "Undo Last Restore",
+        "category": "Repick"
       }
     ],
     "configuration": {
@@ -83,7 +98,31 @@
           "description": "Node.js 24.11+ executable or absolute path."
         }
       }
-    }
+    },
+    "menus": {
+      "editor/context": [
+        {
+          "command": "repick.restore",
+          "when": "resourceScheme == file && isWorkspaceTrusted",
+          "group": "repick@1"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "repick.restore",
+          "when": "resourceScheme == file && isWorkspaceTrusted",
+          "group": "repick@1"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "repick.quick",
+        "key": "ctrl+alt+r",
+        "mac": "ctrl+alt+r",
+        "when": "isWorkspaceTrusted"
+      }
+    ]
   },
   "files": [
     "icon.png",

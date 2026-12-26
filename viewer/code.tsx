@@ -1,3 +1,4 @@
+import { Protect, Updates, type Release } from './Setup'
 import type { OpenPrompt } from './PromptReview'
 import { FileHistory, type RecoveryFile } from './FileHistory'
 import { Recent, GitEntry, type Session } from './Recent'
@@ -40,6 +41,10 @@ import './code.css'
 
 type Journal = { id: number; names: string[]; state: string; depth: number; action: string }
 type State = {
+  quick: boolean
+  installed: Release
+  release?: Release
+  autoUpdates: boolean
   sessions: Session[]
   recoverFile?: string
   redo?: Journal
@@ -271,13 +276,20 @@ function App() {
   const [query, findVersion] = useState('')
   const [matches, setMatches] = useState<{
     results: { id: number; match?: string }[]
+    recovery?: number
+    part?: Pick
     limited: boolean
     undo?: { id: number; keepStyles: boolean }
   }>()
   const [finding, setFinding] = useState(false)
   const [staged, stage] = useState(false)
+  const [checks, detect] = useState<string[][]>([])
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (e.code === 'KeyR' && e.ctrlKey && e.altKey && !document.querySelector('dialog')) {
+        e.preventDefault()
+        setModal('quick')
+      }
       if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey)) {
         e.preventDefault()
         if (!document.querySelector('dialog')) setModal('commands')
@@ -325,13 +337,8 @@ function App() {
           focusFile(next.recoverFile)
           setModal('filehistory')
         }
-        if (first && location.hash === '#undo-session') {
-          const recent = next.sessions.find((s) => s.base && s.count)
-          if (recent) {
-            chooseSession(recent)
-            setModal('sessionplan')
-          } else setModal('recover')
-        }
+        if (first && (next.quick || location.hash === '#undo-session'))
+          setModal(next.activePrompt ? 'begin' : 'quick')
         if (first && location.hash === '#projects') setModal('projects')
         if (first && next.undoIds?.length) {
           overviewMode(false)
@@ -447,7 +454,7 @@ function App() {
         )
         setModal('review')
       } else if (action === 'stage') {
-        await api('stage', { picks, stamp: review?.stamp })
+        detect((await api<{ checks: string[][] }>('stage', { picks, stamp: review?.stamp })).checks)
         stage(true)
       } else if (action === 'backup') {
         const a = document.createElement('a')
@@ -467,7 +474,11 @@ function App() {
             action,
           )
         ) {
-          overviewMode(action === 'end' || action === 'closeprompt')
+          overviewMode(
+            action === 'end' ||
+              action === 'closeprompt' ||
+              (action === 'start' && !versions.length),
+          )
           if (action === 'end' || action === 'closeprompt') findVersion('')
           select(next.versions[0]?.id || 0)
           setTarget(0)
@@ -541,6 +552,10 @@ function App() {
   }, [query, latest])
   async function searchSource() {
     if (!query.trim() || finding) return
+    if (/^undo (?:the )?(?:last|latest) (?:change|edit)[.!?]?$/i.test(query.trim())) {
+      setModal(state?.activePrompt ? 'begin' : 'quick')
+      return
+    }
     setFinding(true)
     const n = ++searchRef.current
     try {
@@ -621,7 +636,7 @@ function App() {
             type="search"
             aria-label="Search history"
             aria-description="Press Enter to search saved code, dates or prompt history."
-            placeholder="Find code or a change…"
+            placeholder="Describe a change or search saved code…"
             onKeyDown={(e) => {
               if (e.key === 'Enter') searchSource()
             }}
@@ -631,7 +646,7 @@ function App() {
         </label>
       )}
       {!query && (
-        <small className="searchHint">Try “yesterday” or “last passing” and press Enter.</small>
+        <small className="searchHint">Try “undo last prompt but keep CSS” or “last passing”.</small>
       )}
       {query.trim() && (
         <button className="searchMore" disabled={finding} onClick={searchSource}>
@@ -643,6 +658,29 @@ function App() {
         </button>
       )}
 
+      {matches?.part && (
+        <button
+          className="border undoMatch"
+          onClick={() => {
+            const next = [matches.part!]
+            setPicks(next)
+            act('review', { picks: next })
+          }}
+        >
+          Review {matches.part.label} in {matches.part.name}
+        </button>
+      )}
+      {matches?.recovery && (
+        <button
+          className="border undoMatch"
+          onClick={() => {
+            setFailureId(matches.recovery)
+            setModal('regression')
+          }}
+        >
+          Review changes since tests passed
+        </button>
+      )}
       {matches?.undo && (
         <button
           className="border undoMatch"
@@ -686,7 +724,8 @@ function App() {
               <div>
                 <strong>{v.label}</strong>
                 <small>
-                  #{v.id} · {v.agent || time(v.created)}
+                  {v.agent ? v.agent + ' · ' : ''}
+                  {time(v.created)}
                   {v.passed
                     ? ' · Passed'
                     : v.regression
@@ -733,13 +772,13 @@ function App() {
           <small>{[...stacks].slice(0, 3).join(' · ')}</small>
         </div>
         <button
-          aria-label="Quick actions"
+          aria-label="Advanced"
           title="Quick actions (Ctrl or ⌘ K)"
           className="quick border"
           onClick={() => setModal('commands')}
         >
           <Command />
-          <span>Actions</span>
+          <span>Advanced</span>
         </button>
         <button
           aria-label="Guide"
@@ -761,6 +800,11 @@ function App() {
         {!first && actions}
       </header>
       {!modal && alert}
+      {state.release?.available && (
+        <button className="updateNotice" onClick={() => setModal('updates')}>
+          Repick {state.release.latest} available <ArrowRight />
+        </button>
+      )}
       <div className={first ? 'layout first' : home ? 'layout overview' : 'layout'}>
         {!first && !home && (
           <aside>
@@ -789,10 +833,41 @@ function App() {
           {home && (
             <section className="welcomeBack">
               <small>
-                {state.name} · {state.recording || state.background ? 'Recording' : 'Recording off'}
+                {state.recording || state.background ? (
+                  <>
+                    <ShieldCheck className="Added" />
+                    Recording
+                  </>
+                ) : (
+                  'Recording off'
+                )}{' '}
+                · On this device · {versions.length}{' '}
+                {versions.length === 1 ? 'snapshot' : 'snapshots'}
               </small>
               <h1>What would you like to recover?</h1>
               {finder}
+              {!query.trim() && (
+                <div className="homePrimary">
+                  <button
+                    className="solid"
+                    onClick={() => setModal(state.activePrompt ? 'begin' : 'quick')}
+                    title="Ctrl + Alt + R"
+                  >
+                    <Undo2 />
+                    {state.activePrompt ? 'Review open prompt' : 'Undo last change'}
+                  </button>
+                  <button
+                    className="border"
+                    onClick={() => {
+                      focusFile('')
+                      setModal('filehistory')
+                    }}
+                  >
+                    <Files />
+                    Recover a file
+                  </button>
+                </div>
+              )}
             </section>
           )}
           {!!active && !home && (
@@ -962,7 +1037,7 @@ function App() {
                 <button onClick={() => setModal('rewind')}>Undo prompts</button>
               )}
               <button onClick={() => setModal('scope')}>Capture scope</button>
-              <button onClick={() => setModal('recover')}>Restore options</button>
+              <button onClick={() => setModal('updates')}>Updates</button>
             </div>
           )}
           {!active ? (
@@ -974,13 +1049,12 @@ function App() {
                 <Folder />
                 {state.name}
               </small>
-              <h1>{empty ? 'No files to save yet' : 'Save your starting point'}</h1>
+              <h1>{empty ? 'No files to save yet' : 'Give your code an undo button'}</h1>
               <p>
                 {empty
                   ? 'Save a text file in this folder, then scan again. Check .gitignore and .repickignore if you expected to see files here.'
-                  : 'Save a checkpoint before editing. Later, bring back a line, a function or a file without losing your other changes.'}
+                  : 'Bring back a file, a function or a single line while keeping the rest of your work.'}
               </p>
-              {git}
               {empty ? (
                 <button className="solid" onClick={reset}>
                   <RefreshCw />
@@ -997,31 +1071,24 @@ function App() {
                       : 'Scanning files…'}
                     <ChevronRight />
                   </button>
-                  <div className="steps">
+                  <Protect
+                    api={api}
+                    disabled={!enabled || busy}
+                    count={files.length}
+                    start={() => act('start', { auto: true })}
+                  />
+                  <div className="manualSetup">
                     <button
-                      className="solid"
                       aria-label="Checkpoint"
                       disabled={!enabled || busy}
                       onClick={() => setModal('save')}
                     >
                       <Archive />
-                      <div>
-                        <strong>Save a checkpoint</strong>
-                        <small>Keep a named copy of the files on disk.</small>
-                      </div>
-                      <ChevronRight />
+                      Checkpoint
                     </button>
-                    <button
-                      aria-label="Start prompt"
-                      disabled={!enabled || busy}
-                      onClick={() => setModal('begin')}
-                    >
+                    <button disabled={!enabled || busy} onClick={() => setModal('begin')}>
                       <Command />
-                      <div>
-                        <strong>Start prompt</strong>
-                        <small>Capture one agent edit from start to finish.</small>
-                      </div>
-                      <ChevronRight />
+                      Start prompt
                     </button>
                     <button
                       aria-label="Record"
@@ -1029,17 +1096,12 @@ function App() {
                       onClick={() => setModal('record')}
                     >
                       <Clock3 />
-                      <div>
-                        <strong>Record as you work</strong>
-                        <small>
-                          Check for saved edits every {state.settings.interval} seconds.
-                        </small>
-                      </div>
-                      <ChevronRight />
+                      Record
                     </button>
                   </div>
                 </>
               )}
+              {git}
               <a className="practice" target="_blank" rel="noopener noreferrer" href="/practice/">
                 Try a restore with sample code <ArrowRight />
               </a>
@@ -1312,6 +1374,7 @@ function App() {
           title={
             {
               begin: state.activePrompt ? 'Review open prompt' : 'Start a prompt',
+              updates: 'Updates',
               filehistory: 'File history',
               save: 'New checkpoint',
               record: 'Start recording',
@@ -1468,13 +1531,21 @@ function App() {
               )}
             </>
           )}
+          {modal === 'updates' && (
+            <Updates
+              api={api}
+              installed={state.installed}
+              auto={state.autoUpdates}
+              release={state.release}
+            />
+          )}
           {modal === 'guide' && (
             <>
               <p>
-                For a deleted file, open Git history and choose Recover. To protect new work, save a
-                checkpoint or start recording. Open Recent work and choose Undo session to select
-                files or functions. Review the diff before applying. Undo and Redo stay available
-                while the files match.
+                Press Ctrl+Alt+R to review the last change. For missing files, choose Recover a
+                file. To protect new work, save a checkpoint or start recording. Open Recent work
+                and choose Undo session to select files or functions. Review the diff before
+                applying. Undo and Redo stay available while the files match.
               </p>
               <p>
                 Press Enter in history search to look through saved code. Try “login yesterday”,
@@ -1719,7 +1790,7 @@ function App() {
                   · {review.kept} other files unchanged
                 </strong>
                 <br />
-                Repick saves an undo copy before writing. Run your checks afterward.
+                Repick saves an undo copy before writing.
               </p>
               <Report changes={review.changes} kept={review.kept} />
               {review.warnings.map((msg) => (
@@ -1739,7 +1810,20 @@ function App() {
                 </button>
                 {staged && (
                   <>
-                    <pre>repick validate -- python -m unittest</pre>
+                    {checks.length ? (
+                      <>
+                        <p>
+                          Detected {checks.map((c) => c.join(' ')).join(', ')}. Run this only if you
+                          trust the project and its tests.
+                        </p>
+                        <pre>repick validate --auto</pre>
+                      </>
+                    ) : (
+                      <>
+                        <p>Choose a trusted command for your project. For example</p>
+                        <pre>repick validate -- python -m unittest</pre>
+                      </>
+                    )}
                     <button onClick={() => act('review')}>Refresh check</button>
                   </>
                 )}

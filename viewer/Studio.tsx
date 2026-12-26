@@ -69,6 +69,7 @@ type StudioProps = {
   busy: boolean
 }
 export const titles: Record<string, string> = {
+  quick: 'Undo last change',
   history: 'Project history',
   recover: 'Restore work',
   regression: 'Preview recovery',
@@ -122,6 +123,8 @@ export function search(versions: Version[], query: string) {
 }
 type Part = { key: string; label: string }
 type Proposal = {
+  empty?: boolean
+  title?: string
   notices?: string[]
   picks: (Pick & { parts: Part[] })[]
   conflicts: { name: string; message: string }[]
@@ -162,9 +165,12 @@ export function Studio({
   const passing = versions.filter((v) => v.passed)
   useEffect(() => {
     if (mode === 'rewind' && undoIds?.length) propose()
-    if (mode === 'sessionplan' && sessionPlan) {
+    if ((mode === 'sessionplan' && sessionPlan) || mode === 'quick') {
       load(true)
-      api<Proposal>('sessionplan', { id: sessionPlan.id, base: sessionPlan.base })
+      api<Proposal>(mode === 'quick' ? 'quick' : 'sessionplan', {
+        id: sessionPlan?.id,
+        base: sessionPlan?.base,
+      })
         .then((plan) => {
           if (plan.notices?.length) skip(plan.picks.map((p) => p.name))
           offer(plan)
@@ -208,6 +214,8 @@ export function Studio({
       .finally(() => load(false))
   }
   const actions = [
+    ['quick', 'Undo last change · Ctrl + Alt + R', Undo2],
+    ['updates', 'Check for updates', Settings2],
     ['filehistory', 'File history and deleted files', History],
     ['history', 'Explore project history', History],
     ['recover', 'Restore work', Undo2],
@@ -222,7 +230,7 @@ export function Studio({
     ['preferences', 'Storage and privacy', Settings2],
     ['save', 'Save checkpoint', History],
   ] as const
-  if ((mode === 'regression' || mode === 'sessionplan') && !proposal)
+  if ((mode === 'regression' || mode === 'sessionplan' || mode === 'quick') && !proposal)
     return (
       <p>{loading ? 'Checking working files…' : 'Close and retry if the history has changed.'}</p>
     )
@@ -473,6 +481,24 @@ export function Studio({
       </>
     )
   if (mode === 'replay') return <Replay api={api} versions={versions} warn={warn} />
+  if (proposal?.empty)
+    return (
+      <>
+        <h3>No changes to undo yet</h3>
+        <p>
+          Save a starting point before editing. If you lost a file, look for earlier copies in local
+          history or Git.
+        </p>
+        <div className="sessionButtons">
+          <button className="border" onClick={() => setMode('filehistory')}>
+            File history
+          </button>
+          <button className="border" onClick={() => setMode('save')}>
+            Save checkpoint
+          </button>
+        </div>
+      </>
+    )
   if (proposal) {
     const picks = proposal.picks
       .filter((p) => !exclude.includes(p.name))
@@ -483,11 +509,8 @@ export function Studio({
     return (
       <>
         <p>
-          {mode === 'sessionplan' && (
-            <strong>
-              {sessionPlan?.label} · #{sessionPlan?.id}.{' '}
-            </strong>
-          )}
+          {proposal.title && <strong>{proposal.title}. </strong>}
+          {mode === 'sessionplan' && <strong>{sessionPlan?.label}. </strong>}
           {mode === 'regression' &&
             'Restore changed files from the matching pass. New files and later edits stay on disk. Run tests again after restoring. '}
           {keepStyles &&
@@ -575,7 +598,7 @@ export function Studio({
         <div className="actions">
           <button
             onClick={() =>
-              mode === 'regression' || mode === 'sessionplan'
+              mode === 'regression' || mode === 'sessionplan' || mode === 'quick'
                 ? setMode('recover')
                 : offer(undefined)
             }

@@ -13,6 +13,7 @@ import {
 import { resolve, delimiter, dirname } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { createInterface } from 'node:readline/promises'
+import { environment } from './assist.mjs'
 import { storage } from './worktree.mjs'
 import { service } from './workspaces.mjs'
 
@@ -119,6 +120,7 @@ export function diagnose(h) {
     }
   })
   return {
+    ...environment(h.root, snapshot.rows),
     project: h.name,
     files: names.length,
     skipped: snapshot.skipped,
@@ -157,6 +159,11 @@ export async function setup(h, cmd, args) {
       d.skipped +
       ' skipped · ' +
       d.languages.join(', '),
+  )
+  console.log(
+    [d.git ? 'Git' : 'Local folder', d.editor, ...d.checks.map((c) => c.join(' '))]
+      .filter(Boolean)
+      .join(' · '),
   )
   if (cmd === 'doctor')
     console.log(

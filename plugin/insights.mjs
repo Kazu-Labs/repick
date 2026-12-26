@@ -116,20 +116,36 @@ function searchIntent(q) {
     /^undo (?:the )?last (?:(claude|cursor|codex|gemini) )?(?:change|edit|prompt)(?: but keep (?:the )?(styling|styles|css))?$/,
   )
   if (undo) return { agent: undo[1], undo: true, keepStyles: !!undo[2], text: '' }
+  if (
+    /^(?:find |show me |restore |bring back )?(?:the )?(?:last )?(?:version )?before (?:my |the )?tests? (?:started failing|failed|broke)$/.test(
+      q,
+    )
+  )
+    return { text: 'last passing', regression: true }
   const date = q.match(/(?:^| )(today|yesterday)$/)?.[1]
+  const symbol = q.match(
+    /^(?:bring back|restore|recover) (?:(?:my|the) )?([a-z_$][\w.$]*) (?:function|method)\b/i,
+  )?.[1]
   const text = q
-    .replace(/^(?:bring back|show me|find|restore) (?:the )?/, '')
+    .replace(
+      /^(?:what changed (?:while i was working on |in |on )?|show (?:me )?changes (?:to|in) )/,
+      '',
+    )
+    .replace(/^(?:bring back|show me|find|restore|recover) (?:(?:my|the) )?/, '')
+    .replace(/\b(?:function|method|file)\b/g, '')
     .replace(/(?:^| )(?:from )?(today|yesterday)$/, '')
     .replace(/\b(?:my )?tests? (?:passed|were passing)\b/, 'passed')
     .replace(/^(?:last )?version where /, 'last ')
     .replace(/ page$/, '')
-  return { text, date }
+  return { text, date, symbol }
 }
 
 export function find(h, query) {
   const q = String(query || '')
     .toLowerCase()
     .trim()
+    .replace(/[?!.]+$/, '')
+    .replace(/\s+/g, ' ')
   if (!q || q.length > 240) throw Error('Enter a search up to 240 characters.')
   const intent = searchIntent(q)
   const text = intent.text.trim()
@@ -153,6 +169,19 @@ export function find(h, query) {
         w,
     )
   const all = h.list()
+  if (intent.regression) {
+    const broken = failure(all)
+    if (broken) {
+      const pass = all.find((v) => v.id === broken.regression.passing)
+      if (pass)
+        return {
+          results: [{ id: pass.id, label: pass.label, passed: true }],
+          limited: false,
+          recovery: broken.id,
+        }
+    }
+    return { results: [], limited: false }
+  }
   const seen = new Map(),
     results = new Map()
   let bytes = 0,
@@ -169,10 +198,11 @@ export function find(h, query) {
     const meta = [v.label, v.kind, v.agent, v.session, v.ref, v.summary, ...(v.paths || [])]
       .join(' ')
       .toLowerCase()
-    const missing = terms.filter((w) => !meta.includes(w))
+    const missing = intent.symbol ? [intent.symbol] : terms.filter((w) => !meta.includes(w))
     let match = (v.paths || []).find((name) =>
       terms.some((w) => w && name.toLowerCase().includes(w)),
     )
+    if (/^what changed /.test(q) && missing.length) continue
     if (missing.length) {
       match = undefined
       const snapshot = h.version(v.id)
@@ -201,8 +231,27 @@ export function find(h, query) {
     if (hit) results.set(hit.id, { id: hit.id, label: hit.label, match, passed: hit.passed })
     if (intent.undo || text.startsWith('last ') || results.size >= 50) break
   }
+  const hits = [...results.values()]
+  let part
+  if (intent.symbol) {
+    // Resolve the symbol against real selectable edits. Ambiguous matches remain search results.
+    const seen = new Set()
+    for (const { id, match } of hits.slice(0, 6)) {
+      if (!match) continue
+      const entry = h.version(id).files.get(match)
+      if (!entry || seen.has(entry[0])) continue
+      seen.add(entry[0])
+      const { stamp, choices } = h.compare(id, 0, match)
+      const found = choices.filter((c) => c.label.toLowerCase() === intent.symbol)
+      if (found.length === 1) {
+        part = { id, name: match, stamp, key: found[0].key, label: found[0].label }
+        break
+      }
+    }
+  }
   return {
-    results: [...results.values()],
+    results: hits,
+    ...(part ? { part } : {}),
     limited,
     ...(intent.undo && results.size
       ? { undo: { id: results.keys().next().value, keepStyles: intent.keepStyles } }

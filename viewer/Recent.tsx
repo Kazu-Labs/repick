@@ -44,7 +44,7 @@ export function Recent({
         const title = s.label
         return (
           <div key={s.id}>
-            {(!i || day(rows[i - 1].created) !== day(s.created)) && <h3>{day(s.created)}</h3>}
+            {(!i || day(rows[i - 1].created) !== day(s.created)) && <h2>{day(s.created)}</h2>}
             <article className={isLast ? 'focusSession' : ''}>
               <button
                 className="moment"

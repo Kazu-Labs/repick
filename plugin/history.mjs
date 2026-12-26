@@ -255,6 +255,9 @@ export function history(folder = process.cwd()) {
     return {
       stamp,
       warnings: [
+        ...picks
+          .filter((p) => p.source)
+          .map((p) => 'Check the move from ' + p.source + ' to ' + p.name + '.'),
         ...activity.notices(picks.flatMap((pick) => pick.ids || [])),
         ...warnings(changes, snapshot.files),
       ],

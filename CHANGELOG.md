@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### 0.9 preview
+
+- Add one-step project protection, local tool detection, a shorter home screen and keyboard review of the latest change.
+- Search for a function by name or the passing version before a failure. Optionally rephrase a question through an explicit model command.
+- Match moved files with later edits conservatively and require selection before undo.
+- Restore a file, function or line change inside VS Code or Cursor with a diff and journaled undo.
+- Detect test commands for prepared restores and offer opt-in release notifications.
+
+### Earlier preview changes
+
 - Inspect unfinished prompts with `repick status` or the dashboard. Close without another snapshot using `repick close`.
 - Group overlapping agent hooks, flag missing stops and require explicit file selection when previewing undo for shared, interrupted or unsuccessful runs.
 - Review and restore multiple missing files from local snapshots, the Git index and commits in one undoable operation. Use `repick recover`, File history or the editor command.

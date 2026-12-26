@@ -1,3 +1,4 @@
+import { editedMoves } from './moves.mjs'
 import { segments } from './segments.mjs'
 import { merge } from 'node-diff3'
 import { maxFile } from './worktree.mjs'
@@ -231,6 +232,7 @@ export function timeline({ query, locked, version, get, current, save, hash, che
       throw Error('Choose up to ten completed prompts.')
     return [...ids].sort((a, b) => b - a).map(pair)
   }
+  const moved = new WeakMap()
   function destination(source, pairs, snapshot) {
     if (pairs.length !== 1 || snapshot.files.has(source)) return source
     const [[a, b]] = pairs
@@ -239,7 +241,14 @@ export function timeline({ query, locked, version, get, current, save, hash, che
     const matches = [...snapshot.files].filter(([n, [v]]) => v === hash && !b.files.has(n))
     if (matches.length === 1 && [...b.files.values()].filter(([v]) => v === hash).length === 1)
       return matches[0][0]
-    return source
+    if (matches.length) return source
+    let cache = moved.get(snapshot)
+    if (!cache) {
+      cache = new Map()
+      moved.set(snapshot, cache)
+    }
+    if (!cache.has(b)) cache.set(b, editedMoves(b, snapshot, get))
+    return cache.get(b).get(source) || source
   }
   function notices(ids) {
     const messages = new Set()
@@ -268,6 +277,8 @@ export function timeline({ query, locked, version, get, current, save, hash, che
     for (const source of names) {
       if (include && !include(source, snapshot.files)) continue
       const name = pairs ? destination(source, pairs, snapshot) : source
+      const editedMove =
+        source !== name && snapshot.files.get(name)[0] !== pairs[0][1].files.get(source)[0]
       try {
         const now = get(snapshot, name)
         const after = pairs ? rewind(source, now, pairs) : get(saved, name)
@@ -278,6 +289,7 @@ export function timeline({ query, locked, version, get, current, save, hash, che
         picks.push({
           name,
           ...(source === name ? {} : { source }),
+          ...(editedMove ? { editedMove: true } : {}),
           parts:
             picks.length < 100 && performance.now() - started < 1500
               ? segments(name, now, after).map(({ label, start, end, value }) => ({
@@ -294,10 +306,20 @@ export function timeline({ query, locked, version, get, current, save, hash, che
           deletes: !after,
         })
       } catch (e) {
-        conflicts.push({ name, message: e.message })
+        conflicts.push({
+          name,
+          message:
+            pairs && !snapshot.files.has(source) && source === name && pairs[0][1].files.has(source)
+              ? 'No unique destination found. Open File history to compare saved copies.'
+              : e.message,
+        })
       }
     }
     const notes = pairs && ids ? notices(ids) : []
+    if (picks.some((p) => p.editedMove))
+      notes.push(
+        'A moved file was matched by similar contents. Check its new path and the merged changes.',
+      )
     return { picks, conflicts, ...(notes.length ? { notices: notes } : {}) }
   }
   const activity = () => setting('open')

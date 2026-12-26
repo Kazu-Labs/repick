@@ -318,41 +318,12 @@ aside p,
   font-size: 15px;
   max-width: 395px;
 }
-.steps,
 .panel,
 .results,
 dialog details {
   border: 1px solid var(--line);
   border-radius: 15px;
   overflow: hidden;
-}
-.steps {
-  margin: 28px 0 18px;
-  width: 100%;
-}
-.steps button {
-  width: 100%;
-  justify-content: start;
-  padding: 19px;
-  text-align: left;
-  gap: 16px;
-  font-size: 14px;
-  border-radius: 0;
-}
-.steps button + button {
-  border-top: 1px solid var(--line);
-}
-.steps svg {
-  height: 21px;
-  width: 21px;
-}
-.steps svg:last-child {
-  margin-left: auto;
-  color: var(--muted);
-}
-.steps small {
-  margin-top: 5px;
-  line-height: 1.5;
 }
 .heading > div {
   margin-right: auto;
@@ -725,9 +696,6 @@ summary svg {
     padding: 6px;
     gap: 1px;
   }
-  .steps button {
-    padding: 15px;
-  }
   .pair {
     display: block;
   }
@@ -739,9 +707,6 @@ summary svg {
   }
   .heroIcon {
     margin-bottom: 12px;
-  }
-  .steps {
-    margin-top: 18px;
   }
   footer {
     padding: 8px;
@@ -969,17 +934,6 @@ nav {
   overflow-wrap: anywhere;
   margin-bottom: 8px;
 }
-.welcome .steps {
-  margin: 21px 0 8px;
-}
-.welcome .steps .solid small,
-.welcome .steps .solid svg {
-  color: inherit;
-  opacity: 0.83;
-}
-.welcome .steps .solid {
-  border-radius: 14px 14px 0 0;
-}
 .practice {
   display: inline-flex;
   align-items: center;
@@ -1119,7 +1073,7 @@ nav {
 .welcomeBack .timeline small {
   font-size: 13px;
 }
-.recent h3 {
+.recent h2 {
   color: var(--muted);
   font-size: 13px;
   padding: 14px 0;
@@ -1435,4 +1389,90 @@ nav {
 .openPrompt small {
   display: block;
   margin-top: 5px;
+}
+.homePrimary {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+.homePrimary button,
+.protect button {
+  min-height: 42px;
+  padding-inline: 16px;
+  border-radius: 12px;
+}
+.welcome .protect {
+  margin-top: 18px;
+  width: 100%;
+}
+.protect .solid {
+  width: 100%;
+  min-height: 48px;
+  font-size: 15px;
+}
+.protect .solid svg:last-child {
+  margin-left: auto;
+}
+.protect p {
+  font-size: 13px;
+  margin: 12px auto 5px;
+}
+.protect small,
+.detected {
+  justify-content: center;
+  line-height: 1.55;
+}
+.detected {
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+}
+.updateNotice {
+  align-self: center;
+  color: var(--blue);
+  font-size: 13px;
+}
+@media (max-width: 440px) {
+  .homePrimary {
+    gap: 6px;
+  }
+  .homePrimary button {
+    padding-inline: 9px;
+    font-size: 12px;
+    gap: 6px;
+  }
+  .overview main {
+    padding-inline: 14px;
+  }
+}
+
+.manualSetup {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  margin: 20px auto 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.manualSetup button {
+  font-size: 12px;
+  padding: 8px;
+  gap: 5px;
+}
+.manualSetup svg {
+  width: 15px;
+  height: 15px;
+}
+.protect .solid {
+  justify-content: center;
+}
+.protect .solid svg:last-child {
+  margin-left: 0;
+}
+@media (max-width: 500px) {
+  .manualSetup svg {
+    display: none;
+  }
 }

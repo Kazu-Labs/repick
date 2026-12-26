@@ -25,6 +25,7 @@ const out = await build({
   mainFields: ['module', 'main'],
   format: 'esm',
   target: 'node22',
+  define: { 'import.meta.repickEditor': 'true' },
   metafile: true,
   banner: {
     js: "import {createRequire as bundleRequire} from 'node:module'; const require=bundleRequire(import.meta.url);",

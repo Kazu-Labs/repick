@@ -57,9 +57,24 @@ The [PyPI package](https://pypi.org/project/repick/) installs its own Node runti
 
 **Local alpha · MIT · Light and dark modes**
 
-### Try the 0.8 preview from source
+### Try the 0.9 preview from source
 
 The registry commands above install the published release. To test the features below, clone this branch, run `npm ci && npm run build:viewer` in the checkout, then run `node /absolute/path/to/repick/plugin/cli.mjs` from a trusted project. Use that command in place of `repick` below.
+
+Choose **Protect this project** to save a starting point and automatically record edits while Repick is running in that folder. **Pause** turns off automatic resume. Check **Capture scope** before recording. Local snapshots include eligible untracked files.
+
+| I want to… | Where to start |
+| --- | --- |
+| Undo my last change | Press **Ctrl+Alt+R** in the dashboard, or run `repick quick`. Review before applying. |
+| Bring back a function | Search for `bring back my checkout function from yesterday`. Open a matching diff. |
+| Restore a deleted file | Choose **Recover a file** or run `repick recover`. Git can help even on a first run. |
+| Stay in VS Code or Cursor | In the preview extension, right-click a saved file and choose **Repick: Restore File or Function from History**. |
+| Test a restore | Choose **Prepare check**, then run `repick validate --auto` in a trusted project. |
+
+[Setup, smart recovery and updates](https://github.com/Kazu-Labs/repick/blob/main/docs/quickstart.md) · [Privacy and storage](https://github.com/Kazu-Labs/repick/blob/main/SECURITY.md)
+
+<details>
+<summary>More ways to recover work</summary>
 
 - **Lost files?** Run `repick recover` to find missing files in local history and Git. Select several to review and restore together. This works on your first run if Git has a copy.
 - **Already committed the deletion?** Run `repick recover src/cart.py` with the original path. Choose a saved copy or an earlier commit and review the diff. Applying changes leaves Git staging and branches alone.
@@ -67,11 +82,13 @@ The registry commands above install the published release. To test the features 
 - **Undo a session.** Open **Recent work** to see nearby saves grouped by time and named after the edits. Choose **Undo session**, keep the parts you want and review the diff. You decide when to apply.
 - **Change your mind.** Use **Undo** and **Redo** across restarts. **Details → Undo all** returns affected files to their state before the retained restores when safe. Repick keeps up to 20 restores within a 64 MiB budget.
 - **Explain a fix.** Choose **Export recovery report** during review or **Details → Prepare recovery report** after applying. HTML and Markdown stay local. File paths and code are opt-in.
-- **Keep Repick nearby.** Run `repick menu` for the experimental macOS menu bar or Windows tray. Press Ctrl+Option+R on macOS or Ctrl+Alt+R on Windows to open history. [Desktop setup](docs/workflows.md#desktop-menu)
+- **Keep Repick nearby.** Run `repick menu` for the experimental macOS menu bar or Windows tray. Press Ctrl+Option+R on macOS or Ctrl+Alt+R on Windows to review the last change. [Desktop setup](docs/workflows.md#desktop-menu)
 - **Remember this folder.** Choose **Record**, review the included files and check **Resume when I reopen Repick here**. **Pause** turns off automatic resume. From the CLI, `repick init --auto` saves a starting point and enables resume on the next dashboard launch.
 - **Recover a failed test.** Run `repick test -- python -m unittest` before and after a change. When a matching test goes from passing to failing, choose **Preview recovery**. Review each file before applying and run your tests again.
 - **Find a change.** In history search, try `login yesterday` or `undo the last Claude change but keep the styling` and press Enter. The second query needs a recorded Claude prompt. It keeps stylesheet files unchecked. Check inline styles yourself.
 - **Check your history.** Open **Capture scope → Storage and privacy → Verify history** or run `repick verify`.
+
+</details>
 
 ## Quick commands
 
@@ -149,7 +166,7 @@ npx @kazu-labs/repick@latest checkpoint "Before refactor"
 npx @kazu-labs/repick@latest diff 1
 ```
 
-The optional **MCP server** supports listing versions, creating checkpoints and reading diffs. The 0.8 preview also lets agents search history, inspect test failures and preview a restore. Applying changes requires review in the dashboard. [Set up MCP, agent hooks or terminal-only recording](https://github.com/Kazu-Labs/repick/blob/main/docs/code.md#coding-agents).
+The optional **MCP server** supports listing versions, creating checkpoints and reading diffs. The preview also lets agents search history, inspect test failures and preview a restore. Applying changes requires review in the dashboard. [Set up MCP, agent hooks or terminal-only recording](https://github.com/Kazu-Labs/repick/blob/main/docs/code.md#coding-agents).
 
 ## Visual history
 

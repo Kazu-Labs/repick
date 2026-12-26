@@ -17,6 +17,14 @@ To track a prompt, run **Repick: Start Prompt** before the agent works and **Rep
 
 If an agent stops early in the 0.8 preview, use **Repick: Open History** and select **Review or close**. Inspect the changed files and choose **Finish prompt** to save the result or **Close without saving** to keep the existing snapshots. Both leave your files untouched.
 
+## Restore a function in the 0.9 preview
+
+1. Right-click a saved file in the editor or Explorer and choose **Repick: Restore File or Function from History**. Choose a different saved copy.
+2. Select a function, a line change or the entire file. Changes near the cursor are listed first. Available selections depend on the language and whether the code can be parsed.
+3. Inspect the proposed diff beside the original in the editor. **Apply restore** writes to disk. Use **Repick: Undo Last Restore** to reverse the last project restore, including one from the dashboard. Save dirty buffers first.
+
+**Ctrl+Alt+R** (Control+Option+R on macOS) opens a review of the latest change in the dashboard. Reassign it in Keyboard Shortcuts if your desktop already uses the shortcut.
+
 ## Recover a deleted file in the 0.8 preview
 
 Run **Repick: Recover Deleted File** in the Command Palette. The dashboard finds missing paths in local history and Git, even on your first run if Git has a copy. Open a filename to compare versions or check several files to recover them together. Check for moves or renames, then review the diff before **Apply restore**. Git staging stays unchanged. Without Git, Repick needs an earlier saved copy.

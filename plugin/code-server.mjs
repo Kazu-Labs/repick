@@ -1,3 +1,4 @@
+import { installed, updates, detectChecks } from './assist.mjs'
 import { recentWork } from './sessions.mjs'
 import { practice } from './demo.mjs'
 import { diagnose, needsReview } from './setup.mjs'
@@ -68,14 +69,30 @@ export function recorder(h, headless = false) {
   }
   return { start, pause, resume, status: () => ({ recording: !!timer, notice }) }
 }
-export async function dashboard(h, { undoIds, clock = recorder(h), recoverFile } = {}) {
+export async function dashboard(
+  h,
+  { undoIds, clock = recorder(h), recoverFile, quick = false } = {},
+) {
   remember(h)
   const token = randomUUID()
   const sessions = recentWork(h)
+  const feed = 'release/' + installed.channel
+  const autoFeed = feed + '/auto'
+  async function checkUpdates() {
+    h.set(feed + '/attempt', Date.now())
+    const info = await updates()
+    h.set(feed, info)
+    return info
+  }
+  if (h.setting(autoFeed) === true && Date.now() - (h.setting(feed + '/attempt') || 0) > 86400000)
+    checkUpdates().catch(() => {})
   const state = () => {
     const versions = h.list()
     return {
       name: h.name,
+      installed,
+      autoUpdates: h.setting(autoFeed) === true,
+      release: h.setting(feed)?.version === installed.version ? h.setting(feed) : undefined,
       activePrompt: h.promptInfo(),
       settings: h.settings(),
       background: !!service(h),
@@ -91,7 +108,50 @@ export async function dashboard(h, { undoIds, clock = recorder(h), recoverFile }
   function api(action, data) {
     switch (action) {
       case 'session':
-        return { token, undoIds, recoverFile, ...state() }
+        return { token, undoIds, recoverFile, quick, ...state() }
+      case 'updates':
+        return checkUpdates()
+      case 'notify':
+        h.set(autoFeed, data.enabled === true)
+        break
+      case 'quick': {
+        if (h.activity()) throw Error('A prompt is open. Review or close it before undoing.')
+        const versions = h.list()
+        const recent = sessions(versions).find((g) => g.base && g.count)
+        const point = versions.find((v) =>
+          ['checkpoint', 'prompt', 'auto', 'safety'].includes(v.kind),
+        )
+        if (point) {
+          const changed = h
+            .compare(point.id)
+            .files.filter((f) => f.status !== 'Same' && f.status !== 'Added')
+          if (changed.length) {
+            const paths = new Set(changed.map((f) => f.name))
+            return {
+              ...h.suggest(null, point.id, (n) => paths.has(n)),
+              title: 'Changes since ' + point.label,
+            }
+          }
+        }
+        if (point?.kind === 'checkpoint' && (!recent || recent.id < point.id)) {
+          const prior = versions.find(
+            (v) => v.id < point.id && ['checkpoint', 'prompt', 'auto'].includes(v.kind),
+          )
+          if (prior) {
+            const names = new Set(
+              h
+                .compare(prior.id, point.id)
+                .files.filter((f) => f.status !== 'Same')
+                .map((f) => f.name),
+            )
+            const plan = h.suggest(null, prior.id, (n) => names.has(n))
+            if (plan.picks.length || plan.conflicts.length)
+              return { ...plan, title: 'Changes between ' + prior.label + ' and ' + point.label }
+          }
+        }
+        if (!recent) return { picks: [], conflicts: [], empty: true }
+        return { ...api('sessionplan', recent), title: recent.label }
+      }
       case 'files':
         return recoverableFiles(h, data)
       case 'state':
@@ -149,10 +209,15 @@ export async function dashboard(h, { undoIds, clock = recorder(h), recoverFile }
         break
       }
       case 'stage': {
-        const { stamp } = h.review(data.picks)
+        const { stamp, changes } = h.review(data.picks)
         if (stamp !== data.stamp) throw Error('Files changed. Refresh the review.')
         h.set('staged', { picks: data.picks, stamp })
-        return { stamp }
+        const rows = new Map(h.current().rows)
+        for (const change of changes) {
+          if (change.after) rows.set(change.name, change.after)
+          else rows.delete(change.name)
+        }
+        return { stamp, checks: detectChecks(rows) }
       }
       case 'compare': {
         const result = h.compare(data.id, data.target, data.name)
@@ -252,7 +317,7 @@ export async function dashboard(h, { undoIds, clock = recorder(h), recoverFile }
         body += chunk
         if (body.length > 128 * 1024) throw Error('Request too large.')
       }
-      res.end(JSON.stringify(api(path.slice(5), JSON.parse(body))))
+      res.end(JSON.stringify(await api(path.slice(5), JSON.parse(body))))
     } catch (e) {
       res.statusCode = 400
       res.end(JSON.stringify({ error: e.message }))
@@ -263,7 +328,7 @@ export async function dashboard(h, { undoIds, clock = recorder(h), recoverFile }
     h.close()
   })
   const port = await listen(server)
-  if (!undoIds && recoverFile === undefined) clock.resume()
+  if (!quick && !undoIds && recoverFile === undefined) clock.resume()
   if (clock.status().recording)
     console.log('  Recording saved edits. Pause disables automatic resume.')
   if (clock.status().notice) console.warn('  Recording paused. ' + clock.status().notice)

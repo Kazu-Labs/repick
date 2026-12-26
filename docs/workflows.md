@@ -66,8 +66,8 @@ Supply two to four argument arrays or objects, each with a separate `{task}` arg
 
 In the 0.8 preview, run `repick menu` in a trusted project. macOS requires Xcode Command Line Tools. The Windows tray uses the 64-bit .NET Framework 4.8 compiler and builds a temporary helper locally. On Linux use the dashboard or the background recorder below.
 
-- Press **Ctrl+Option+R** on macOS or **Ctrl+Alt+R** on Windows to open history while the menu runs. If the shortcut is occupied, use **Open history**.
-- Choose **Review last session undo** to open a review. The shortcut and menu never apply changes directly. You can also save a checkpoint, start or finish a prompt or open a recent project. Menu controls stay attached to the original folder.
+- Press **Ctrl+Option+R** on macOS or **Ctrl+Alt+R** on Windows to review the last change while the 0.9 menu runs. If the shortcut is occupied, use **Review last change**.
+- Choose **Review last change** to open a review. The shortcut and menu never apply changes directly. You can also save a checkpoint, start or finish a prompt or open a recent project. Menu controls stay attached to the original folder.
 - **Start background recording** requires confirmation. It continues after quitting the menu. **Pause recording** stops the menu dashboard recorder and project daemon and disables automatic resume. Other watchers and editor integrations operate independently.
 - **Open at login** is off by default and prompts for confirmation. Use a persistent installation. It saves one project and the installed executable paths in your user login settings. Opening the menu follows your dashboard recording preference. Choose **Disable open at login** before moving or uninstalling Repick. Custom stores, encrypted histories and hidden recent paths disable new login setup.
 

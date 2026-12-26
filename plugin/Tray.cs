@@ -41,7 +41,7 @@ class RepickTray : Form {
     }
 
     protected override void WndProc(ref Message message) {
-        if (message.Msg == 0x0312 && message.WParam.ToInt32() == 1) Send("open");
+        if (message.Msg == 0x0312 && message.WParam.ToInt32() == 1) Send("undo");
         base.WndProc(ref message);
     }
 
@@ -78,8 +78,8 @@ class RepickTray : Form {
         string status = state.recording ? "Recording" : "Recording off";
         tray.Text = "Repick - " + status;
         menu.Items.Add(state.name.Replace("&", "&&") + " - " + status).Enabled = false;
-        Add(menu, shortcut ? "Open history    Ctrl+Alt+R" : "Open history (shortcut unavailable)", "open");
-        Add(menu, "Review last session undo...", "undo");
+        Add(menu, "Open history", "open");
+        Add(menu, shortcut ? "Review last change...    Ctrl+Alt+R" : "Review last change (shortcut unavailable)", "undo");
         menu.Items.Add(new ToolStripSeparator());
         Add(menu, "Save checkpoint", "checkpoint");
         Add(menu, state.prompt ? "Finish prompt" : "Start prompt", state.prompt ? "end" : "begin");

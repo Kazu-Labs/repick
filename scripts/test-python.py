@@ -56,6 +56,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert source.read_text() == "print(18)\n"
     assert run("status", "--json").strip() == "null"
     source.unlink()
+    serve(["quick"], "/__repick/", "Code history")
     serve(["recover", "price.py"], "/__repick/", "Code history")
     assert not source.exists()
     print("Installed Repick passed demo, history, checkpoint, diff, recovery and dashboard checks.")

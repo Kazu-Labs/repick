@@ -2,6 +2,12 @@
 
 Repick helps developers recover selected work after an experiment. It should remain useful offline without a model account.
 
+## In the 0.9 preview
+
+- Guided protection and keyboard review from the dashboard and editor
+- Natural-language search, optional query rewriting and conservative matching across edited moves
+- Native file and function restore, disposable test runs and opt-in release checks
+
 ## In the 0.8 preview
 
 - Inspect and close unfinished prompts, group overlapping hooks and flag interrupted sessions for selective review
@@ -26,7 +32,7 @@ Repick helps developers recover selected work after an experiment. It should rem
 ## Next improvements
 
 - Finer attribution when clients supply per-edit events and reliable turn identifiers
-- Merges across renamed files with edits and dependency checks across more language servers
+- More language-specific merge fixtures and dependency checks across additional language servers
 - More fixtures for monorepos, non-ASCII source and unusual toolchains
 - Longer-running benchmarks with concurrent agent edits and retention pressure
 - Hands-on client compatibility testing and store distribution before a stable release

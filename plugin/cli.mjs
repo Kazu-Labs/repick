@@ -15,6 +15,8 @@ Start here
   repick recover       Find missing files in local history and Git
   repick recover PATH  Review copies of one file, e.g. repick recover src/cart.py
   repick status        Inspect an unfinished prompt and its changed files
+  repick quick         Preview undo for the latest saved change
+  repick updates       Check for a new release
   repick list          Find the saved checkpoint number
   repick diff 1        Compare checkpoint 1 with disk
 
@@ -28,6 +30,7 @@ Other commands
   menu                              Open the macOS menu or Windows tray
   doctor [--json]                   Check setup, storage and recovery
   undo [count]                      Review reversing the last 1–10 prompts
+  find "question" -- program        Rephrase a search with your optional model
   find "when auth worked"           Search labels, code and passing tests
   trace -- cmd [args]               Retest the last passing baseline and subsequent prompts
   race "task" --agent JSON ...      Run agents in separate copies, optionally --test JSON
@@ -41,6 +44,7 @@ Other commands
   passing                           Show the latest verified test checkpoint
   fork <label> [id]                 Create an isolated experiment
   collect <copy-id>                 Add an experiment to the timeline
+  validate --auto                   Run detected tests on a prepared copy
   validate -- cmd [args]            Test the prepared restore on a private copy
   projects                          List recent and nearby projects
   open <key>                         Open a recent dashboard
@@ -78,9 +82,16 @@ function chromium() {
 
 async function main() {
   const [cmd, ...rest] = process.argv.slice(2)
+  if (cmd === 'updates') {
+    const { updates } = await import('./assist.mjs')
+    const release = await updates()
+    console.log('Installed ' + release.version + ' · Published ' + release.latest)
+    return console.log(release.available ? release.command : 'No newer version found.')
+  }
   if (
     !cmd ||
     [
+      'quick',
       'init',
       'doctor',
       'verify',
@@ -123,6 +134,7 @@ async function main() {
       cmd === 'mcp' ? rest[0] : cmd === 'menu' && rest[0] === '--at-login' ? rest[1] : undefined,
     )
     if (cmd === 'menu') return (await import('./menu.mjs')).menu(h)
+    if (cmd === 'quick') return (await import('./code-server.mjs')).dashboard(h, { quick: true })
     if (cmd === 'recover') {
       const name = (rest[0] || '').replaceAll('\\', '/').replace(/^\.\//, '')
       if (

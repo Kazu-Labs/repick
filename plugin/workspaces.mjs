@@ -1,3 +1,4 @@
+import { detectChecks } from './assist.mjs'
 import { execFileSync, spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
@@ -121,9 +122,24 @@ export async function validate(h, execute, args) {
   if (h.review(picks).stamp !== stamp) throw Error('Inputs changed. Prepare again.')
   const dir = materialize(h, live, plan.changes)
   try {
-    const { status } = await execute(args, dir)
+    const auto = args.length === 1 && args[0] === '--auto'
+    const checks = auto ? detectChecks(worktree(dir)().rows) : [args]
+    if (!checks.length)
+      throw Error('No test command detected. Use repick validate -- program [args].')
+    // A missing executable or aborted run must never reuse a previous pass.
+    h.set('validation', {
+      stamp,
+      status: 1,
+      program: auto ? 'Detected tests' : basename(args[0] || 'check'),
+    })
+    let status = 0
+    for (const command of checks) {
+      if (auto) console.log('Checking copy · ' + command.join(' '))
+      status = (await execute(command, dir)).status
+      if (status !== 0) break
+    }
     if (h.review(picks).stamp !== stamp) throw Error('Project changed during checks.')
-    h.set('validation', { stamp, status, program: basename(args[0]) })
+    h.set('validation', { stamp, status, program: auto ? 'Detected tests' : basename(args[0]) })
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

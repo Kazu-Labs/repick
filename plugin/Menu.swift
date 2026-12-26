@@ -19,7 +19,7 @@ final class RepickMenu: NSObject {
         let keyID = EventHotKeyID(signature: 0x52504B52, id: 1)
         var eventType = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         let installed = InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
-            send("open")
+            send("undo")
             return noErr
         }, 1, &eventType, nil, nil)
         if installed == noErr {
@@ -56,8 +56,8 @@ final class RepickMenu: NSObject {
         item.button?.toolTip = name
         menu.removeAllItems()
         menu.addItem(withTitle: name + (active ? " · Recording" : " · Recording off"), action: nil, keyEquivalent: "")
-        add(shortcut ? "Open history      ⌃⌥R" : "Open history (shortcut unavailable)", "open")
-        add("Review last session undo…", "undo")
+        add("Open history", "open")
+        add(shortcut ? "Review last change…      ⌃⌥R" : "Review last change (shortcut unavailable)", "undo")
         menu.addItem(.separator())
         add("Save checkpoint", "checkpoint")
         add(prompt ? "Finish prompt" : "Start prompt", prompt ? "end" : "begin")

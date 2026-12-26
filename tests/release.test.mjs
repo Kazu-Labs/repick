@@ -324,6 +324,7 @@ test('verified recovery preserves later edits, files added after a pass and unre
   write('notes.md', 'later')
   write('styles.css', 'later')
   assert.equal(failure(h.list()).id, bad)
+  assert.equal(find(h, 'Find the version before my tests started failing').recovery, bad)
   assert.equal(failure(h.list()).regression.changed, 3)
   const plan = recoveryPlan(h, bad)
   assert.deepEqual(
@@ -422,5 +423,170 @@ test('dashboard suggests a test recovery and previews agent undo without styles'
   } finally {
     await browser.close()
     await new Promise((resolve) => server.close(resolve))
+  }
+})
+
+test('edited moves require reciprocal matches and preserve later independent edits', (t) => {
+  const { h, write, read, root } = fixture(t)
+  const content = (price, count) =>
+    [
+      'def shipping(total):',
+      '    price = ' + price,
+      '    return total + price',
+      '',
+      'def quantity(items):',
+      '    count = ' + count,
+      '    return count',
+      '',
+    ].join('\n')
+  write('cart.py', content(75, 'len(items)'))
+  h.begin('Set threshold')
+  write('cart.py', content(50, 'len(items)'))
+  const id = h.end()
+  renameSync(resolve(root, 'cart.py'), resolve(root, 'checkout.py'))
+  write('checkout.py', content(50, 'sum(items)'))
+  const plan = h.suggest([id])
+  assert.equal(plan.picks.length, 1)
+  assert.equal(plan.picks[0].source, 'cart.py')
+  assert.equal(plan.picks[0].name, 'checkout.py')
+  assert.match(plan.notices[0], /moved/)
+  const review = h.review(plan.picks)
+  h.apply(plan.picks, review.stamp)
+  assert.equal(read('checkout.py'), content(75, 'sum(items)'))
+  assert.ok(!existsSync(resolve(root, 'cart.py')))
+  h.undo(h.recovery().id)
+  write('duplicate.py', content(50, 'sum(items)'))
+  const ambiguous = h.suggest([id])
+  assert.equal(ambiguous.picks.length, 0)
+  assert.match(ambiguous.conflicts[0].message, /unique destination/)
+  assert.throws(() => h.apply(plan.picks, review.stamp), /changed/)
+  assert.equal(read('checkout.py'), content(50, 'sum(items)'))
+})
+
+test('natural search resolves a real function, respects dates and never executes model output', async (t) => {
+  const { h, write, run, read } = fixture(t)
+  const { find } = await import('../plugin/insights.mjs')
+  write('auth.py', 'def checkout(): return 1\n\ndef tax(): return 2\n')
+  h.save('Fix authentication')
+  write('auth.py', 'def checkout(): return 3\n\ndef tax(): return 4\n')
+  const { part } = find(h, 'Bring back my checkout function from today.')
+  assert.equal(part.name, 'auth.py')
+  assert.match(h.review([part]).changes[0].after.text, /return 1[\s\S]*return 4/)
+  assert.equal(find(h, 'Bring back my checkout function from yesterday').part, undefined)
+  assert.equal(find(h, 'What changed while I was working on authentication?').results.length, 1)
+  const a = run([
+    'find',
+    'something about billing',
+    '--',
+    process.execPath,
+    '-e',
+    'console.log("restore checkout function")',
+  ])
+  assert.equal(a.status, 0, a.stderr)
+  assert.equal(JSON.parse(a.stdout).part.label, 'checkout')
+  const b = run(['find', 'other', '--', process.execPath, '-e', 'console.log("repick close")'])
+  assert.deepEqual(JSON.parse(b.stdout).results, [])
+  assert.match(read('auth.py'), /return 3/)
+})
+
+test('automatic validation uses the proposed copy and blocks failed restores', async (t) => {
+  const { h, write, read, run, root } = fixture(t)
+  write('value.cjs', 'module.exports=75')
+  const id = h.save('Good')
+  write('value.cjs', 'module.exports=50')
+  function validate(expected) {
+    write(
+      'value.test.cjs',
+      "require('node:fs').writeFileSync('only-in-copy.txt','yes');require('node:assert').equal(require('./value.cjs')," +
+        expected +
+        ')',
+    )
+    const { picks } = h.suggest(null, id)
+    const { stamp } = h.review(picks)
+    h.set('staged', { picks, stamp })
+    const result = run(['validate', '--auto'])
+    assert.ok(!existsSync(resolve(root, 'only-in-copy.txt')))
+    assert.equal(read('value.cjs'), 'module.exports=50')
+    return { result, picks, stamp }
+  }
+  const failed = validate(50)
+  assert.notEqual(failed.result.status, 0, failed.result.stdout + failed.result.stderr)
+  assert.throws(() => h.apply(failed.picks, failed.stamp), /Validation failed/)
+  const pass = validate(75)
+  assert.equal(pass.result.status, 0, pass.result.stdout + pass.result.stderr)
+  assert.equal(h.review(pass.picks).validation.status, 0)
+  h.apply(pass.picks, pass.stamp)
+  assert.equal(read('value.cjs'), 'module.exports=75')
+})
+
+test('check suggestions and update results use fixed commands and known registries', async () => {
+  const { detectChecks, newer, updates } = await import('../plugin/assist.mjs')
+  const rows = new Map([
+    ['package.json', { text: '{"scripts":{"test":"untrusted command"}}' }],
+    ['tests/test_cart.py', {}],
+    ['go.mod', {}],
+  ])
+  assert.deepEqual(
+    detectChecks(rows).map((c) => c[0]),
+    ['npm', process.platform === 'win32' ? 'python' : 'python3', 'go'],
+  )
+  assert.equal(newer('0.9.0-alpha.1', '0.10.0-alpha.1'), true)
+  assert.equal(newer('0.9.0a4', '0.9.0a3'), false)
+  assert.equal(newer('0.9.0a1', '0.9.0'), true)
+  const info = await updates(
+    (url) => {
+      assert.equal(url, 'https://pypi.org/pypi/repick/json')
+      return { info: { version: '1.0.0' } }
+    },
+    { channel: 'python', version: '0.9.0a1' },
+  )
+  assert.equal(info.available, true)
+  await assert.rejects(
+    updates(() => ({ version: 'unsupported' })),
+    /registry/,
+  )
+})
+
+test('one-click protection, keyboard undo and function search work on a narrow screen', async (t) => {
+  const { h, root, write, read } = fixture(t)
+  const { dashboard } = await import('../plugin/code-server.mjs')
+  write('cart.py', 'def checkout(): return 1\n\ndef tax(): return 2\n')
+  const server = await dashboard(history(root))
+  const browser = await chromium.launch({
+    executablePath:
+      process.env.CHROMIUM_PATH ||
+      (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
+  })
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 360, height: 780 },
+      colorScheme: 'dark',
+    })
+    page.setDefaultTimeout(9000)
+    const button = (name) => page.getByRole('button', { name, exact: true })
+    await page.goto('http://127.0.0.1:' + server.address().port + '/__repick/')
+    await button('Protect this project').click()
+    await button('Pause').waitFor()
+    assert.equal(h.setting('autoResume'), true)
+    assert.equal(h.setting('release/npm/auto'), null)
+    assert.ok(await page.locator('main').evaluate((m) => m.scrollWidth <= m.clientWidth))
+    await button('Pause').click()
+    await button('Record').waitFor()
+    assert.equal(h.setting('autoResume'), false)
+    write('cart.py', 'def checkout(): return 3\n\ndef tax(): return 4\n')
+    await page.keyboard.press('Control+Alt+r')
+    await button('Review 1 file').waitFor()
+    await button('Close').click()
+    const field = page.getByLabel('Search history')
+    await field.fill('Bring back my checkout function')
+    await field.press('Enter')
+    await button('Review checkout in cart.py').click()
+    assert.match(read('cart.py'), /return 3/)
+    await button('Apply restore').click()
+    await page.getByText(/Last restore/).waitFor()
+    assert.match(read('cart.py'), /return 1[\s\S]*return 4/)
+  } finally {
+    await browser.close()
+    await new Promise((r) => server.close(r))
   }
 })

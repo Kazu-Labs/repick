@@ -40,6 +40,7 @@ const context = {
 const api = {
   workspace: {
     isTrusted: true,
+    textDocuments: [],
     getWorkspaceFolder: () => ({ uri: { scheme: 'file', fsPath: root } }),
     getConfiguration: () => ({ get: () => process.execPath }),
     registerTextDocumentContentProvider: (_, p) => {
@@ -54,16 +55,21 @@ const api = {
     activeTextEditor: { document: { uri: file } },
     showInputBox: async () => 'Before',
     showQuickPick: async (options) => options.at(-1),
-    showInformationMessage: async () => 'Enable',
+    showInformationMessage: async (_, ...actions) =>
+      actions.includes('Apply restore')
+        ? 'Apply restore'
+        : actions.includes('Undo')
+          ? 'Undo'
+          : 'Enable',
     showErrorMessage: (e) => errors.push(e),
   },
   commands: {
     registerCommand: (name, run) => {
       commands[name] = run
     },
-    executeCommand: (name, uri) => {
+    executeCommand: (name, uri, other) => {
       assert.equal(name, 'vscode.diff')
-      preview = provider.provideTextDocumentContent(uri)
+      preview = provider.provideTextDocumentContent(uri === file ? other : uri)
     },
   },
   env: { openExternal: async (u) => (url = u) },
@@ -106,7 +112,24 @@ async function main() {
     fs.writeFileSync(file.fsPath, 'paused')
     await onSave({ uri: file })
     assert.equal(list().length, count)
+    fs.writeFileSync(file.fsPath, 'def total(): return 12\n\ndef tax(): return 3\n')
+    await commands['repick.checkpoint']()
+    fs.writeFileSync(file.fsPath, 'def total(): return 19\n\ndef tax(): return 7\n')
+    api.window.showQuickPick = async (options) =>
+      options.find((o) => o.label === 'total') || options[0]
+    await commands['repick.restore'](file)
+    assert.equal(preview, 'def total(): return 12\n\ndef tax(): return 7\n')
+    assert.equal(fs.readFileSync(file.fsPath, 'utf8'), preview)
+    await commands['repick.undoRestore']()
+    assert.match(fs.readFileSync(file.fsPath, 'utf8'), /return 19/)
+    api.workspace.textDocuments = [{ uri: file, isDirty: true }]
+    await commands['repick.restore']()
+    assert.match(errors.pop(), /Save the file/)
+    api.workspace.textDocuments = []
+    await commands['repick.quick']()
+    const quickURL = url
     await commands['repick.open']()
+    assert.notEqual(url, quickURL)
     assert.match(url, /127\.0\.0\.1:/)
     const html = await fetch(url).then((r) => r.text())
     assert.match(html, /Code history/)
@@ -124,7 +147,7 @@ async function main() {
     assert.equal(session.recording, false)
     assert.deepEqual(errors, [])
     console.log(
-      'Packaged VSIX passed seven commands with simulated editor APIs and a real local server',
+      'Packaged VSIX passed ten commands with simulated editor APIs and a real local server',
     )
   } finally {
     for (const s of context.subscriptions) s?.dispose()

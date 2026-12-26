@@ -60,12 +60,24 @@ function activate(context) {
     }),
   )
   for (const folder of workspace.workspaceFolders || []) void capture(folder)
-  for (const name of ['open', 'recover', 'checkpoint', 'begin', 'end', 'diff', 'recordSaves']) {
+  for (const name of [
+    'open',
+    'recover',
+    'checkpoint',
+    'begin',
+    'end',
+    'diff',
+    'recordSaves',
+    'restore',
+    'quick',
+    'undoRestore',
+  ]) {
     context.subscriptions.push(
-      commands.registerCommand('repick.' + name, async () => {
+      commands.registerCommand('repick.' + name, async (resource) => {
         try {
           if (!workspace.isTrusted) throw Error('Open a trusted folder.')
-          const file = window.activeTextEditor?.document.uri
+          const file =
+            resource?.scheme === 'file' ? resource : window.activeTextEditor?.document.uri
           const folder =
             (file && workspace.getWorkspaceFolder(file)) ||
             (workspace.workspaceFolders?.length === 1
@@ -96,7 +108,7 @@ function activate(context) {
             )
             return
           }
-          if (name === 'open' || name === 'recover') {
+          if (name === 'open' || name === 'recover' || name === 'quick') {
             const serverKey = name + ':' + cwd
             const open = (url) => vscode.env.openExternal(Uri.parse(url))
             const server = servers.get(serverKey)
@@ -118,6 +130,93 @@ function activate(context) {
               })
             })
             return open(await child.address)
+          }
+          if (name === 'undoRestore') {
+            const last = await run('last')
+            if (last?.state !== 'Applied')
+              throw Error('No completed restore to undo. Open History for recovery options.')
+            const ok = await window.showInformationMessage(
+              'Undo the last restore in ' + cwd + '?',
+              { modal: true, detail: last.names.join('\n') },
+              'Undo',
+            )
+            if (ok !== 'Undo' || !workspace.isTrusted) return
+            if (
+              workspace.textDocuments.some(
+                (doc) =>
+                  doc.isDirty &&
+                  last.names.includes(relative(cwd, doc.uri.fsPath).split(sep).join('/')),
+              )
+            )
+              throw Error('Save affected files before undoing.')
+            await run('undo', String(last.id))
+            return window.showInformationMessage('Repick restore undone.')
+          }
+          if (name === 'restore') {
+            if (file?.scheme !== 'file' || !workspace.getWorkspaceFolder(file))
+              throw Error('Select a saved project file.')
+            const path = relative(cwd, file.fsPath).split(sep).join('/')
+            const check = () => {
+              if (
+                !workspace.isTrusted ||
+                workspace.textDocuments.some((doc) => doc.isDirty && doc.uri.fsPath === file.fsPath)
+              )
+                throw Error('Save the file in a trusted workspace before restoring.')
+            }
+            check()
+            const copies = await run('copies', '', path)
+            if (!copies.length)
+              return window.showInformationMessage(
+                'No different copy found. Save a checkpoint before editing or search older snapshots in Open History.',
+              )
+            const version = await window.showQuickPick(
+              copies.map((c) => ({
+                label: c.label,
+                description: new Date(c.created).toLocaleString(),
+                id: c.id,
+              })),
+              { title: 'Restore ' + path, placeHolder: 'Choose a saved copy' },
+            )
+            if (!version) return
+            const { stamp, choices } = await run('parts', String(version.id), path)
+            const current = window.activeTextEditor
+            const line =
+              current?.document.uri.fsPath === file.fsPath
+                ? current.selection?.active.line + 1
+                : undefined
+            const options = choices.map((c) => ({
+              label: c.label,
+              description: 'Line ' + c.line,
+              key: c.key,
+              line: c.line,
+            }))
+            if (line) options.sort((a, b) => Math.abs(a.line - line) - Math.abs(b.line - line))
+            options.push({ label: 'Entire file', key: 'file' })
+            const pick = await window.showQuickPick(options, {
+              title: 'Preview a function, line change or entire file',
+            })
+            if (!pick) return
+            const request = { id: version.id, stamp, key: pick.key }
+            const plan = await run('preview', JSON.stringify(request), path)
+            const uri = Uri.from({ scheme: 'repick', path: '/' + randomUUID() + '/' + path })
+            previews.set(uri.toString(), plan.after)
+            await commands.executeCommand(
+              'vscode.diff',
+              file,
+              uri,
+              path + ' ↔ ' + pick.label + ' · Proposed restore',
+            )
+            const ok = await window.showInformationMessage(
+              'Apply ' + pick.label + ' to ' + path + '? ' + plan.warnings.join(' '),
+              'Apply restore',
+              'Cancel',
+            )
+            if (ok !== 'Apply restore') return
+            check()
+            await run('restore', JSON.stringify({ ...request, review: plan.stamp }), path)
+            return window.showInformationMessage(
+              'Restored ' + path + '. Use Repick: Undo Last Restore to reverse it.',
+            )
           }
           if (name === 'diff') {
             if (file?.scheme !== 'file' || !workspace.getWorkspaceFolder(file))
