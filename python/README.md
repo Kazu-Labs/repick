@@ -13,11 +13,11 @@ uvx repick demo
 Or install in a Python 3.10+ virtual environment.
 
 ```sh
-python -m pip install repick
+python -m pip install --upgrade --pre repick
 repick demo
 ```
 
-Open the link from the terminal. Restore the free shipping threshold and check that the cart total stays correct. Press **Ctrl+C** to stop.
+Open the link from the terminal and choose **Restore 1 change**. Free shipping should start at $75 again while three $20 items still total $60. Press **Ctrl+C** to stop.
 
 ## Start a project history
 
@@ -27,11 +27,9 @@ Run `repick` in a trusted project folder, or use `uvx repick` without a permanen
 2. Save a checkpoint before editing, or use **Start prompt** and **Finish prompt** around an agent edit.
 3. Choose a version, inspect changes and select **Pick parts** or **Undo prompts**. Review the proposed changes before applying them.
 
-## Try the 0.9 preview
+## Recover a change
 
-The commands above install the published release. For the features below, [build the preview wheel](https://github.com/Kazu-Labs/repick/blob/main/docs/distribution.md#python-packages) and install it in a virtual environment with `python -m pip install dist/python/*.whl`.
-
-Choose **Protect this project** for automatic local history while the dashboard runs. Pause disables automatic resume. Use `repick quick` or press **Ctrl+Alt+R** in the dashboard to review your last change. You can check for a new release with `repick updates`. [See the quick start](https://github.com/Kazu-Labs/repick/blob/main/docs/quickstart.md).
+Choose **Protect this project** for automatic local history while the dashboard runs. **Pause** disables automatic resume. Use `repick quick` or press **Ctrl+Alt+R** in the dashboard to review your last change. You can check for a new release with `repick updates`. [See the quick start](https://github.com/Kazu-Labs/repick/blob/main/docs/quickstart.md).
 
 Use **Undo** and **Redo** to step through up to 20 retained restores.
 

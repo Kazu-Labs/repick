@@ -1,6 +1,8 @@
 # Get started with the 0.9 preview
 
-The commands below use the preview executable. For a checkout, install Node.js 24.11 or later and run `npm ci && npm run build:viewer` in Repick. From your own trusted project, replace `repick` with `node /absolute/path/to/repick/plugin/cli.mjs`. For a downloaded wheel, use `uvx --from /absolute/path/to/repick-0.9.0a1-py3-none-any.whl repick`.
+In a Python 3.10+ virtual environment, run `python -m pip install repick==0.9.0a1`. With uv, you can replace `repick` below with `uvx repick@0.9.0a1` and skip the installation step.
+
+For a checkout, install Node.js 24.11 or later and run `npm ci && npm run build:viewer` in Repick. From your own trusted project, replace `repick` with `node /absolute/path/to/repick/plugin/cli.mjs`. For a downloaded wheel, use `uvx --from /absolute/path/to/repick-0.9.0a1-py3-none-any.whl repick`.
 
 ## Save a starting point
 

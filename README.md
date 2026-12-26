@@ -41,7 +41,7 @@ Choose one option and run it from a trusted project folder. Repick works without
 | Tool | Command |
 | --- | --- |
 | uv | `uvx repick` |
-| pip in a Python 3.10+ virtual environment | `python -m pip install repick && repick` |
+| pip in a Python 3.10+ virtual environment | `python -m pip install --upgrade --pre repick && repick` |
 | npm with Node.js 24.11+ | `npx @kazu-labs/repick@latest` |
 
 Open the **Repick** link, review **Capture scope**, then save a checkpoint before editing. If you installed with pip, run `repick` next time.
@@ -59,9 +59,14 @@ The [PyPI package](https://pypi.org/project/repick/) installs its own Node runti
 
 **Local alpha · MIT · Light and dark modes**
 
-### Try the 0.9 preview from source
+### Try Repick 0.9
 
-The commands above install the published 0.6 alpha. To try the 0.9 preview, use Node.js 24.11+ and run these commands in a new directory.
+The [Python alpha](https://pypi.org/project/repick/0.9.0a1/) includes the recovery features below. Run `uvx repick@0.9.0a1` in your project or use `repick` after installing with pip. The npm and editor downloads above are still on the 0.6 alpha.
+
+<details>
+<summary>Run 0.9 from source with Node.js 24.11+</summary>
+
+Run these commands in a new directory.
 
 ```sh
 git clone https://github.com/Kazu-Labs/repick.git
@@ -70,6 +75,8 @@ npm ci && npm run build:viewer
 ```
 
 From a trusted project, run `node /absolute/path/to/repick/plugin/cli.mjs` in place of `repick` below. Use the path to your clone.
+
+</details>
 
 Choose **Protect this project** to save a starting point and automatically record edits while Repick is running in that folder. **Pause** turns off automatic resume. Check **Capture scope** before recording. Local snapshots include eligible untracked files.
 
