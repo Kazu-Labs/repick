@@ -42,12 +42,14 @@ export type Pick = {
   stamp: string
   label: string
   ids?: number[]
+  span?: number[]
   source?: string
   deletes?: boolean
 }
 export type Client = <T>(action: string, data?: unknown) => Promise<T>
 type StudioProps = {
   undoIds?: number[]
+  sessionPlan?: { id: number; base?: number; label: string }
   keepStyles?: boolean
   failureId?: number
   api: Client
@@ -67,6 +69,7 @@ export const titles: Record<string, string> = {
   history: 'Project history',
   recover: 'Restore work',
   regression: 'Preview recovery',
+  sessionplan: 'Undo session',
   commands: 'Quick actions',
   sessions: 'Prompt history',
   passing: 'Passing tests',
@@ -121,6 +124,7 @@ type Proposal = {
 }
 export function Studio({
   undoIds,
+  sessionPlan,
   keepStyles,
   failureId,
   api,
@@ -154,6 +158,13 @@ export function Studio({
   const passing = versions.filter((v) => v.passed)
   useEffect(() => {
     if (mode === 'rewind' && undoIds?.length) propose()
+    if (mode === 'sessionplan' && sessionPlan) {
+      load(true)
+      api<Proposal>('sessionplan', { id: sessionPlan.id, base: sessionPlan.base })
+        .then(offer)
+        .catch((e) => warn(e.message))
+        .finally(() => load(false))
+    }
     if (mode === 'regression' && failureId) {
       load(true)
       api<Proposal>('recovery', { id: failureId })
@@ -202,11 +213,9 @@ export function Studio({
     ['preferences', 'Storage and privacy', Settings2],
     ['save', 'Save checkpoint', History],
   ] as const
-  if (mode === 'regression' && !proposal)
+  if ((mode === 'regression' || mode === 'sessionplan') && !proposal)
     return (
-      <p>
-        {loading ? 'Checking working files…' : 'Close and retry if the test results have changed.'}
-      </p>
+      <p>{loading ? 'Checking working files…' : 'Close and retry if the history has changed.'}</p>
     )
   if (mode === 'history')
     return moment ? (
@@ -410,8 +419,9 @@ export function Studio({
     return (
       <>
         <p>
-          Choose a commit to overlay matching tracked files on a snapshot of current files. Missing
-          paths stay unchanged. Git and your working folder are untouched.
+          Select a commit to save a local comparison with eligible files on disk. This includes
+          untracked text and recoverable deleted files. Your Git index and working files stay
+          untouched.
         </p>
         {commits.length === 0 && <p>No commits available in this folder.</p>}
         {commits.map((c) => (
@@ -468,6 +478,11 @@ export function Studio({
     return (
       <>
         <p>
+          {mode === 'sessionplan' && (
+            <strong>
+              {sessionPlan?.label} · #{sessionPlan?.id}.{' '}
+            </strong>
+          )}
           {mode === 'regression' &&
             'Restore changed files from the matching pass. New files and later edits stay on disk. Run tests again after restoring. '}
           {keepStyles &&
@@ -548,7 +563,13 @@ export function Studio({
           skipped
         </p>
         <div className="actions">
-          <button onClick={() => (mode === 'regression' ? setMode('recover') : offer(undefined))}>
+          <button
+            onClick={() =>
+              mode === 'regression' || mode === 'sessionplan'
+                ? setMode('recover')
+                : offer(undefined)
+            }
+          >
             Back
           </button>
           <button className="solid" disabled={!picks.length || busy} onClick={() => review(picks)}>

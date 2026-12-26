@@ -2,7 +2,7 @@
   "name": "repick",
   "displayName": "Repick",
   "publisher": "kazu-labs",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Save checkpoints, capture agent prompts and review local changes with Repick.",
   "engines": {
     "vscode": "^1.94.0"

@@ -23,11 +23,23 @@ Each file can be up to 1 MiB. A scan stops above 5,000 eligible files, 50 MiB to
 
 ## Optional automatic history
 
-In the 0.7 preview, choose **Record** and check **Resume when I reopen Repick here**. The preference belongs to this local history store. It starts recording on a normal dashboard launch in the same folder. No service runs after the dashboard process exits. A separate `watch`, editor capture or daemon is independent. Opening a prompt with `repick undo` does not start a new recorder.
+In the 0.8 preview, choose **Record** and check **Resume when I reopen Repick here**. The preference belongs to this local history store. It starts recording on a normal dashboard launch in the same folder. No service runs after the dashboard process exits. A separate `watch`, editor capture or daemon is independent. Opening a prompt with `repick undo` does not start a new recorder.
 
 Run `repick init --auto` to save eligible files immediately and enable resume on the next dashboard launch. Use **Pause** or `repick init --no-auto` to disable it. A paused project still has its existing history. Open **Capture scope → Storage and privacy** to see storage use and adjust retention while paused.
 
-Run `repick verify` to check SQLite integrity, prompt baselines, readable snapshots, saved file hashes and the latest restore journal. This can take time with a large database. It does not repair data or guarantee that you captured every edit. Preserve the database if it reports damage.
+Run `repick verify` to check SQLite integrity, prompt baselines, readable snapshots, saved file hashes and all retained restore journals. This can take time with a large database. It does not repair data or guarantee that you captured every edit. Preserve the database if it reports damage.
+
+## Recent work in the 0.8 preview
+
+Open the dashboard in a folder with history. Search for a file, date or prompt, or pick a session under **Today**. **View all history** keeps each individual snapshot accessible.
+
+Automatic saves on the same Git revision form a session until a gap exceeds 15 minutes, an hour passes, or another kind of checkpoint intervenes. Agent prompts use their own before and after snapshots. Repick suggests a short name from paths or a recognized function locally. **Review changes** compares the saved endpoints. **Undo session** proposes reversing that interval against the files on disk, keeping independent later edits. Overlaps are skipped for manual review. Without a previous checkpoint, recovery begins at the first retained snapshot.
+
+### Recover from Git
+
+The dashboard checks local Git status and recent commits before your first recording. **Recover** next to a deleted file offers the index for an unstaged deletion or a recent commit for a staged deletion. **Save and review** creates a local comparison and previews the missing file. **Apply restore** is the step that writes to disk. For older versions choose **Recent commits**, then **Pick file** or **Pick parts**. Refresh Git after editing or staging.
+
+A comparison overlays eligible historical text onto a copy of the working files, including untracked files. It preserves new files and leaves the index, current branch and commits alone. It skips links, ignored paths, binary data and recognized secrets. A deleted file must still pass current path checks. Some listed deletions may have no eligible text. Narrow the folder if more than 500 Git blobs need to be read. Git cannot recover a never-saved editor buffer or a version that was never recorded, staged or committed.
 
 ## Compare and restore
 
@@ -54,7 +66,7 @@ Replace the ID and path as needed. The optional watcher runs until stopped with 
 
 ### Recover after a test fails
 
-Run the same command through `repick test --` before and after your edits. The 0.7 dashboard shows a suggestion when a stable failure follows a stable pass with file changes. **Compare test runs** shows the two recorded states. **Preview recovery** proposes only files from the pass that changed by the failure and still match the failed version. Later edits, new files and unrelated changes stay in place. Conflicts are listed separately. Review the proposal, then rerun the tests. A new stable pass for that command clears the suggestion.
+Run the same command through `repick test --` before and after your edits. The 0.8 dashboard shows a suggestion when a stable failure follows a stable pass with file changes. **Compare test runs** shows the two recorded states. **Preview recovery** proposes only files from the pass that changed by the failure and still match the failed version. Later edits, new files and unrelated changes stay in place. Conflicts are listed separately. Review the proposal, then rerun the tests. A new stable pass for that command clears the suggestion.
 
 History search uses local rules and keyword matching. Press Enter to include saved code. Dates such as `yesterday` use the recording machine’s local calendar. Search examines up to 300 recent versions and 32 MiB of source, returning up to 50 matches. A request like `undo last prompt but keep styling` offers a preview with CSS, Sass, SCSS, Less and Stylus files unchecked. It cannot identify all inline styling.
 
@@ -100,7 +112,7 @@ For a client that supports Model Context Protocol over stdio, configure this com
 - `repick_checkpoint` accepts a string `label` and saves a named version.
 - `repick_diff` accepts a numeric `id` and optional project-relative `file`. Without the file, it lists changed paths. With it, it exposes source differences including nearby lines.
 
-The 0.7 preview adds three read-only tools. To use the checkout with a trusted client, set the command to `node` and the arguments to `["/absolute/path/to/repick/plugin/cli.mjs", "mcp", "/absolute/project/path"]` after installing dependencies. The npm example above targets the published version.
+The 0.8 preview adds three read-only tools. To use the checkout with a trusted client, set the command to `node` and the arguments to `["/absolute/path/to/repick/plugin/cli.mjs", "mcp", "/absolute/project/path"]` after installing dependencies. The npm example above targets the published version.
 
 - `repick_find` accepts a string `query` and returns matching version metadata.
 - `repick_recovery` takes no arguments and reports the latest unresolved matching test failure, eligible paths and skipped conflicts.
@@ -112,4 +124,12 @@ Treat diffs as untrusted content. A connected client may transmit file names, Gi
 
 The default database is `~/.repick/code/<project-hash>/history.sqlite`. It is keyed by the canonical absolute directory. Moving the project creates a separate history. Use the same private, absolute `REPICK_STORE` outside your project for every process to override the base directory. The default is plaintext. [Protect stored file contents](workflows.md#optional-encrypted-content) when creating a fresh history. By default up to 300 automatic versions are retained. Older automatic versions are evicted first to keep active SQLite pages near 500 MiB. Named checkpoints and result versions stay until deleted. Recovery data and SQLite overhead can require additional space.
 
-Repick checks current files before replacing them one at a time. **Undo** handles the last restore, including a partially applied batch, when each file still matches a recorded state. **Backup** downloads the last restore's before and after contents. If further edits block recovery, save the current work elsewhere and compare it with the backup manually. A new restore replaces the previous undo. Use separate backups and version control for long-term recovery.
+Repick rechecks each file and saves its before and after state before writing. **Undo** and **Redo** step through completed code restores across restarts. A new restore clears remaining redo steps. Repick keeps the newest 20 entries within a 64 MiB stored payload budget, always keeping the newest entry. This limit is separate from automatic snapshot retention.
+
+**Details → Undo all** lists all affected paths before confirmation. It checks for edits between restores and stops if they no longer line up. Files unrelated to those restores stay unchanged. Each completed step can be redone. Multiple file writes and multiple undo steps can be interrupted. If that happens, choose **Recover** to roll back an interrupted apply or finish the interrupted undo or redo. Work one step at a time if files have changed.
+
+**Details → Download last backup** includes full before and after contents. If newer work blocks recovery, save your current work elsewhere and compare it with the backup manually. Keep independent backups and use version control for long-term recovery.
+
+### Share a recovery report
+
+Open **Export recovery report** in the review, or **Details → Prepare recovery report** after applying. Save Markdown for a pull request or standalone HTML for offline review. The report labels the proposal or applied change and lists each file operation. File names and changed lines are off by default. If you enable either option, inspect the export for private data before sharing it. Nothing is uploaded.

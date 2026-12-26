@@ -79,7 +79,7 @@ repick collect copy-EXAMPLE
 
 The first command takes a fresh checkpoint. The second uses version 12. Both print the new directory and its copy ID. Send each agent to its own directory. In the original project run `collect` once for each ID. Compare the collected versions, then switch the comparison back to working files and mix picks. Copies are private folders outside your repository. They contain eligible files without Git metadata or installed packages. Keep regular backups. Delete the copy directories yourself when finished.
 
-**Actions → Import Git history** shows up to 30 recent commits for this folder. Selecting one overlays the contents of matching tracked text files on a snapshot. Files absent from either side are left alone. This creates a comparison version without checking out a branch or changing the index.
+**Actions → Import Git history** shows up to 30 recent commits for this folder. Selecting one overlays the contents of matching tracked text files on a snapshot. The 0.8 preview also includes eligible deleted files from Git. Working files added since the commit stay in place. This creates a comparison version without checking out a branch or changing the index.
 
 ## Background recording and privacy
 

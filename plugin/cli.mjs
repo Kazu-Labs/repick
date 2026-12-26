@@ -22,7 +22,7 @@ Other commands
   init --no-auto                    Turn off automatic resume in this folder
   verify                            Check local history and saved file contents
   init --remove-hooks agent         Remove Repick's project hooks
-  menu                              Open the macOS menu bar companion
+  menu                              Open the macOS menu or Windows tray
   doctor [--json]                   Check setup, storage and recovery
   undo [count]                      Review reversing the last 1–10 prompts
   find "when auth worked"           Search labels, code and passing tests
@@ -111,7 +111,9 @@ async function main() {
   ) {
     if (cmd === 'demo') return (await import('./demo.mjs')).demo()
     const { history } = await import('./history.mjs')
-    let h = history(cmd === 'mcp' ? rest[0] : undefined)
+    let h = history(
+      cmd === 'mcp' ? rest[0] : cmd === 'menu' && rest[0] === '--at-login' ? rest[1] : undefined,
+    )
     if (cmd === 'menu') return (await import('./menu.mjs')).menu(h)
     if (cmd === 'undo') {
       const count = Number(rest[0] ?? 1)

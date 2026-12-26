@@ -1,7 +1,8 @@
+import { recentWork } from './sessions.mjs'
 import { practice } from './demo.mjs'
 import { diagnose, needsReview } from './setup.mjs'
 import { failure, recoveryPlan, find } from './insights.mjs'
-import { remember, recents, commits, importCommit, service } from './workspaces.mjs'
+import { remember, recents, commits, gitStatus, importCommit, service } from './workspaces.mjs'
 import { createServer } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -58,10 +59,10 @@ export function recorder(h, headless = false) {
   }
   return { start, pause, resume, status: () => ({ recording: !!timer, notice }) }
 }
-export async function dashboard(h, undoIds) {
+export async function dashboard(h, undoIds, clock = recorder(h)) {
   remember(h)
   const token = randomUUID()
-  const clock = recorder(h)
+  const sessions = recentWork(h)
   const state = () => {
     const versions = h.list()
     return {
@@ -73,6 +74,8 @@ export async function dashboard(h, undoIds) {
       auto: h.setting('autoResume') === true,
       failure: failure(versions),
       recovery: h.recovery(),
+      redo: h.redoInfo(),
+      sessions: sessions(versions),
       ...clock.status(),
     }
   }
@@ -96,12 +99,30 @@ export async function dashboard(h, undoIds) {
         return recoveryPlan(h, data.id)
       case 'find':
         return find(h, data.query)
+      case 'sessionplan': {
+        const session = sessions(h.list()).find(
+          (g) => g.id === data.id && g.base === data.base && g.count,
+        )
+        if (!session) throw Error('Refresh the session before reviewing it.')
+        if (session.kind === 'prompt') return h.suggest([session.id])
+        return h.suggest(undefined, undefined, undefined, [session.base, session.id])
+      }
+      case 'gitstatus':
+        return gitStatus(h)
       case 'suggest':
         return h.suggest(data.ids, data.restore)
       case 'projects':
         return recents(h)
       case 'commits':
         return commits(h)
+      case 'reviewdeleted': {
+        if (!data.name || typeof data.name !== 'string') throw Error('Choose a deleted file.')
+        const id = importCommit(h, data.oid, data.name)
+        const { now, stamp } = h.compare(id, 0, data.name)
+        if (now) throw Error('File changed. Refresh Git.')
+        const picks = [{ id, name: data.name, stamp, label: 'Recover deleted file', key: 'file' }]
+        return { picks, review: h.review(picks), state: state() }
+      }
       case 'import':
         importCommit(h, data.oid)
         break
@@ -132,8 +153,16 @@ export async function dashboard(h, undoIds) {
       case 'undo':
         h.undo(data.id)
         break
+      case 'redo':
+        h.redo(data.id)
+        break
+      case 'undoall':
+        h.undoAll(data.id, data.depth)
+        break
       case 'backup':
-        return h.backup()
+        return h.backup(data.id)
+      case 'restorepaths':
+        return h.restorePaths(data.id, data.depth)
       case 'checkpoint':
         h.save(data.label)
         break

@@ -18,7 +18,7 @@ import {
 } from 'node:fs'
 import { randomUUID, createHash } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
-import { storage, worktree, digest, maxFile, sensitive } from './worktree.mjs'
+import { storage, worktree, digest, maxFile, sensitive, check } from './worktree.mjs'
 
 function project(h) {
   return dirname(storage(h.root))
@@ -129,7 +129,7 @@ export async function validate(h, execute, args) {
   }
 }
 function git(h, args, maxBuffer = 2 * 1024 * 1024) {
-  return execFileSync('git', args, {
+  return execFileSync('git', ['--no-optional-locks', '-c', 'core.fsmonitor=false', ...args], {
     cwd: h.root,
     stdio: ['ignore', 'pipe', 'ignore'],
     timeout: 5000,
@@ -151,30 +151,112 @@ export function commits(h) {
     return []
   }
 }
-// Overlay matching files only. Missing, excluded or binary files never become deletion requests.
-export function importCommit(h, oid) {
-  const commit = commits(h).find((c) => c.oid === oid)
+// Status is read-only. Opening a dashboard never imports Git content.
+export function gitStatus(h) {
+  let prefix
+  try {
+    prefix = git(h, ['rev-parse', '--show-prefix']).toString().replace(/\n$/, '')
+  } catch {
+    return null
+  }
+  const recent = commits(h)
+  const live = h.current()
+  const changed = new Map()
+  const raw = git(
+    h,
+    [
+      'status',
+      '--porcelain=v1',
+      '-z',
+      '--no-renames',
+      '--untracked-files=all',
+      '--ignore-submodules=all',
+      '--',
+      '.',
+    ],
+    8 * 1024 * 1024,
+  )
+  for (const entry of raw.toString().split('\0')) {
+    if (!entry || !entry.slice(3).startsWith(prefix)) continue
+    const name = entry.slice(3 + prefix.length)
+    if (!name || name.includes('\uFFFD')) continue
+    const deleted = !live.files.has(name)
+    if (deleted) {
+      if (!entry.slice(0, 2).includes('D')) continue
+      try {
+        check(h.root, name, null)
+      } catch {
+        continue
+      }
+    }
+    if (changed.has(name)) continue
+    changed.set(name, {
+      name,
+      recoverFrom:
+        deleted && !/(^|\/)\.(gitignore|repickignore)$/.test(name)
+          ? entry[1] === 'D'
+            ? 'index'
+            : recent[0]?.oid
+          : undefined,
+      deleted,
+      staged: ![' ', '?'].includes(entry[0]),
+      untracked: entry.startsWith('??'),
+    })
+  }
+  const files = [...changed.values()].sort((a, b) => Number(b.deleted) - Number(a.deleted))
+  return {
+    recent: recent.slice(0, 5),
+    changed: files.slice(0, 100),
+    count: files.length,
+    deleted: files.filter((f) => f.deleted).length,
+    staged: files.filter((f) => f.staged).length,
+  }
+}
+
+// Build an overlay with eligible historical text only. Preserve untracked
+// additions. Missing files must pass the same scope checks as a restore.
+export function importCommit(h, oid, deleted) {
+  const index = oid === 'index'
+  const commit = index ? { label: 'Staged files' } : commits(h).find((c) => c.oid === oid)
   if (!commit) throw Error('Choose a recent commit.')
   const snapshot = h.current()
+  if (deleted !== undefined) check(h.root, deleted, null)
   const rows = new Map(snapshot.rows)
   let changes = 0
-  const tree = git(h, ['ls-tree', '-r', '-z', oid, '--', '.'], 8 * 1024 * 1024)
+  const tree = git(
+    h,
+    index ? ['ls-files', '--stage', '-z', '--', '.'] : ['ls-tree', '-r', '-z', oid, '--', '.'],
+    8 * 1024 * 1024,
+  )
     .toString()
     .split('\0')
   for (const entry of tree) {
-    const m = entry.match(/^(100644|100755) blob ([a-f0-9]+)\t(.+)$/)
-    if (!m || !rows.has(m[3])) continue
+    const m = index
+      ? entry.match(/^(100644|100755) ([a-f0-9]+) 0\t(.+)$/)
+      : entry.match(/^(100644|100755) blob ([a-f0-9]+)\t(.+)$/)
+    if (!m || m[3].includes('\uFFFD') || /(^|\/)\.(gitignore|repickignore)$/.test(m[3])) continue
     const [, mode, ref, name] = m
-    const raw = Buffer.from(rows.get(name).text)
+    if (deleted !== undefined && name !== deleted) continue
+    const existing = rows.get(name)
+    if (!existing) {
+      try {
+        check(h.root, name, null)
+      } catch {
+        continue
+      }
+    }
+    const raw = Buffer.from(existing?.text ?? '')
     const algorithm = ref.length === 40 ? 'sha1' : 'sha256'
     if (
+      existing &&
       createHash(algorithm)
         .update('blob ' + raw.length + '\0')
         .update(raw)
         .digest('hex') === ref
     )
       continue
-    if (changes >= 500) throw Error('Use a smaller folder for this Git comparison.')
+    if (changes++ >= 500 || (rows.size >= 5000 && !existing))
+      throw Error('Use a smaller folder for this Git comparison.')
     let bytes
     try {
       bytes = git(h, ['cat-file', 'blob', ref], maxFile)
@@ -184,14 +266,36 @@ export function importCommit(h, oid) {
     const text = bytes.toString()
     if (text.includes('\0') || sensitive.test(text) || !Buffer.from(text).equals(bytes)) continue
     const hash = digest(bytes)
-    if (rows.get(name).hash !== hash) changes++
-    snapshot.bytes += bytes.length - Buffer.byteLength(rows.get(name).text)
+    snapshot.bytes += bytes.length - raw.length
     if (snapshot.bytes > 50 * maxFile) throw Error('Commit overlay exceeds 50 MiB.')
-    const preserved = rows.get(name).mode
-    rows.set(name, { text, hash, mode: mode === '100755' ? preserved | 0o100 : preserved & 0o666 })
+    const preserved = existing?.mode ?? (process.platform === 'win32' ? 0o666 : 0o600)
+    rows.set(name, {
+      text,
+      hash,
+      mode:
+        process.platform === 'win32'
+          ? preserved
+          : mode === '100755'
+            ? preserved | 0o100
+            : preserved & 0o666,
+    })
   }
+  if (deleted !== undefined && !rows.has(deleted))
+    throw Error(
+      'No eligible text was found at this path. Try another commit or check your exclusions.',
+    )
   const files = new Map([...rows].map(([key, row]) => [key, [row.hash, row.mode]]))
-  return h.save(oid.slice(0, 8) + ' · ' + commit.label, 'git', null, { files, rows }, { oid })
+  return h.save(
+    deleted
+      ? 'Git copy · ' + deleted
+      : index
+        ? commit.label
+        : oid.slice(0, 8) + ' · ' + commit.label,
+    'git',
+    null,
+    { files, rows },
+    { oid },
+  )
 }
 
 export function service(h) {

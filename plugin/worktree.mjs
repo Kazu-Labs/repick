@@ -38,6 +38,7 @@ const allowed = (name) =>
   !/[\\:\x00-\x1f\x7f]/.test(name) &&
   (!name.startsWith('.') || hidden.has(name)) &&
   !omit.test(name) &&
+  !/^repick-report( \(\d+\))?\.(html|md)$/i.test(name) &&
   !privateName.test(name)
 const stat = (path) => lstatSync(path, { throwIfNoEntry: false })
 const regular = (path, info) =>

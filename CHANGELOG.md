@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Group automatic saves into named sessions with a search-first dashboard and selective undo.
+- Review eligible deleted files, staged content and recent commits from Git before recording.
+- Keep undo and redo across restarts with safety checks, bounded retention and an undo-all review.
+- Export recovery proposals and applied changes as offline HTML or Markdown. Paths and source are opt-in.
+- Add a Windows tray and update the macOS menu with recent projects, a global shortcut and optional launch at login.
+
 - Add optional per-project recording on dashboard launch and workspace history on save for VS Code and Cursor.
 - Search by local date and agent, preview selective prompt undo, and review a failed test against the matching pass.
 - Add history integrity checks, capture warnings and storage information. Extend MCP with history search, recovery suggestions and single-file previews.

@@ -38,12 +38,18 @@ jobs:
             done
             exit 1
           fi
+      - name: Compile the Windows tray companion
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          & $compiler /nologo /target:winexe /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll "/out:$env:RUNNER_TEMP\Repick.exe" plugin/Tray.cs
       - run: npm run build:viewer
       - run: node node_modules/playwright-core/cli.js install --only-shell chromium
       - name: Check recording and recovery
         shell: bash
         run: |
-          if ! node --test --test-concurrency=1 tests/timeline.test.mjs tests/release.test.mjs 2>&1 | tee platform-tests.log; then
+          if ! node --test --test-concurrency=1 tests/timeline.test.mjs tests/release.test.mjs tests/recovery.test.mjs 2>&1 | tee platform-tests.log; then
             node -e "console.log('::error title=Desktop tests::'+require('node:fs').readFileSync('platform-tests.log','utf8').slice(-3200).replaceAll('%','%25').replaceAll('\r','%0D').replaceAll('\n','%0A'))"
             exit 1
           fi

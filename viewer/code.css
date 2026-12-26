@@ -1065,3 +1065,236 @@ nav {
 .prefs input[type='checkbox'] {
   flex: none;
 }
+
+.layout.overview {
+  display: flex;
+  flex-direction: column;
+}
+.overview main {
+  align-items: center;
+  gap: 20px;
+  padding: clamp(22px, 5vh, 64px) 20px;
+}
+.overview main > * {
+  width: min(100%, 670px);
+}
+.welcomeBack > small {
+  justify-content: center;
+  font-weight: 500;
+  gap: 7px;
+}
+.welcomeBack h1 {
+  text-align: center;
+  margin: 14px auto 26px;
+  font-size: clamp(26px, 3.3vw, 40px);
+  line-height: 1.16;
+  text-wrap: balance;
+}
+.welcomeBack .timelineSearch {
+  margin: 0;
+  padding: 6px 16px;
+  border-radius: 16px;
+  box-shadow: 0 2px 6px #00000008;
+  font-size: 15px;
+}
+.welcomeBack .finder:focus-within {
+  border-color: var(--muted);
+}
+.welcomeBack .finder input:focus-visible {
+  outline: none;
+}
+.welcomeBack .searchHint {
+  display: block;
+  text-align: center;
+  margin-bottom: 0;
+}
+.welcomeBack .searchHint,
+.welcomeBack .noMatch {
+  margin-top: 12px;
+}
+.welcomeBack .searchMore,
+.welcomeBack .undoMatch {
+  margin: 10px 0;
+}
+.welcomeBack .timeline small {
+  font-size: 13px;
+}
+.recent h3 {
+  color: var(--muted);
+  font-size: 13px;
+  padding: 14px 0;
+}
+.recent article {
+  border-bottom: 1px solid var(--line);
+  padding: 4px 0;
+}
+.recent .moment {
+  display: flex;
+  width: 100%;
+  text-align: left;
+  justify-content: start;
+  padding: 13px 10px;
+  gap: 12px;
+}
+.moment > span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.moment strong {
+  font-size: 15px;
+  line-height: 1.45;
+  font-weight: 560;
+}
+.moment small {
+  margin-top: 5px;
+}
+.moment time,
+.moment svg {
+  color: var(--muted);
+  font-size: 13px;
+}
+.recent .focusSession {
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 14px 20px;
+  margin: 2px 0 8px;
+}
+.focusSession .moment {
+  padding: 7px 0;
+}
+.focusSession .moment strong {
+  font-weight: 600;
+  font-size: 19px;
+  letter-spacing: -0.035em;
+}
+.focusSession .moment:hover {
+  background: transparent;
+  text-decoration: underline;
+}
+.sessionButtons,
+.homeActions,
+.gitEntry > div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.sessionButtons {
+  margin: 12px 0 6px;
+}
+.recent > .sessionButtons,
+.homeActions {
+  justify-content: center;
+}
+.sessionButtons button,
+.homeActions button,
+.backRecent,
+.earlier {
+  font-size: 13px;
+}
+.recent details {
+  margin: 8px 10px;
+  font-size: 13px;
+}
+.focusSession details {
+  margin: 12px 0 4px;
+}
+.recent .option {
+  overflow-wrap: anywhere;
+}
+.recent summary,
+.earlier,
+.homeActions,
+.backRecent,
+.gitEntry summary {
+  color: var(--muted);
+}
+.recent .earlier {
+  padding: 3px 10px 9px;
+}
+.gitEntry {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: 12px 18px;
+  text-align: left;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.gitEntry div:first-child button {
+  margin-left: auto;
+  padding: 5px;
+}
+.gitEntry details {
+  margin: 8px 0;
+}
+.gitEntry ul {
+  list-style: none;
+  padding: 0;
+  max-height: 130px;
+  overflow: auto;
+}
+.gitEntry li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 6px 0;
+}
+.gitEntry li small {
+  flex: none;
+}
+.gitEntry .sessionButtons button {
+  padding: 7px 9px;
+}
+.welcome .gitEntry {
+  width: 100%;
+  margin: 10px 0;
+}
+.report {
+  padding: 12px 0;
+  border-block: 1px solid var(--line);
+  margin: 12px 0;
+}
+.report label {
+  margin: 10px 0;
+}
+.report input {
+  width: auto;
+}
+@media (max-width: 540px) {
+  .overview main {
+    padding: 24px 14px;
+    gap: 12px;
+  }
+  .recent .focusSession,
+  .gitEntry {
+    padding: 10px 13px;
+  }
+  .sessionButtons button,
+  .homeActions button {
+    font-size: 12px;
+    padding: 9px 8px;
+  }
+  .homeActions {
+    gap: 0;
+  }
+  .moment time {
+    font-size: 11px;
+  }
+  .welcomeBack h1 {
+    margin-bottom: 19px;
+  }
+}
+.gitEntry li {
+  align-items: center;
+}
+.gitEntry li button {
+  flex: none;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+@media (max-width: 374px) {
+  .brand span {
+    display: none;
+  }
+}

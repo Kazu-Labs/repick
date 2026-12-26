@@ -1,3 +1,4 @@
+import { journal } from './journal.mjs'
 import { vault } from './vault.mjs'
 import { timeline, describe } from './timeline.mjs'
 import { warnings } from './adapters.mjs'
@@ -5,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { basename } from 'node:path'
 import { realpathSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import { check, digest, replaceFile, storage, worktree } from './worktree.mjs'
+import { check, digest, storage, worktree } from './worktree.mjs'
 import { segments, patch, combine } from './segments.mjs'
 
 const stale = 'The file changed. Compare again before restoring.'
@@ -201,16 +202,16 @@ export function history(folder = process.cwd()) {
       groups = new Map(),
       cache = new Map(),
       available = new Map()
-    for (const { name, id, key, stamp, ids, source: original } of picks) {
+    for (const { name, id, key, stamp, ids, span, source: original } of picks) {
       if (typeof name !== 'string' || /(^|\/)\.(gitignore|repickignore)$/.test(name))
         throw Error('Ignore rules are read-only.')
       if (!cache.has(id)) cache.set(id, version(id))
       const source = cache.get(id)
       const now = get(live, name)
       let old = get(source, name)
-      if (key === 'rewind' || ids) {
-        const k = 'turns/' + JSON.stringify(ids)
-        if (!cache.has(k)) cache.set(k, activity.turns(ids))
+      if (key === 'rewind' || ids || span) {
+        const k = 'turns/' + JSON.stringify([ids, span])
+        if (!cache.has(k)) cache.set(k, activity.turns(ids, span))
         const from = original ?? name
         if (activity.destination(from, cache.get(k), live) !== name) throw Error(stale)
         old = activity.rewind(from, now, cache.get(k))
@@ -218,7 +219,7 @@ export function history(folder = process.cwd()) {
       if (hash(now) !== stamp) throw Error(stale)
       if (equal(old, now)) throw Error('Nothing to restore.')
       check(root, name, now)
-      const ref = JSON.stringify([id, name, ids, original])
+      const ref = JSON.stringify([id, name, ids, span, original])
       if (key !== 'rewind' && key !== 'file' && !available.has(ref))
         available.set(ref, segments(name, now, old))
       const edit =
@@ -243,21 +244,12 @@ export function history(folder = process.cwd()) {
     }
     return changes
   }
-  const last = () => {
-    const row = query('SELECT * FROM recovery ORDER BY id DESC LIMIT 1').get()
-    if (row) row.payload = open('journal', row.payload)
-    return row
-  }
-  function recovery() {
-    const row = last()
-    return row
-      ? { id: row.id, state: row.state, names: JSON.parse(row.payload).map((p) => p.name) }
-      : null
-  }
+  const restores = journal({ query, locked, root, open, seal })
+  const recovery = () => restores.info()
   function review(picks) {
     const changes = plan(picks)
     const snapshot = current()
-    const stamp = hash([changes, last()?.id, [...snapshot.files]])
+    const stamp = hash([changes, restores.revision(), [...snapshot.files]])
     const validation = activity.setting('validation')
     return {
       stamp,
@@ -274,59 +266,16 @@ export function history(folder = process.cwd()) {
   function apply(picks, stamp) {
     const id = locked(() => {
       if (activity.activity()) throw Error('Finish the open prompt before applying a restore.')
-      if (last()?.state === 'Pending') throw Error('Recover the interrupted restore first.')
+      if (recovery()?.state === 'Pending') throw Error('Recover the interrupted restore first.')
       const changes = plan(picks)
-      if (hash([changes, last()?.id, [...current().files]]) !== stamp) throw Error(stale)
+      if (hash([changes, restores.revision(), [...current().files]]) !== stamp) throw Error(stale)
       const validation = activity.setting('validation')
       if (validation?.stamp === stamp && validation.status !== 0)
         throw Error('Validation failed. Rerun the checks or change the selection.')
-      db.exec('DELETE FROM recovery')
-      return query("INSERT INTO recovery(state,payload) VALUES('Pending',?)").run(
-        seal('journal', JSON.stringify(changes)),
-      ).lastInsertRowid
+      return restores.begin(changes)
     })
-    locked(() => {
-      const row = last()
-      if (row?.id !== id || row.state !== 'Pending') throw Error(stale)
-      const changes = JSON.parse(row.payload)
-      for (const c of changes) check(root, c.name, c.before)
-      const written = []
-      try {
-        for (const c of changes) {
-          replaceFile(root, c.name, c.before, c.after)
-          written.push(c)
-        }
-      } catch (e) {
-        for (const c of written.reverse()) {
-          try {
-            replaceFile(root, c.name, c.after, c.before)
-          } catch {
-            /* Preserve concurrent edits. Recovery stays pending. */
-          }
-        }
-        throw e
-      }
-      query("UPDATE recovery SET state='Applied' WHERE id=?").run(id)
-    })
+    restores.finish(id, 'Pending')
     return recovery()
-  }
-  function undo(id) {
-    return locked(() => {
-      const row = last()
-      if (!row || row.id !== id) throw Error('No matching restore.')
-      const changes = JSON.parse(row.payload)
-      const remaining = changes.filter((c) => {
-        try {
-          check(root, c.name, c.after)
-          return true
-        } catch {
-          check(root, c.name, c.before)
-          return false
-        }
-      })
-      for (const c of remaining.reverse()) replaceFile(root, c.name, c.after, c.before)
-      db.exec('DELETE FROM recovery')
-    })
   }
   const activity = timeline({ query, locked, version, get, current, save, hash, check, root })
   function verify() {
@@ -356,7 +305,7 @@ export function history(folder = process.cwd()) {
         }
       }
       if (activity.activity()) version(activity.activity().before)
-      recovery()
+      restores.verify()
       return { versions: versions.length, contents: hashes.size }
     })
   }
@@ -397,9 +346,13 @@ export function history(folder = process.cwd()) {
     remove,
     review,
     apply,
-    undo,
+    undo: (id) => restores.move(id),
+    redo: (id) => restores.move(id, true),
+    undoAll: restores.undoAll,
+    restorePaths: restores.paths,
     recovery,
-    backup: () => JSON.parse(last()?.payload || '[]'),
+    redoInfo: () => restores.info(true),
+    backup: restores.backup,
     close: () => {
       if (db.isOpen) db.close()
     },

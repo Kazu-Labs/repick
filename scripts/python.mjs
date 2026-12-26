@@ -16,7 +16,7 @@ if (!readFileSync('python/pyproject.toml', 'utf8').includes('version = "' + pyth
 for (const file of ['pyproject.toml', 'README.md', 'repick/__init__.py', 'repick/__main__.py'])
   cpSync('python/' + file, resolve(stage, file))
 cpSync('LICENSE', resolve(stage, 'LICENSE'))
-for (const file of ['site', 'ui', 'plugin/Menu.swift'])
+for (const file of ['site', 'ui', 'plugin/Menu.swift', 'plugin/Tray.cs'])
   cpSync(file, resolve(pkg, file), { recursive: true })
 writeFileSync(resolve(pkg, 'package.json'), JSON.stringify({ version, pythonVersion }))
 const out = await build({

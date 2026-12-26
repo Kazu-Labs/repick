@@ -100,7 +100,25 @@ export function timeline({ query, locked, version, get, current, save, hash, che
     for (const [start, end] of pairs) live = reverse(name, get(start, name), get(end, name), live)
     return live
   }
-  function turns(ids) {
+  function turns(ids, span) {
+    if (span !== undefined) {
+      if (
+        !Array.isArray(span) ||
+        span.length !== 2 ||
+        !span.every(Number.isSafeInteger) ||
+        span[0] >= span[1] ||
+        ids
+      )
+        throw Error('Choose a saved session.')
+      const [start, end] = span
+      const baseline = query('SELECT kind FROM versions WHERE id=?').get(start)
+      const total = query(
+        "SELECT COUNT(*) AS n FROM versions WHERE id>? AND id<=? AND kind='auto'",
+      ).get(start, end).n
+      if (!['checkpoint', 'auto', 'prompt'].includes(baseline?.kind) || total !== end - start)
+        throw Error('Session changed. Refresh history.')
+      return [[version(start), version(end)]]
+    }
     if (
       !Array.isArray(ids) ||
       ids.length < 1 ||
@@ -121,9 +139,9 @@ export function timeline({ query, locked, version, get, current, save, hash, che
       return matches[0][0]
     return source
   }
-  function suggest(ids, restore, include) {
+  function suggest(ids, restore, include, span) {
     const snapshot = current()
-    const pairs = restore ? null : turns(ids)
+    const pairs = restore ? null : turns(ids, span)
     const names = pairs
       ? new Set(pairs.flatMap(([a, b]) => describe(a.files, b.files).paths))
       : new Set(version(restore).files.keys())
@@ -153,9 +171,10 @@ export function timeline({ query, locked, version, get, current, save, hash, che
               : [],
           key: pairs ? 'rewind' : 'file',
           ids: pairs ? ids : undefined,
-          id: restore || ids[0],
+          ...(span ? { span } : {}),
+          id: restore || (span ? span[1] : ids[0]),
           stamp: hash(now),
-          label: pairs ? 'Undo prompt' : 'Restore file',
+          label: span ? 'Undo session' : pairs ? 'Undo prompt' : 'Restore file',
           deletes: !after,
         })
       } catch (e) {

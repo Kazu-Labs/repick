@@ -1,30 +1,79 @@
 import AppKit
+import Carbon
 
-// The parent process owns the loopback server. Quit closes this helper and the server.
+func send(_ action: String) {
+    print(action)
+    fflush(stdout)
+}
+
 @MainActor
 final class RepickMenu: NSObject {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-    let args = CommandLine.arguments
     let menu = NSMenu()
+    var hotKey: EventHotKeyRef?
+    var shortcut = false
 
     func start() {
         item.button?.title = "◀ Repick"
-        item.button?.toolTip = args[2]
-        menu.addItem(withTitle: args[2], action: nil, keyEquivalent: "")
-        add("Open history", "open")
+        item.menu = menu
+        let keyID = EventHotKeyID(signature: 0x52504B52, id: 1)
+        var eventType = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        let installed = InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
+            send("open")
+            return noErr
+        }, 1, &eventType, nil, nil)
+        if installed == noErr {
+            shortcut = RegisterEventHotKey(UInt32(kVK_ANSI_R), UInt32(controlKey | optionKey),
+                keyID, GetApplicationEventTarget(), 0, &hotKey) == noErr
+        }
+        DispatchQueue.global().async {
+            while let line = readLine() {
+                DispatchQueue.main.async { self.receive(line) }
+            }
+            DispatchQueue.main.async { NSApp.terminate(nil) }
+        }
+        send("ready")
+    }
+
+    func receive(_ line: String) {
+        guard let data = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { return }
+        if let link = data["open"] as? String {
+            if let url = URL(string: link), url.scheme == "http", url.host == "127.0.0.1" { NSWorkspace.shared.open(url) }
+            return
+        }
+        if let message = data["message"] as? String {
+            let alert = NSAlert()
+            alert.messageText = "Repick"
+            alert.informativeText = message
+            alert.runModal()
+            return
+        }
+        guard let name = data["name"] as? String else { return }
+        let active = data["recording"] as? Bool == true
+        let prompt = data["prompt"] as? Bool == true
+        let login = data["login"] as? Bool == true
+        item.button?.title = active ? "● Repick" : "◀ Repick"
+        item.button?.toolTip = name
+        menu.removeAllItems()
+        menu.addItem(withTitle: name + (active ? " · Recording" : " · Recording off"), action: nil, keyEquivalent: "")
+        add(shortcut ? "Open history      ⌃⌥R" : "Open history (shortcut unavailable)", "open")
+        add("Review last session undo…", "undo")
         menu.addItem(.separator())
         add("Save checkpoint", "checkpoint")
-        add("Start prompt", "begin")
-        add("Finish prompt", "end")
+        add(prompt ? "Finish prompt" : "Start prompt", prompt ? "end" : "begin")
+        add(active ? "Pause recording" : "Start background recording…", active ? "pause" : "start")
+        if let projects = data["projects"] as? [[String:String]], !projects.isEmpty {
+            menu.addItem(.separator())
+            menu.addItem(withTitle: "Recent projects", action: nil, keyEquivalent: "")
+            for p in projects {
+                if let key = p["key"], let title = p["label"] { add(title, "recent:" + key) }
+            }
+        }
         menu.addItem(.separator())
-        add("Start background recording", "start")
-        add("Stop background recording", "stop")
-        add("Recorder status", "status")
-        menu.addItem(.separator())
+        if data["canLogin"] as? Bool == true {
+            add(login ? "Disable open at login" : "Open at login…", login ? "login-off" : "login-on")
+        }
         add("Quit menu", "quit")
-        item.menu = menu
-        print("ready")
-        fflush(stdout)
     }
 
     func add(_ title: String, _ command: String) {
@@ -36,40 +85,20 @@ final class RepickMenu: NSObject {
     @objc func run(_ sender: NSMenuItem) {
         guard let command = sender.representedObject as? String else { return }
         if command == "quit" { NSApp.terminate(nil); return }
-        if command == "open" {
-            if let url = URL(string: args[1]) { NSWorkspace.shared.open(url) }
-            return
-        }
-        let alert = NSAlert()
-        alert.messageText = sender.title
-        if command == "start" {
-            alert.informativeText = "Record eligible files until stopped, even after quitting this menu. Check capture scope in Open history first."
-            alert.addButton(withTitle: "Start recording")
+        if command == "start" || command == "login-on" {
+            let alert = NSAlert()
+            alert.messageText = sender.title
+            alert.informativeText = command == "start"
+                ? "Record eligible files until paused, even after quitting this menu. Check capture scope in Open history first."
+                : "Start this menu for this project when you sign in. Saves the project and installation paths. Recording resumes if enabled in the dashboard."
+            alert.addButton(withTitle: "Enable")
             alert.addButton(withTitle: "Cancel")
             if alert.runModal() != .alertFirstButtonReturn { return }
         }
-        let child = Process()
-        child.executableURL = URL(fileURLWithPath: args[3])
-        let cli = ["start", "stop", "status"].contains(command) ? ["daemon",command] : [command]
-        child.arguments = [args[4]] + cli
-        let pipe = Pipe()
-        child.standardOutput = pipe
-        child.standardError = pipe
-        do {
-            try child.run()
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            child.waitUntilExit()
-            let result = NSAlert()
-            result.messageText = child.terminationStatus == 0 ? "Repick" : "Repick needs attention"
-            result.informativeText = String(decoding: data, as: UTF8.self)
-            result.runModal()
-        } catch {
-            NSAlert(error: error).runModal()
-        }
+        send(command)
     }
 }
-// Swift scripts execute on the main thread. Explicit isolation also supports
-// Swift 5 language mode when type-checking this top-level entry point.
+
 MainActor.assumeIsolated {
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)

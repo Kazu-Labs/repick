@@ -1,3 +1,5 @@
+import { Recent, GitEntry, type Session } from './Recent'
+import { Report } from './Report'
 import { Studio, titles, search as lookup, type Version, type Pick, type Settings } from './Studio'
 import { Command, Undo, ShieldCheck } from 'lucide-react'
 import { useState, useEffect, useRef, type ReactNode } from 'react'
@@ -34,7 +36,10 @@ import '@fontsource-variable/inter'
 import logo from './icon.svg'
 import './code.css'
 
+type Journal = { id: number; names: string[]; state: string; depth: number; action: string }
 type State = {
+  sessions: Session[]
+  redo?: Journal
   undoIds?: number[]
   name: string
   versions: Version[]
@@ -45,7 +50,7 @@ type State = {
   settings: Settings
   recording: boolean
   notice: string
-  recovery?: { id: number; names: string[]; state: string }
+  recovery?: Journal
 }
 type Evidence = { text?: string; status?: number; image?: string; ms: number }
 type Summary = {
@@ -82,7 +87,7 @@ async function api<T>(action: string, data: unknown = {}): Promise<T> {
   })
   if (response.status === 403) throw Error('Session expired. Reload this page.')
   const result = await response.json()
-  if (result.error) throw Error(result.error)
+  if (result?.error) throw Error(result.error)
   if (action === 'session') token = result.token
   return result
 }
@@ -215,7 +220,32 @@ function ScopeWarning({ files }: { files: Summary['files'] }) {
   ) : null
 }
 
+function AppliedReport({ id }: { id: number }) {
+  const [changes, show] = useState<Review['changes']>()
+  const [error, fail] = useState('')
+  if (error) return <p role="alert">{error}</p>
+  if (!changes)
+    return (
+      <button
+        className="option"
+        onClick={() =>
+          api<Review['changes']>('backup', { id })
+            .then(show)
+            .catch((e) => fail(e.message))
+        }
+      >
+        Prepare recovery report
+      </button>
+    )
+  return <Report changes={changes} applied />
+}
+
 function App() {
+  const [stack, setStack] = useState<Journal>()
+  const [overview, overviewMode] = useState(true)
+  const [session, chooseSession] = useState<Session>()
+  const [deletedFile, chooseDeleted] = useState<string>()
+  const [gitRef, chooseGit] = useState('')
   const [state, setState] = useState<State>()
   const [id, select] = useState(0),
     [target, setTarget] = useState(0)
@@ -287,7 +317,16 @@ function App() {
       try {
         const next = await api<State>(first ? 'session' : 'state')
         if (done) return
+        if (first && location.hash === '#undo-session') {
+          const recent = next.sessions.find((s) => s.base && s.count)
+          if (recent) {
+            chooseSession(recent)
+            setModal('sessionplan')
+          } else setModal('recover')
+        }
+        if (first && location.hash === '#projects') setModal('projects')
         if (first && next.undoIds?.length) {
+          overviewMode(false)
           undoSelection(next.undoIds)
           setModal('rewind')
         }
@@ -367,6 +406,7 @@ function App() {
     bump((r) => r + 1)
   }
   function close() {
+    chooseSession(undefined)
     undoSelection(undefined)
     preserveStyles(false)
     setFailureId(undefined)
@@ -380,7 +420,16 @@ function App() {
     setBusy(true)
     warn('')
     try {
-      if (action === 'review') {
+      if (action === 'reviewdeleted') {
+        const result = await api<{ picks: Pick[]; review: Review; state: State }>(action, data)
+        setState(result.state)
+        select(result.picks[0].id)
+        setTarget(0)
+        reset()
+        setPicks(result.picks)
+        setReview(result.review)
+        setModal('review')
+      } else if (action === 'review') {
         setReview(
           await api<Review>(
             'review',
@@ -394,7 +443,9 @@ function App() {
       } else if (action === 'backup') {
         const a = document.createElement('a')
         a.href = URL.createObjectURL(
-          new Blob([JSON.stringify(await api(action), null, 2)], { type: 'application/json' }),
+          new Blob([JSON.stringify(await api(action, data), null, 2)], {
+            type: 'application/json',
+          }),
         )
         a.download = 'repick-recovery.json'
         a.click()
@@ -403,11 +454,13 @@ function App() {
         const next = await api<State>(action, data)
         setState(next)
         if (['checkpoint', 'start', 'remove', 'import', 'begin', 'end'].includes(action)) {
+          overviewMode(action === 'end')
+          if (action === 'end') findVersion('')
           select(next.versions[0]?.id || 0)
           setTarget(0)
           reset()
         }
-        if (['apply', 'undo'].includes(action)) {
+        if (['apply', 'undo', 'redo', 'undoall'].includes(action)) {
           setPicks([])
           if (action === 'apply' && failureId) dismiss(failureId)
           if (action === 'undo') dismiss(undefined)
@@ -523,14 +576,121 @@ function App() {
   const regression = failure?.regression
   const enabled = summary && selection === context
   const empty = enabled && !versions.length && !files.length
+  const home = overview && !!active
+  const git = (
+    <GitEntry
+      key={refresh}
+      api={api}
+      busy={busy}
+      open={() => setModal('git')}
+      choose={(oid, deleted) => {
+        chooseDeleted(deleted)
+        chooseGit(oid)
+        setModal('gitconfirm')
+      }}
+    />
+  )
   const first = !versions.length && !state.recording && !state.background
   function jump(i: number, t = 0) {
+    overviewMode(false)
     select(i)
     setTarget(t)
     findVersion('')
     reset()
     close()
   }
+  const finder = (
+    <>
+      {!!versions.length && (
+        <label className="finder timelineSearch">
+          <Search />
+          <input
+            type="search"
+            aria-label="Search history"
+            aria-description="Press Enter to search saved code, dates or prompt history."
+            placeholder="Find code or a change…"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') searchSource()
+            }}
+            value={query}
+            onChange={(e) => findVersion(e.target.value)}
+          />
+        </label>
+      )}
+      {!query && (
+        <small className="searchHint">Try “yesterday” or “last passing” and press Enter.</small>
+      )}
+      {query.trim() && (
+        <button className="searchMore" disabled={finding} onClick={searchSource}>
+          {finding
+            ? 'Searching…'
+            : matches
+              ? matches.results.length + ' results' + (matches.limited ? ' · recent only' : '')
+              : 'Search saved code ↵'}
+        </button>
+      )}
+
+      {matches?.undo && (
+        <button
+          className="border undoMatch"
+          onClick={() => {
+            undoSelection([matches.undo!.id])
+            preserveStyles(matches.undo!.keepStyles)
+            setModal('rewind')
+          }}
+        >
+          Preview undo #{matches.undo.id}
+        </button>
+      )}
+      {matches && !matches.results.length && (
+        <small className="noMatch">Try a file name, “yesterday” or “last passing”.</small>
+      )}
+      {(!home || query.trim()) && (
+        <div className="timeline">
+          {visibleVersions.map((v) => (
+            <button
+              key={v.id}
+              className={v.id === id ? 'active' : ''}
+              aria-pressed={v.id === id}
+              onClick={() => {
+                if (home) overviewMode(false)
+                const matched = matches?.results.find((r) => r.id === v.id)?.match
+                if (id !== v.id || matched) {
+                  select(v.id)
+                  if (target === v.id) setTarget(0)
+                  reset()
+                  matchingFile.current = matched
+                }
+              }}
+            >
+              {v.passed ? (
+                <ShieldCheck className="Added" />
+              ) : v.kind === 'prompt' ? (
+                <Undo />
+              ) : (
+                <Icon kind={v.kind} />
+              )}
+              <div>
+                <strong>{v.label}</strong>
+                <small>
+                  #{v.id} · {v.agent || time(v.created)}
+                  {v.passed
+                    ? ' · Passed'
+                    : v.regression
+                      ? ' · Failed'
+                      : v.status
+                        ? ' · Failed'
+                        : ''}
+                  {matches?.results.find((r) => r.id === v.id)?.match &&
+                    ' · ' + matches.results.find((r) => r.id === v.id)?.match}
+                </small>
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  )
   const actions = (
     <>
       <button
@@ -552,7 +712,7 @@ function App() {
       <header className="top">
         <div className="brand">
           <img src={logo} alt="" />
-          Repick
+          <span>Repick</span>
         </div>
         <div className="project">
           <Folder />
@@ -588,102 +748,14 @@ function App() {
         {!first && actions}
       </header>
       {!modal && alert}
-      <div className={first ? 'layout first' : 'layout'}>
-        {!first && (
+      <div className={first ? 'layout first' : home ? 'layout overview' : 'layout'}>
+        {!first && !home && (
           <aside>
             <h3>
               <History />
               History <small>{versions.length}</small>
             </h3>
-            {!!versions.length && (
-              <label className="finder timelineSearch">
-                <Search />
-                <input
-                  type="search"
-                  aria-label="Search history"
-                  aria-description="Press Enter to search saved code, dates or prompt history."
-                  placeholder="Find code or a change…"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') searchSource()
-                  }}
-                  value={query}
-                  onChange={(e) => findVersion(e.target.value)}
-                />
-              </label>
-            )}
-            {!query && (
-              <small className="searchHint">
-                Try “yesterday” or “last passing” and press Enter.
-              </small>
-            )}
-            {query.trim() && (
-              <button className="searchMore" disabled={finding} onClick={searchSource}>
-                {finding
-                  ? 'Searching…'
-                  : matches
-                    ? matches.results.length +
-                      ' results' +
-                      (matches.limited ? ' · recent only' : '')
-                    : 'Search saved code ↵'}
-              </button>
-            )}
-
-            {matches?.undo && (
-              <button
-                className="border undoMatch"
-                onClick={() => {
-                  undoSelection([matches.undo!.id])
-                  preserveStyles(matches.undo!.keepStyles)
-                  setModal('rewind')
-                }}
-              >
-                Preview undo #{matches.undo.id}
-              </button>
-            )}
-            {matches && !matches.results.length && (
-              <small className="noMatch">Try a file name, “yesterday” or “last passing”.</small>
-            )}
-            <div className="timeline">
-              {visibleVersions.map((v) => (
-                <button
-                  key={v.id}
-                  className={v.id === id ? 'active' : ''}
-                  aria-pressed={v.id === id}
-                  onClick={() => {
-                    const matched = matches?.results.find((r) => r.id === v.id)?.match
-                    if (id !== v.id || matched) {
-                      select(v.id)
-                      if (target === v.id) setTarget(0)
-                      reset()
-                      matchingFile.current = matched
-                    }
-                  }}
-                >
-                  {v.passed ? (
-                    <ShieldCheck className="Added" />
-                  ) : v.kind === 'prompt' ? (
-                    <Undo />
-                  ) : (
-                    <Icon kind={v.kind} />
-                  )}
-                  <div>
-                    <strong>{v.label}</strong>
-                    <small>
-                      #{v.id} · {v.agent || time(v.created)}
-                      {v.passed
-                        ? ' · Passed'
-                        : v.regression
-                          ? ' · Failed'
-                          : v.status
-                            ? ' · Failed'
-                            : ''}
-                      {matches?.results.find((r) => r.id === v.id)?.match &&
-                        ' · ' + matches.results.find((r) => r.id === v.id)?.match}
-                    </small>
-                  </div>
-                </button>
-              ))}
-            </div>
+            {finder}
             <div className="foot">
               <span className={state.recording ? 'live' : ''}>
                 <i />
@@ -700,9 +772,29 @@ function App() {
             </div>
           </aside>
         )}
-        <main>
-          {!!active && (
+        <main key={home ? 'overview' : 'detail'}>
+          {home && (
+            <section className="welcomeBack">
+              <small>
+                {state.name} · {state.recording || state.background ? 'Recording' : 'Recording off'}
+              </small>
+              <h1>What would you like to recover?</h1>
+              {finder}
+            </section>
+          )}
+          {!!active && !home && (
             <div className="workspaceTools">
+              {versions.length > 0 && (
+                <button
+                  className="backRecent"
+                  onClick={() => {
+                    findVersion('')
+                    overviewMode(true)
+                  }}
+                >
+                  ← Recent work
+                </button>
+              )}
               <nav className="modes" aria-label="Workspace">
                 <button onClick={() => setModal('history')}>
                   <History />
@@ -777,17 +869,69 @@ function App() {
               </div>
             </section>
           )}
-          {recovery && (
+          {(recovery || state.redo) && (
             <div className="undo">
               <span>
-                {recovery.state === 'Pending' ? 'Interrupted restore' : 'Last restore'} ·{' '}
-                {recovery.names.length} {recovery.names.length === 1 ? 'file' : 'files'}
+                {recovery
+                  ? (recovery.state === 'Pending' ? 'Interrupted restore' : 'Last restore') +
+                    ' · ' +
+                    recovery.names.length +
+                    (recovery.names.length === 1 ? ' file' : ' files')
+                  : 'Restore undone'}
               </span>
-              <button onClick={() => act('backup')}>Backup</button>
-              <button disabled={busy} onClick={() => setModal('undo')}>
-                <Undo2 />
-                Undo
+              {recovery && (
+                <>
+                  <button onClick={() => setModal('journal')}>Details</button>
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      setStack(recovery)
+                      setModal('undo')
+                    }}
+                  >
+                    <Undo2 />
+                    {recovery.state === 'Pending' ? 'Recover' : 'Undo'}
+                  </button>
+                </>
+              )}
+              {state.redo && (
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    setStack(state.redo)
+                    setModal('redo')
+                  }}
+                >
+                  Redo
+                </button>
+              )}
+            </div>
+          )}
+          {home && !query.trim() && (
+            <>
+              <Recent
+                groups={state.sessions}
+                versions={versions}
+                compare={jump}
+                undo={(s) => {
+                  chooseSession(s)
+                  setModal('sessionplan')
+                }}
+                all={() => overviewMode(false)}
+              />
+              {git}
+            </>
+          )}
+          {home && (
+            <div className="homeActions">
+              <button onClick={() => setModal('begin')}>
+                {state.activePrompt ? 'Finish prompt' : 'Start prompt'}
               </button>
+              {versions.some((v) => v.kind === 'prompt') && (
+                <button onClick={() => setModal('rewind')}>Undo prompts</button>
+              )}
+              <button onClick={() => setModal('scope')}>Capture scope</button>
+              <button onClick={() => setModal('recover')}>Restore options</button>
             </div>
           )}
           {!active ? (
@@ -805,6 +949,7 @@ function App() {
                   ? 'Save a text file in this folder, then scan again. Check .gitignore and .repickignore if you expected to see files here.'
                   : 'Save a checkpoint before editing. Later, bring back a line, a function or a file without losing your other changes.'}
               </p>
+              {git}
               {empty ? (
                 <button className="solid" onClick={reset}>
                   <RefreshCw />
@@ -869,7 +1014,7 @@ function App() {
               </a>
               <small>Local history · No account or Git required</small>
             </section>
-          ) : (
+          ) : home ? null : (
             <>
               <div className="heading">
                 <div>
@@ -1133,7 +1278,12 @@ function App() {
               basket: 'Selected changes',
               choose: 'Pick parts',
               review: 'Review restore',
-              undo: 'Undo last restore',
+              undo:
+                stack?.state === 'Pending' ? 'Finish interrupted recovery' : 'Undo last restore',
+              redo: 'Redo restore',
+              undoall: 'Return to the starting point',
+              journal: 'Restore history',
+              gitconfirm: deletedFile ? 'Recover deleted file' : 'Compare with Git',
               delete: 'Delete version',
             }[modal] ||
             titles[modal] ||
@@ -1158,6 +1308,7 @@ function App() {
             <Studio
               key={modal}
               undoIds={undoIds}
+              sessionPlan={session}
               keepStyles={keepStyles}
               failureId={failureId}
               mode={modal}
@@ -1251,9 +1402,10 @@ function App() {
           {modal === 'guide' && (
             <>
               <p>
-                Save a checkpoint, edit a file, then refresh. Select a version on the left and
-                compare it with working files. Pick changes across versions, review the combined
-                diff, then restore.
+                For a deleted file, open Git history and choose Recover. To protect new work, save a
+                checkpoint or start recording. Open Recent work and choose Undo session to select
+                files or functions. Review the diff before applying. Undo and Redo stay available
+                while the files match.
               </p>
               <p>
                 Press Enter in history search to look through saved code. Try “login yesterday”,
@@ -1306,18 +1458,115 @@ function App() {
               </button>
             </>
           )}
-          {modal === 'undo' && recovery && (
+          {modal === 'gitconfirm' && (
             <>
+              {deletedFile && (
+                <p>
+                  Review <strong>{deletedFile}</strong> for recovery. This replaces your current
+                  selection.
+                </p>
+              )}
               <p>
-                Return these files to their state before the last restore. New edits block undo.
+                Save a local comparison using{' '}
+                {gitRef === 'index' ? 'the Git index' : 'commit ' + gitRef.slice(0, 8)} and eligible
+                working files, including untracked text. Deleted files can be recovered if they pass
+                current exclusions.
               </p>
-              <pre>{recovery.names.join('\n')}</pre>
+              <p>
+                Review the scope first. Your working files, branch and Git index stay unchanged.
+              </p>
+              <button className="border" onClick={() => setModal('scope')}>
+                Capture scope
+              </button>
               <button
                 className="solid"
                 disabled={busy}
-                onClick={() => act('undo', { id: recovery.id })}
+                onClick={() =>
+                  deletedFile
+                    ? act('reviewdeleted', { oid: gitRef, name: deletedFile })
+                    : act('import', { oid: gitRef })
+                }
               >
-                Confirm undo
+                {deletedFile ? 'Save and review' : 'Save comparison'}
+              </button>
+            </>
+          )}
+          {modal === 'journal' && recovery && (
+            <>
+              <p>
+                {recovery.depth} undoable · {state.redo?.depth || 0} redoable. Repick retains up to
+                20 restores within a 64 MiB budget. New restores clear redo history.
+              </p>
+              <pre>{recovery.names.join('\n')}</pre>
+              <button className="border" onClick={() => act('backup', { id: recovery.id })}>
+                Download last backup
+              </button>
+              {recovery.state === 'Applied' && <AppliedReport key={recovery.id} id={recovery.id} />}
+              {recovery.depth > 1 && (
+                <button
+                  className="option"
+                  onClick={async () => {
+                    try {
+                      const names = await api<string[]>('restorepaths', {
+                        id: recovery.id,
+                        depth: recovery.depth,
+                      })
+                      setStack({ ...recovery, names })
+                      setModal('undoall')
+                    } catch (e) {
+                      failed(e as Error)
+                    }
+                  }}
+                >
+                  Undo all {recovery.depth} restores
+                </button>
+              )}
+            </>
+          )}
+          {modal === 'undoall' && stack && (
+            <>
+              <p>
+                Reverse the {stack.depth} retained restores, newest first. Edits made between
+                restores can block recovery. Each completed step can be redone.
+              </p>
+              <pre>{stack.names.join('\n')}</pre>
+              <button
+                className="solid"
+                disabled={busy}
+                onClick={() => act('undoall', { id: stack.id, depth: stack.depth })}
+              >
+                Confirm undo all
+              </button>
+            </>
+          )}
+          {modal === 'redo' && stack && (
+            <>
+              <p>Reapply the last undone restore. New edits block redo.</p>
+              <pre>{stack.names.join('\n')}</pre>
+              <button
+                className="solid"
+                disabled={busy}
+                onClick={() => act('redo', { id: stack.id })}
+              >
+                Confirm redo
+              </button>
+            </>
+          )}
+          {modal === 'undo' && stack && (
+            <>
+              <p>
+                {stack.action === 'redo'
+                  ? 'Finish the interrupted redo.'
+                  : 'Return these files to their state before the last restore.'}{' '}
+                New edits block recovery.
+              </p>
+              <pre>{stack.names.join('\n')}</pre>
+              <button
+                className="solid"
+                disabled={busy}
+                onClick={() => act('undo', { id: stack.id })}
+              >
+                {stack.state === 'Pending' ? 'Finish recovery' : 'Confirm undo'}
               </button>
             </>
           )}
@@ -1375,8 +1624,9 @@ function App() {
                   · {review.kept} other files unchanged
                 </strong>
                 <br />
-                This edits real files and replaces the previous undo. Run your checks afterward.
+                Repick saves an undo copy before writing. Run your checks afterward.
               </p>
+              <Report changes={review.changes} kept={review.kept} />
               {review.warnings.map((msg) => (
                 <p key={msg} className="danger">
                   {msg}

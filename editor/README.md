@@ -15,7 +15,7 @@ Open a trusted local folder with Node.js 24.11+ installed. The extension include
 
 To track a prompt, run **Repick: Start Prompt** before the agent works and **Repick: Finish Prompt** after it saves. History is shared with the local Repick CLI by default. The dashboard stops when the extension host exits.
 
-## Optional history on save in the 0.7 preview
+## Optional history on save in the 0.8 preview
 
 Run **Repick: Toggle History on Save** in a trusted local folder and choose **Enable**. The extension records eligible files across that folder immediately, on workspace reopen and after editor saves. Repeated identical snapshots are skipped. Concurrent saves may be combined. Use the same command to turn it off. The setting is local to the workspace. This is separate from the dashboard recorder. Use **Record** for changes made outside the editor.
 

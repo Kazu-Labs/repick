@@ -17,3 +17,6 @@ repick-styles.json
 repick-counts.json
 coverage/
 .DS_Store
+
+repick-report.html
+repick-report.md

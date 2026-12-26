@@ -2,6 +2,14 @@
 
 Repick helps developers recover selected work after an experiment. It should remain useful offline without a model account.
 
+## In the 0.8 preview
+
+- Search recent work, undo grouped saves or agent sessions and review deleted files from Git
+- Undo and redo across restarts with a bounded local journal and explicit recovery for interrupted writes
+- Export privacy-conscious HTML and Markdown recovery reports
+- Test recovery suggestions, history verification and optional recording on launch or editor save
+- Experimental macOS menu and Windows tray with recent projects, status and a global shortcut
+
 ## In the 0.6 alpha
 
 - Guided setup, CLI diagnostics and selective prompt undo down to individual functions and lines
