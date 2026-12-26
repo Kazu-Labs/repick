@@ -9,6 +9,7 @@
 <p align="center">
   <a href="#install">Install</a> ·
   <a href="https://www.npmjs.com/package/@kazu-labs/repick">npm</a> ·
+  <a href="https://pypi.org/project/repick/">PyPI</a> ·
   <a href="#undo-a-prompt">Undo a prompt</a> ·
   <a href="#your-first-restore">First restore</a> ·
   <a href="#compare-results">Compare results</a> ·
@@ -21,27 +22,29 @@ Your agent fixed cart quantities and accidentally changed the free shipping thre
 
 ## Install
 
-From a trusted project folder, run one command with Node.js 24.11+ and npm.
+Try a restore with sample code before opening your own project. With [uv](https://docs.astral.sh/uv/), run one command.
 
 ```sh
-npx @kazu-labs/repick@latest
+uvx repick demo
 ```
 
-If npm asks to install `@kazu-labs/repick`, press **Enter**. Open the **Repick** link printed in your terminal. Check **Capture scope** before saving a checkpoint. Press **Ctrl+C** to stop.
+Open the link printed in your terminal and choose **Restore 1 change**. Free shipping should start at $75 again while the cart total stays at $60. Press **Ctrl+C** to stop.
 
-Repick works in a plain folder without Git, project dependencies, an account or an API key. Use the scoped package above. The unscoped package belongs to a different project.
+Prefer npm? Run `npx @kazu-labs/repick@latest demo` with Node.js 24.11+. You can also [download the offline demo](https://github.com/Kazu-Labs/repick/releases/download/v0.6.0-alpha.1/repick-demo.html) or [watch the 30-second walkthrough](https://github.com/Kazu-Labs/repick/releases/download/v0.6.0-alpha.1/walkthrough.mp4).
 
-**Want to try it without touching your project?** Run `npx @kazu-labs/repick@latest demo` to practice a restore with sample code, [download the offline demo](https://github.com/Kazu-Labs/repick/releases/download/v0.6.0-alpha.1/repick-demo.html), or [watch the 30-second walkthrough](https://github.com/Kazu-Labs/repick/releases/download/v0.6.0-alpha.1/walkthrough.mp4).
+### Start in your project
 
-### Python 3.10+
+Choose one option and run it from a trusted project folder. Repick works without Git, an account or an API key.
 
-In an activated virtual environment, install the [GitHub release](https://github.com/Kazu-Labs/repick/releases/tag/v0.6.0-alpha.1) and try a restore with sample code.
+| Tool | Command |
+| --- | --- |
+| uv | `uvx repick` |
+| pip in a Python 3.10+ virtual environment | `python -m pip install repick && repick` |
+| npm with Node.js 24.11+ | `npx @kazu-labs/repick@latest` |
 
-```sh
-python -m pip install https://github.com/Kazu-Labs/repick/releases/download/v0.6.0-alpha.1/repick-0.6.0a1-py3-none-any.whl && repick demo
-```
+Open the **Repick** link, review **Capture scope**, then save a checkpoint before editing. If you installed with pip, run `repick` next time.
 
-Press **Ctrl+C** to exit the demo. Run `repick` in your project, review **Capture scope**, then **Save a checkpoint** before editing. The Python package installs its own Node runtime for code history and the dashboard. Use npm for visual web capture, automatic agent hooks and optional native parsers.
+The [PyPI package](https://pypi.org/project/repick/) installs its own Node runtime for code history and the dashboard. Use [@kazu-labs/repick on npm](https://www.npmjs.com/package/@kazu-labs/repick) for visual web capture, automatic agent hooks and optional native parsers. The unscoped npm package belongs to a different project.
 
 ### Editor
 
@@ -55,6 +58,8 @@ Press **Ctrl+C** to exit the demo. Run `repick` in your project, review **Captur
 **Local alpha · MIT · Light and dark modes**
 
 ## Quick commands
+
+With uv, replace `npx @kazu-labs/repick@latest` with `uvx repick`. With pip, use `repick`. Automatic agent hooks need npm.
 
 | Goal | Run in your project |
 | --- | --- |
