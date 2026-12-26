@@ -1,3 +1,4 @@
+import { practice } from './demo.mjs'
 import { find } from './insights.mjs'
 import { remember, recents, commits, importCommit, service } from './workspaces.mjs'
 import { createServer } from 'node:http'
@@ -136,6 +137,7 @@ export async function dashboard(h, undoIds) {
     )
       return denied()
     const path = req.url
+    if (path.startsWith('/practice/')) return practice(req, res, path.slice('/practice'.length))
     if (req.method === 'GET') {
       if (path === '/') {
         res.writeHead(302, { Location: '/__repick/' })
@@ -185,7 +187,7 @@ export async function dashboard(h, undoIds) {
       h.name +
       ' · Code history\n  Repick → http://127.0.0.1:' +
       port +
-      '/__repick/\n  Open the link to record. Use --web for visual history.',
+      '/__repick/\n  Open the link to review files and save a checkpoint. Ctrl+C stops the dashboard.',
   )
   return server
 }

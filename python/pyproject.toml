@@ -1,0 +1,39 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "repick"
+version = "0.6.0a1"
+description = "Local code history and selective undo for AI coding sessions"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY.md"]
+authors = [{name = "Kazu Labs"}]
+dependencies = ["nodejs-wheel-binaries>=24.19,<25"]
+keywords = ["coding agents", "checkpoints", "local history", "undo", "diff"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Programming Language :: Python :: 3",
+  "Topic :: Software Development :: Version Control",
+]
+
+[project.scripts]
+repick = "repick:main"
+
+[project.urls]
+Homepage = "https://github.com/Kazu-Labs/repick"
+Documentation = "https://github.com/Kazu-Labs/repick/blob/main/python/README.md"
+Issues = "https://github.com/Kazu-Labs/repick/issues"
+Source = "https://github.com/Kazu-Labs/repick"
+
+[tool.hatch.build]
+ignore-vcs = true
+
+[tool.hatch.build.targets.sdist]
+include = ["repick/", "README.md", "LICENSE", "THIRD_PARTY.md", "pyproject.toml"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["repick"]

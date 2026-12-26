@@ -222,5 +222,7 @@ export async function setup(h, cmd, args) {
     c.update(remove)
     console.log((remove ? 'Removed Repick hooks from ' : 'Configured ') + c.file)
   }
-  console.log('Open history with npx @kazu-labs/repick@latest')
+  console.log(
+    'Open history with ' + (import.meta.repickPython ? 'repick' : 'npx @kazu-labs/repick@latest'),
+  )
 }

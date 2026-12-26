@@ -5,9 +5,18 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { detect, launch, listen, localURL, vite } from './launch.mjs'
 
-const usage = `Usage: npx --no -- repick [command | --web | files ...] [--url http://localhost:3000] [--route /path]
+const usage = `Usage: repick [command]
 
-Run npx @kazu-labs/repick@latest in any project for local code history.
+Start here
+  repick               Open local history in this project
+  repick demo          Try a restore with sample code
+  repick doctor        Check eligible files, privacy and storage
+  repick checkpoint    Save the state before an edit
+  repick list          Find the saved checkpoint number
+  repick diff 1        Compare checkpoint 1 with disk
+
+Other commands
+
   init [--hooks claude,codex,cursor]  Save a starting point and optionally set up agent hooks
   init --remove-hooks agent         Remove Repick's project hooks
   menu                              Open the macOS menu bar companion
@@ -28,10 +37,8 @@ Run npx @kazu-labs/repick@latest in any project for local code history.
   projects                          List recent and nearby projects
   open <key>                         Open a recent dashboard
   daemon start|status|stop          Manage background recording
-  demo                              Open the interactive practice project
   checkpoint [name]    Save eligible project text, even without Git
   hook [label]         Quiet checkpoint for a trusted agent hook, if changed
-  list                 List checkpoints and automatic versions
   diff <id> [file]     Compare a version with disk
   watch                Record file changes without the dashboard
   run -- cmd [args]    Capture output, status and duration
@@ -40,7 +47,8 @@ Run npx @kazu-labs/repick@latest in any project for local code history.
   image <path>         Attach a PNG or JPEG to a checkpoint
   mcp [project]        Run the local stdio server for a trusted AI client
 
-  --web                Start the visual viewer for a supported web app
+Visual history (npm)
+  repick --web [files ...] [--url http://localhost:3000] [--route /path]
 Use --url to attach to an existing local site. Without files this is screenshot-only.
 Pass project-relative files to enable reviewed edits, e.g. src/App.vue or index.html.
 --ready <selector> waits for a visible element. --tailwind v4 or v3 previews utilities.
@@ -97,8 +105,8 @@ async function main() {
       'mcp',
     ].includes(cmd)
   ) {
-    const { history } = await import('./history.mjs')
     if (cmd === 'demo') return (await import('./demo.mjs')).demo()
+    const { history } = await import('./history.mjs')
     let h = history(cmd === 'mcp' ? rest[0] : undefined)
     if (cmd === 'menu') return (await import('./menu.mjs')).menu(h)
     if (cmd === 'undo') {
@@ -154,10 +162,17 @@ async function main() {
       tailwind: { type: 'string' },
     },
   })
-  if (values.help) return console.log(usage)
-  if (values.version)
+  if (values.help)
     return console.log(
-      JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).version,
+      import.meta.repickPython ? usage.split('Visual history (npm)')[0].trimEnd() : usage,
+    )
+  if (values.version) {
+    const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)))
+    return console.log(pkg.pythonVersion || pkg.version)
+  }
+  if (import.meta.repickPython)
+    throw Error(
+      'Use repick --help for code history. Visual capture requires npx @kazu-labs/repick@latest --web.',
     )
   if (values.url !== undefined) localURL(values.url, values.route)
   if (values.tailwind && !['v3', 'v4'].includes(values.tailwind))

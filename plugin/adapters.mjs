@@ -32,7 +32,7 @@ export function readSymbols(name, text, add) {
     return
   }
   const lang = native[ext]
-  if (!lang) return
+  if (!lang || import.meta.repickPython) return
   if (!grammar) {
     const sg = require('@ast-grep/napi'),
       languages = {}

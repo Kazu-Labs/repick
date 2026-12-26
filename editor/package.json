@@ -78,6 +78,7 @@
     "extension.cjs",
     "plugin",
     "ui",
+    "site",
     "LICENSE",
     "README.md",
     "THIRD_PARTY.md",

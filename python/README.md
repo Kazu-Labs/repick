@@ -1,0 +1,46 @@
+# Repick
+
+Undo one part of an AI edit and keep the rest. Repick saves local checkpoints, compares working files with earlier versions, and previews a restore before writing changes. Works with or without Git.
+
+## Try it without touching your files
+
+With [uv](https://docs.astral.sh/uv/), run the interactive exercise in a sample project.
+
+```sh
+uvx repick@0.6.0a1 demo
+```
+
+Or install in a Python 3.10+ virtual environment.
+
+```sh
+python -m pip install repick==0.6.0a1
+repick demo
+```
+
+Open the link from the terminal. Restore the free shipping threshold and check that the cart total stays correct. Press **Ctrl+C** to stop.
+
+## Start a project history
+
+Run `repick` in a trusted project folder, or use `uvx repick@0.6.0a1` without a permanent install. If another tool owns the command, use `python -m repick` in the environment where you installed it.
+
+1. Check **Capture scope** and exclude private paths with `.repickignore`. Only saved files on disk are captured, including eligible untracked files.
+2. Save a checkpoint before editing, or use **Start prompt** and **Finish prompt** around an agent edit.
+3. Choose a version, inspect changes and select **Pick parts** or **Undo prompts**. Review the proposed changes before applying them. The last restore has an undo action.
+
+You can also work in the terminal.
+
+```sh
+repick doctor
+repick checkpoint "Before checkout changes"
+repick list
+```
+
+After editing a file, run `repick diff 1` with the checkpoint number from your list.
+
+## What gets installed
+
+This alpha includes the Repick code-history CLI, dashboard and offline demo. The Python entry point uses Node 24 supplied by [nodejs-wheel-binaries](https://pypi.org/project/nodejs-wheel-binaries/), an unofficial runtime distribution. No separate Node or npm installation is required for these features. Installation requires a compatible runtime wheel for your platform.
+
+The Python and npm builds share the local history store by default. Project hooks installed by `init --hooks` use npx and require npm on your PATH. Use the [npm edition](https://www.npmjs.com/package/@kazu-labs/repick) for visual web capture, the Vite plugin or optional native language parsers.
+
+History is plaintext by default. Keep backups, inspect the scope before recording, and review exports before sharing. See [security and privacy](https://github.com/Kazu-Labs/repick/blob/main/SECURITY.md) and the [full guide](https://github.com/Kazu-Labs/repick).

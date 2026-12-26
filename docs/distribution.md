@@ -69,3 +69,22 @@ A synthetic 5,000-file project with roughly 2 KiB per file on the Linux x64 deve
 | Undo | 2 ms |
 
 Reproduce from the checkout with `npm ci` and `npm run benchmark -- 5000`. The script uses a temporary folder and verifies apply and undo. [Desktop CI](https://github.com/Kazu-Labs/repick/actions/workflows/platforms.yml) also runs a 1,000-file smoke benchmark on macOS, Linux and Windows.
+
+## Python packages
+
+The Python edition includes the code history CLI, local dashboard and practice site. The build uses the same source as npm and maps `0.6.0-alpha.1` to `0.6.0a1`. Use Python 3.10+ and Node 24 on the build machine. End users get the runtime from the Python dependency.
+
+Run these commands in the repository root with a disposable Python virtual environment activated.
+
+```sh
+npm ci
+python -m pip install build hatchling twine
+npm run build:python
+python -m twine check --strict dist/python/*
+python -m pip install dist/python/*.whl
+python scripts/test-python.py
+```
+
+Build from the root so the wheel includes the dashboard, bundled CLI and third-party licenses. The smoke test runs the installed entry point in a sample folder without system Node or npm on PATH.
+
+For publication, register the PyPI Trusted Publisher for `repick`, GitHub owner `Kazu-Labs`, repository `repick`, workflow `pypi.yml` and environment `pypi`. In **Build and publish Repick for Python**, run the default verification first. Select **publish** to attach the tested distributions to the matching public GitHub release and publish to PyPI. The publication job receives an identity token and the tested files only. Retry a failed publication job with **Re-run failed jobs** to reuse the verified artifacts.

@@ -1,3 +1,4 @@
+import { noticesFor } from './licenses.mjs'
 import { build } from 'esbuild'
 import {
   cpSync,
@@ -39,30 +40,8 @@ for (const file of [
 ])
   copyFileSync(file, dir + '/' + file.split('/').at(-1))
 cpSync('ui', dir + '/ui', { recursive: true })
-let notices = readFileSync('THIRD_PARTY.md', 'utf8')
-const modules = new Set(
-  Object.keys(out.metafile.inputs)
-    .map((s) => s.match(/^node_modules\/((?:@[^/]+\/)?[^/]+)/)?.[1])
-    .filter(Boolean),
-)
-for (const name of modules) {
-  let license
-  for (const file of [
-    'LICENSE',
-    'LICENSE.md',
-    'LICENSE.txt',
-    'License.txt',
-    'LICENSE-MIT',
-    'LICENSE-MIT.txt',
-  ])
-    try {
-      license = readFileSync('node_modules/' + name + '/' + file, 'utf8')
-      break
-    } catch {}
-  if (!license) throw Error('License unavailable for ' + name)
-  notices += '\n## ' + name + '\n\n' + license + '\n'
-}
-writeFileSync(dir + '/THIRD_PARTY.md', notices)
+cpSync('site', dir + '/site', { recursive: true })
+writeFileSync(dir + '/THIRD_PARTY.md', noticesFor(out))
 const args = [
   'package',
   '--no-dependencies',

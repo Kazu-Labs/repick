@@ -5,99 +5,188 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
       name="description"
-      content="Try undoing an agent edit while keeping the code that worked. Local history and selective restores for coding projects."
+      content="Undo one change from an AI coding session while keeping the rest. Try Repick in a sample project, then run it locally in your own."
     />
-    <title>Repick — Undo a prompt, keep the good parts</title>
+    <title>Repick — Keep the fix. Undo the rest.</title>
     <link rel="stylesheet" href="demo.css" />
     <script src="demo.js" defer></script>
   </head>
-  <body>
+  <body id="top">
     <header>
-      <strong
-        ><svg viewBox="0 0 36 36" width="27" aria-hidden="true">
+      <a class="brand" href="#top" aria-label="Repick home">
+        <svg viewBox="0 0 36 36" width="32" aria-hidden="true">
           <path
-            fill="#ef543d"
+            fill="currentColor"
             d="M2 16Q0 18 2 20L14.5 30Q18 32 18 28V8Q18 4 14.5 6Z M19 16Q17 18 19 20L31 30Q34.5 32 34.5 28V8Q34.5 4 31 6Z"
           /></svg
-        >Repick</strong
-      >
-      <nav>
-        <a href="#video">Walkthrough</a><a href="https://github.com/Kazu-Labs/repick">GitHub</a
-        ><button id="theme" aria-label="Switch theme">◐</button>
+        >Repick
+      </a>
+      <nav aria-label="Primary">
+        <a href="#guide">How it works</a>
+        <a class="docs" href="https://github.com/Kazu-Labs/repick#install">Docs</a>
+        <a href="https://github.com/Kazu-Labs/repick">
+          <svg width="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path
+              d="M12 .5a12 12 0 0 0-3.8 23.39c.6.11.82-.26.82-.58v-2.24c-3.34.73-4.04-1.42-4.04-1.42-.55-1.4-1.34-1.77-1.34-1.77-1.1-.75.08-.73.08-.73 1.2.08 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.5 1 .11-.78.42-1.3.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.39 1.24-3.23-.12-.3-.54-1.52.12-3.18 0 0 1-.32 3.3 1.24a11.5 11.5 0 0 1 6 0c2.29-1.56 3.3-1.24 3.3-1.24.65 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.24 3.23c0 4.61-2.81 5.62-5.49 5.92.44.38.82 1.1.82 2.23v3.31c0 .32.21.7.83.58A12 12 0 0 0 12 .5"
+            />
+          </svg>
+          GitHub
+        </a>
+        <button id="theme" aria-label="Switch theme">
+          <svg class="moon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20.9 13.35A9 9 0 0 1 10.65 3.1a9 9 0 1 0 10.25 10.25Z" />
+          </svg>
+          <svg class="sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path
+              d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41m0-14.14-1.41 1.41M6.34 17.66l-1.41 1.41"
+            />
+          </svg>
+        </button>
       </nav>
     </header>
-    <main>
-      <section class="intro">
-        <small>Local code history &nbsp; / &nbsp; Open source</small>
-        <h1>Undo a prompt.<br />Keep the good parts.</h1>
-        <p>
-          Your agent fixed the cart but changed shipping. Restore the old threshold while keeping
-          the new quantity calculation.
-        </p>
-        <div class="install">
-          <code>npx @kazu-labs/repick@latest</code><button id="copy">Copy</button>
-        </div>
-        <p class="fine">Node.js 24.11+ · No account or Git required</p>
-      </section>
-      <section class="demo" aria-label="Interactive demo">
-        <div class="bar"><strong>Try a restore</strong><small>Practice project</small></div>
-        <div class="changes">
-          <section class="choose">
-            <h2>What should go back?</h2>
-            <p>Select the change to undo.</p>
-            <label><input type="checkbox" id="shipping" checked />Shipping threshold</label>
-            <label><input type="checkbox" id="cart" />Cart quantities</label>
-            <button class="primary" id="apply">Apply selection</button>
-            <p id="feedback" role="status">Nothing touches your files.</p>
-          </section>
-          <section class="example">
-            <div class="filename">checkout.py <span id="stage">Preview</span></div>
-            <pre><code>def shipping(subtotal):
-<span id="limit"></span>
-    return 5
 
-def total(items):
-<span id="amount"></span></code></pre>
-            <div class="checks"><span id="fee"></span><span id="qty"></span></div>
-          </section>
+    <main>
+      <section class="hero" aria-labelledby="headline">
+        <h1 id="headline">Keep the fix. <em>Undo the rest.</em></h1>
+        <p>
+          Repick keeps a local history of your code. Undo a line, a function, or an entire AI
+          prompt.
+        </p>
+        <div class="actions">
+          <button id="copy" aria-label="Copy Repick command">
+            <span aria-hidden="true">$</span> <code>npx @kazu-labs/repick@latest</code>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="8" y="8" width="13" height="13" rx="2.5" />
+              <path d="M4.9 16H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1" />
+            </svg>
+          </button>
+          <span id="copied" role="status"></span>
+          <button id="watch" aria-haspopup="dialog">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path
+                fill="currentColor"
+                stroke="none"
+                d="M5 4.2Q5 2.4 6.6 3.3L16 9Q17.6 10 16 11L6.6 16.7Q5 17.6 5 15.8Z"
+              /></svg
+            >Watch demo <span>30s</span>
+          </button>
         </div>
       </section>
-      <section class="more">
-        <article>
-          <b>01</b>
-          <h2>Save the start</h2>
-          <p>Record changes as you work or capture a safety checkpoint before your next prompt.</p>
-        </article>
-        <article>
-          <b>02</b>
-          <h2>Choose what stays</h2>
+
+      <section aria-label="Try a restore" class="demo">
+        <div class="instruction">
+          <div class="eyebrow">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m9 9 12 4-5 2-2 5ZM8 2v2M2 8h2m-1-5 2 2m-2 8 2-2m8-8-2 2" />
+            </svg>
+            Interactive demo
+          </div>
+          <h2>What would you undo?</h2>
           <p>
-            Mix files, functions and changed lines across versions. Inspect the full diff before
-            restoring.
+            Your agent fixed the cart total but changed the free shipping threshold. Restore it to
+            $75.
           </p>
-        </article>
-        <article>
-          <b>03</b>
-          <h2>Check your work</h2>
-          <p>Run a test on a separate copy or return to a checkpoint from a passing test run.</p>
-        </article>
+          <fieldset>
+            <legend class="sr">Changes to undo</legend>
+            <label
+              ><input id="shipping" type="checkbox" checked /><span>Shipping threshold</span></label
+            >
+            <label><input id="cart" type="checkbox" /><span>Cart calculation</span></label>
+          </fieldset>
+          <div class="outcome" hidden>
+            <span id="shipping-result"></span>
+            <span id="cart-result"></span>
+          </div>
+          <button id="apply" class="primary">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m9 4-5 5 5 5M4 9h10a6 6 0 0 1 0 12h-2" />
+            </svg>
+            <span>Restore 1 change</span>
+          </button>
+        </div>
+        <div class="editor">
+          <div class="bar">
+            <span
+              ><svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m8 6-6 6 6 6m8-12 6 6-6 6" /></svg
+              >checkout.py</span
+            >
+            <span id="stage">Restore preview</span>
+          </div>
+          <div id="code" aria-label="Python code"></div>
+          <div class="checks">
+            <div id="fee"></div>
+            <div id="qty"></div>
+          </div>
+        </div>
+        <div class="hint">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M5 10h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Zm2 0V7a5 5 0 0 1 10 0v3m-5 5v2"
+            />
+          </svg>
+          <span id="feedback" role="status">Sample project only. Your files stay untouched.</span>
+          <button id="reset">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 4v6h6M3 10a9 9 0 1 1 2.3 8" /></svg
+            >Reset
+          </button>
+        </div>
       </section>
-      <section id="video">
-        <h2>See a real restore in 30 seconds</h2>
-        <video
-          controls
-          muted
-          playsinline
-          preload="metadata"
-          src="walkthrough.mp4"
-          aria-label="Repick dashboard restoring the shipping function"
-        ></video>
+
+      <section id="guide" aria-labelledby="guide-title">
+        <h2 id="guide-title">Try it in your project.</h2>
+        <p>Use Node.js 24.11+ and npm. No account or Git repository required.</p>
+        <ol>
+          <li>
+            <h3>Open your project</h3>
+            <p>
+              Run <code>npx @kazu-labs/repick@latest</code> in a trusted project. Open the terminal
+              link and review <strong>Capture scope</strong> before saving.
+            </p>
+          </li>
+          <li>
+            <h3>Record one prompt</h3>
+            <p>
+              Choose <strong>Start prompt</strong> before asking your agent to edit. Save your
+              files, then choose <strong>Finish prompt</strong>.
+            </p>
+          </li>
+          <li>
+            <h3>Restore only what you pick</h3>
+            <p>
+              Open <strong>Undo prompts</strong> and preview the diff. Pick the functions or lines
+              you want back. Apply the restore and run your tests.
+            </p>
+          </li>
+        </ol>
       </section>
     </main>
     <footer>
-      <a href="https://github.com/Kazu-Labs/repick#install">Quick start</a
-      ><a href="https://github.com/Kazu-Labs/repick/blob/main/SECURITY.md">Privacy and recovery</a
-      ><a href="https://github.com/Kazu-Labs/repick/blob/main/CONTRIBUTING.md">Contribute</a>
+      <span>Repick by Kazu Labs</span>
+      <a href="https://github.com/Kazu-Labs/repick/blob/main/SECURITY.md">Privacy &amp; recovery</a>
+      <a href="https://github.com/Kazu-Labs/repick/blob/main/LICENSE">MIT License</a>
     </footer>
+    <dialog aria-labelledby="film">
+      <div>
+        <h2 id="film">Restoring a function in Repick</h2>
+        <button id="close" aria-label="Close video">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19" /></svg>
+        </button>
+      </div>
+      <video
+        controls
+        muted
+        playsinline
+        preload="none"
+        src="walkthrough.mp4"
+        aria-label="Silent walkthrough of Repick restoring the shipping function"
+      ></video>
+      <p>
+        In the dashboard, select the shipping function from an earlier checkpoint, review the diff
+        and apply it. The updated cart calculation stays in place.
+      </p>
+    </dialog>
   </body>
 </html>

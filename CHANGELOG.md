@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Simplify the first checkpoint, review capture scope and rescan empty projects. Practice a selective restore without recording personal files.
+- Add a Python distribution for local code history with a managed runtime, tested wheel and source archive.
+- Refresh the standalone demo, including keyboard navigation, light and dark themes, and an offline walkthrough.
+
 ## 0.6.0-alpha.1
 
 This alpha combines the 0.5 setup work with the 0.6 recovery tools.

@@ -240,7 +240,6 @@ test(
   { timeout: 45000 },
   async (t) => {
     const { root, write, read } = setup(t)
-    write('pricing.py', 'def total():\n    return 12\n\nprint("old")\n')
     const child = spawn(process.execPath, [cli], {
       cwd: root,
       env: { ...process.env, CHROMIUM_PATH: '/missing' },
@@ -283,9 +282,23 @@ test(
     page.setDefaultTimeout(11000)
     await page.goto(url)
     const click = (name) => page.getByRole('button', { name, exact: true }).click()
+    await page.getByText('No files to save yet').waitFor()
+    write('pricing.py', 'def total():\n    return 12\n\nprint("old")\n')
+    await click('Scan again')
+    await click('Capture scope · 1 file')
+    await page.getByText('pricing.py', { exact: true }).waitFor()
+    await click('Close')
+    const sample = page.waitForEvent('popup')
+    await page.getByRole('link', { name: 'Try a restore with sample code' }).click()
+    const demo = await sample
+    await demo.getByRole('button', { name: 'Restore 1 change' }).click()
+    assert.match(await demo.innerText('#feedback'), /Both checks passed/)
+    await demo.close()
+    assert.equal((await fetch(new URL('/practice/pricing.py', url))).status, 404)
     await click('Checkpoint')
     await page.getByLabel('Checkpoint name').fill('Before discount')
     await click('Save checkpoint')
+    await page.getByRole('button', { name: 'Check for changes' }).waitFor()
     await click('Record')
     await click('Start recording')
     // Let the recorder finish its baseline before the first file change.

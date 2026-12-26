@@ -8,18 +8,21 @@ const { version } = JSON.parse(read('package.json'))
 const digest = createHash('sha256')
   .update(readFileSync(resolve(dir, 'repick.tgz')))
   .digest('hex')
+const styles = read('site/demo.css').replace(
+  /url\(['"]?([\w-]+\.woff2)['"]?\)/g,
+  (_, file) =>
+    'url(data:font/woff2;base64,' + readFileSync('site/' + file).toString('base64') + ')',
+)
 const page = read('site/index.html')
-  .replace(
-    '<link rel="stylesheet" href="demo.css" />',
-    () => '<style>' + read('site/demo.css') + '</style>',
-  )
+  .replace('<link rel="stylesheet" href="demo.css" />', () => '<style>' + styles + '</style>')
   .replace('<script src="demo.js" defer></script>', '')
   .replace(
     'walkthrough.mp4',
     () => 'data:video/mp4;base64,' + readFileSync('site/walkthrough.mp4').toString('base64'),
   )
   .replace('</body>', () => '<script>' + read('site/demo.js') + '</script></body>')
-if (/(?:src|href)="(?:demo\.|walkthrough)/.test(page)) throw Error('Incomplete offline demo.')
+if (/url\((?!data:)/.test(styles) || /(?:src|href)="(?:demo\.|walkthrough)/.test(page))
+  throw Error('Incomplete offline demo.')
 writeFileSync(resolve(dir, 'repick-demo.html'), page)
 const formula = [
   'class Repick < Formula',

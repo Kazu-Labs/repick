@@ -101,7 +101,6 @@ footer,
 }
 button {
   justify-content: center;
-  transition: background 0.13s;
 }
 button:hover,
 summary:hover {
@@ -958,4 +957,50 @@ nav {
   .workspaceTools .shortcuts {
     gap: 3px;
   }
+}
+
+.layout.first {
+  grid-template-columns: 1fr;
+}
+.welcome {
+  width: min(100%, 440px);
+}
+.welcome .where {
+  overflow-wrap: anywhere;
+  margin-bottom: 8px;
+}
+.welcome .steps {
+  margin: 21px 0 8px;
+}
+.welcome .steps .solid small,
+.welcome .steps .solid svg {
+  color: inherit;
+  opacity: 0.83;
+}
+.welcome .steps .solid {
+  border-radius: 14px 14px 0 0;
+}
+.practice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--ink);
+  text-decoration: none;
+  margin: 12px auto 8px;
+  padding: 7px;
+}
+.practice:hover {
+  text-decoration: underline;
+}
+.practice svg {
+  width: 15px;
+}
+.firstTip {
+  flex-wrap: wrap;
+}
+.firstTip span {
+  flex: 1 1 240px;
+  line-height: 1.5;
 }

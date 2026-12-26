@@ -235,8 +235,18 @@ function App() {
   const [scope, setScope] = useState<Summary>()
   useEffect(() => {
     setScope(undefined)
-    if (['save', 'record', 'scope'].includes(modal))
-      api<Summary>('compare', { id: 0 }).then(setScope).catch(failed)
+    let cancelled = false
+    if (['save', 'record', 'scope', 'begin'].includes(modal))
+      api<Summary>('compare', { id: 0 })
+        .then((value) => {
+          if (!cancelled) setScope(value)
+        })
+        .catch((e) => {
+          if (!cancelled) failed(e)
+        })
+    return () => {
+      cancelled = true
+    }
   }, [modal])
   const [error, warn] = useState('')
   const [busy, setBusy] = useState(false)
@@ -475,6 +485,8 @@ function App() {
   const recovery = state.recovery
   const stop = () => act(state.recording ? 'pause' : 'start')
   const enabled = summary && selection === context
+  const empty = enabled && !versions.length && !files.length
+  const first = !versions.length && !state.recording && !state.background
   function jump(i: number, t = 0) {
     select(i)
     setTarget(t)
@@ -536,93 +548,97 @@ function App() {
         >
           {dark ? <Sun /> : <Moon />}
         </button>
-        {actions}
+        {!first && actions}
       </header>
       {!modal && alert}
-      <div className="layout">
-        <aside>
-          <h3>
-            <History />
-            Timeline <small>{versions.length}</small>
-          </h3>
-          {!!versions.length && (
-            <label className="finder timelineSearch">
-              <Search />
-              <input
-                aria-label="Search history"
-                placeholder="Search history"
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') searchSource()
-                }}
-                value={query}
-                onChange={(e) => findVersion(e.target.value)}
-              />
-            </label>
-          )}
-          {query.trim() && (
-            <button className="searchMore" disabled={finding} onClick={searchSource}>
-              {finding
-                ? 'Searching…'
-                : matches
-                  ? matches.results.length + ' results' + (matches.limited ? ' · recent only' : '')
-                  : 'Search saved code ↵'}
-            </button>
-          )}
-          {!versions.length && <p>Your checkpoints and recorded edits will appear here.</p>}
-          <div className="timeline">
-            {visibleVersions.map((v) => (
-              <button
-                key={v.id}
-                className={v.id === id ? 'active' : ''}
-                aria-pressed={v.id === id}
-                onClick={() => {
-                  if (id !== v.id) {
-                    select(v.id)
-                    if (target === v.id) setTarget(0)
-                    reset()
-                  }
-                }}
-              >
-                {v.passed ? (
-                  <ShieldCheck className="Added" />
-                ) : v.kind === 'prompt' ? (
-                  <Undo />
-                ) : (
-                  <Icon kind={v.kind} />
-                )}
-                <div>
-                  <strong>{v.label}</strong>
-                  <small>
-                    #{v.id} · {v.agent || time(v.created)}
-                    {v.passed
-                      ? ' · Passed'
-                      : v.regression
-                        ? ' · Regression?'
-                        : v.status
-                          ? ' · Failed'
-                          : ''}
-                    {matches?.results.find((r) => r.id === v.id)?.match &&
-                      ' · ' + matches.results.find((r) => r.id === v.id)?.match}
-                  </small>
-                </div>
+      <div className={first ? 'layout first' : 'layout'}>
+        {!first && (
+          <aside>
+            <h3>
+              <History />
+              Timeline <small>{versions.length}</small>
+            </h3>
+            {!!versions.length && (
+              <label className="finder timelineSearch">
+                <Search />
+                <input
+                  aria-label="Search history"
+                  placeholder="Search history"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') searchSource()
+                  }}
+                  value={query}
+                  onChange={(e) => findVersion(e.target.value)}
+                />
+              </label>
+            )}
+            {query.trim() && (
+              <button className="searchMore" disabled={finding} onClick={searchSource}>
+                {finding
+                  ? 'Searching…'
+                  : matches
+                    ? matches.results.length +
+                      ' results' +
+                      (matches.limited ? ' · recent only' : '')
+                    : 'Search saved code ↵'}
               </button>
-            ))}
-          </div>
-          <div className="foot">
-            <span className={state.recording ? 'live' : ''}>
-              <i />
-              {state.recording
-                ? 'Recording every ' + state.settings.interval + 's'
-                : state.background
-                  ? 'Background active'
-                  : 'Recording off'}
-            </span>
-            <button onClick={() => setModal('scope')}>
-              <Files />
-              Capture scope
-            </button>
-          </div>
-        </aside>
+            )}
+
+            <div className="timeline">
+              {visibleVersions.map((v) => (
+                <button
+                  key={v.id}
+                  className={v.id === id ? 'active' : ''}
+                  aria-pressed={v.id === id}
+                  onClick={() => {
+                    if (id !== v.id) {
+                      select(v.id)
+                      if (target === v.id) setTarget(0)
+                      reset()
+                    }
+                  }}
+                >
+                  {v.passed ? (
+                    <ShieldCheck className="Added" />
+                  ) : v.kind === 'prompt' ? (
+                    <Undo />
+                  ) : (
+                    <Icon kind={v.kind} />
+                  )}
+                  <div>
+                    <strong>{v.label}</strong>
+                    <small>
+                      #{v.id} · {v.agent || time(v.created)}
+                      {v.passed
+                        ? ' · Passed'
+                        : v.regression
+                          ? ' · Regression?'
+                          : v.status
+                            ? ' · Failed'
+                            : ''}
+                      {matches?.results.find((r) => r.id === v.id)?.match &&
+                        ' · ' + matches.results.find((r) => r.id === v.id)?.match}
+                    </small>
+                  </div>
+                </button>
+              ))}
+            </div>
+            <div className="foot">
+              <span className={state.recording ? 'live' : ''}>
+                <i />
+                {state.recording
+                  ? 'Recording every ' + state.settings.interval + 's'
+                  : state.background
+                    ? 'Background active'
+                    : 'Recording off'}
+              </span>
+              <button onClick={() => setModal('scope')}>
+                <Files />
+                Capture scope
+              </button>
+            </div>
+          </aside>
+        )}
         <main>
           {!!active && (
             <div className="workspaceTools">
@@ -690,47 +706,79 @@ function App() {
               <div className="heroIcon">
                 <History size={31} />
               </div>
-              <h1>What are you changing?</h1>
+              <small className="where">
+                <Folder />
+                {state.name}
+              </small>
+              <h1>{empty ? 'No files to save yet' : 'Save your starting point'}</h1>
               <p>
-                Save your work before an edit. Bring back one function, a few lines or an entire
-                file later.
+                {empty
+                  ? 'Save a text file in this folder, then scan again. Check .gitignore and .repickignore if you expected to see files here.'
+                  : 'Save a checkpoint before editing. Later, bring back a line, a function or a file without losing your other changes.'}
               </p>
-              <button className="border" onClick={() => setModal('scope')}>
-                <Files />
-                {summary ? files.length + ' files in scope' : 'Scanning files…'}
-                <ChevronRight />
-              </button>
-              <div className="steps">
-                <button
-                  aria-label="Start prompt"
-                  disabled={!enabled}
-                  onClick={() => setModal('begin')}
-                >
-                  <Command />
-                  <div>
-                    <strong>Start prompt</strong>
-                    <small>Keep a safety copy before your agent starts editing.</small>
-                  </div>
-                  <ChevronRight />
+              {empty ? (
+                <button className="solid" onClick={reset}>
+                  <RefreshCw />
+                  Scan again
                 </button>
-                <button disabled={!enabled} onClick={() => setModal('record')}>
-                  <Clock3 />
-                  <div>
-                    <strong>Record as you work</strong>
-                    <small>Capture saved changes every {state.settings.interval}s.</small>
+              ) : (
+                <>
+                  <button className="border" disabled={!enabled} onClick={() => setModal('scope')}>
+                    <Files />
+                    {enabled
+                      ? 'Capture scope · ' +
+                        files.length +
+                        (files.length === 1 ? ' file' : ' files')
+                      : 'Scanning files…'}
+                    <ChevronRight />
+                  </button>
+                  <div className="steps">
+                    <button
+                      className="solid"
+                      aria-label="Checkpoint"
+                      disabled={!enabled || busy}
+                      onClick={() => setModal('save')}
+                    >
+                      <Archive />
+                      <div>
+                        <strong>Save a checkpoint</strong>
+                        <small>Keep a named copy of the files on disk.</small>
+                      </div>
+                      <ChevronRight />
+                    </button>
+                    <button
+                      aria-label="Start prompt"
+                      disabled={!enabled || busy}
+                      onClick={() => setModal('begin')}
+                    >
+                      <Command />
+                      <div>
+                        <strong>Start prompt</strong>
+                        <small>Capture one agent edit from start to finish.</small>
+                      </div>
+                      <ChevronRight />
+                    </button>
+                    <button
+                      aria-label="Record"
+                      disabled={!enabled || busy}
+                      onClick={() => setModal('record')}
+                    >
+                      <Clock3 />
+                      <div>
+                        <strong>Record as you work</strong>
+                        <small>
+                          Check for saved edits every {state.settings.interval} seconds.
+                        </small>
+                      </div>
+                      <ChevronRight />
+                    </button>
                   </div>
-                  <ChevronRight />
-                </button>
-                <button disabled={!enabled} onClick={() => setModal('save')}>
-                  <Archive />
-                  <div>
-                    <strong>Save a checkpoint</strong>
-                    <small>Name this version and keep it until you delete it.</small>
-                  </div>
-                  <ChevronRight />
-                </button>
-              </div>
-              <small>Local history · No Git or account required</small>
+                </>
+              )}
+              <a className="practice" target="_blank" rel="noopener noreferrer" href="/practice/">
+                Try a restore with sample code <ArrowRight />
+              </a>
+              <small>Local history · No account or Git required</small>
             </section>
           ) : (
             <>
@@ -770,6 +818,26 @@ function App() {
                   <Trash2 />
                 </button>
               </div>
+              {versions.length === 1 &&
+                !target &&
+                !state.recording &&
+                !state.background &&
+                enabled &&
+                !changed.length && (
+                  <div className="summary firstTip">
+                    <span>
+                      {state.activePrompt
+                        ? 'Ask your agent to edit now. Save the files, then choose Finish prompt.'
+                        : 'Checkpoint saved. Edit and save a file, then compare it with this version.'}
+                    </span>
+                    {!state.activePrompt && (
+                      <button className="border" onClick={reset}>
+                        <RefreshCw />
+                        Check for changes
+                      </button>
+                    )}
+                  </div>
+                )}
               {active.summary && (
                 <div className="summary">
                   <span>
@@ -1001,6 +1069,15 @@ function App() {
           close={close}
         >
           {alert}
+          {modal === 'begin' && !state.activePrompt && (
+            <details>
+              <summary>
+                Capture scope · {scope ? scope.files.length + ' eligible files' : 'Scanning…'}
+              </summary>
+              <p>Check for private data and exclude it with .repickignore before starting.</p>
+              <pre>{scope?.files.map((f) => f.name).join('\n') || 'No files yet'}</pre>
+            </details>
+          )}
           {titles[modal] && (
             <Studio
               key={modal}
@@ -1011,7 +1088,7 @@ function App() {
               settings={state.settings}
               activePrompt={state.activePrompt}
               setMode={setModal}
-              busy={busy}
+              busy={busy || (modal === 'begin' && !state.activePrompt && !scope?.files.length)}
               api={api}
               jump={jump}
               warn={warn}
@@ -1056,7 +1133,7 @@ function App() {
                     maxLength={100}
                     placeholder="Before refactor"
                   />
-                  <button disabled={busy || !scope} className="solid">
+                  <button disabled={busy || !scope?.files.length} className="solid">
                     Save checkpoint
                   </button>
                 </form>
@@ -1097,15 +1174,14 @@ function App() {
                   'run -- python main.py',
                   'probe http://localhost:3000/health',
                   'image screen.png',
-                  '--web',
                   'mcp',
                 ]
                   .map((s) => 'repick ' + s)
                   .join('\n')}
               </pre>
               <p>
-                Use --web for visual history. Use mcp with a trusted agent client. Choose another
-                saved version in the comparison menu to see two results together.
+                Use the npm CLI with --web for visual history. Use mcp with a trusted agent client.
+                Choose another saved version in the comparison menu to see two results together.
               </p>
             </>
           )}
