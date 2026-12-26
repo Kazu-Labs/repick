@@ -1,4 +1,4 @@
-import { FileHistory } from './FileHistory'
+import { FileHistory, type RecoveryFile } from './FileHistory'
 import { Recent, GitEntry, type Session } from './Recent'
 import { Report } from './Report'
 import { Studio, titles, search as lookup, type Version, type Pick, type Settings } from './Studio'
@@ -247,7 +247,7 @@ function App() {
   const [stack, setStack] = useState<Journal>()
   const [overview, overviewMode] = useState(true)
   const [session, chooseSession] = useState<Session>()
-  const [deletedFile, chooseDeleted] = useState<string>()
+  const [missingFiles, chooseDeleted] = useState<RecoveryFile[]>()
   const [gitRef, chooseGit] = useState('')
   const [state, setState] = useState<State>()
   const [id, select] = useState(0),
@@ -592,7 +592,7 @@ function App() {
       busy={busy}
       open={() => setModal('git')}
       choose={(oid, deleted) => {
-        chooseDeleted(deleted)
+        chooseDeleted(deleted ? [{ name: deleted, oid }] : undefined)
         chooseGit(oid)
         setModal('gitconfirm')
       }}
@@ -1309,7 +1309,11 @@ function App() {
               redo: 'Redo restore',
               undoall: 'Return to the starting point',
               journal: 'Restore history',
-              gitconfirm: deletedFile ? 'Recover deleted file' : 'Compare with Git',
+              gitconfirm: missingFiles
+                ? missingFiles.length === 1
+                  ? 'Recover deleted file'
+                  : 'Recover missing files'
+                : 'Compare with Git',
               delete: 'Delete version',
             }[modal] ||
             titles[modal] ||
@@ -1334,6 +1338,12 @@ function App() {
             <FileHistory
               api={api}
               initial={filePath}
+              recover={(files) => {
+                if (files.some((f) => f.oid) || picks.length) {
+                  chooseDeleted(files)
+                  setModal('gitconfirm')
+                } else act('reviewdeleted', { files })
+              }}
               filter={filePath === undefined ? query : ''}
               busy={busy}
               hasPicks={!!picks.length}
@@ -1503,34 +1513,60 @@ function App() {
           )}
           {modal === 'gitconfirm' && (
             <>
-              {deletedFile && (
-                <p>
-                  Review <strong>{deletedFile}</strong> for recovery. This replaces your current
-                  selection.
-                </p>
+              {missingFiles && (
+                <>
+                  <p>
+                    Review the copies below.{' '}
+                    {picks.length > 0 && 'This replaces your current selection.'} Nothing is written
+                    to your project until you apply the restore.
+                  </p>
+                  <pre>
+                    {missingFiles
+                      .map(
+                        (f) =>
+                          f.name +
+                          ' · ' +
+                          (f.id
+                            ? 'Checkpoint #' + f.id
+                            : f.oid === 'index'
+                              ? 'Git index'
+                              : 'Commit ' + f.oid?.slice(0, 8)),
+                      )
+                      .join('\n')}
+                  </pre>
+                </>
               )}
-              <p>
-                Save a local comparison using{' '}
-                {gitRef === 'index' ? 'the Git index' : 'commit ' + gitRef.slice(0, 8)} and eligible
-                working files, including untracked text. Deleted files can be recovered if they pass
-                current exclusions.
-              </p>
-              <p>
-                Review the scope first. Your working files, branch and Git index stay unchanged.
-              </p>
-              <button className="border" onClick={() => setModal('scope')}>
-                Capture scope
-              </button>
+              {(!missingFiles || missingFiles.some((f) => f.oid)) && (
+                <>
+                  <p>
+                    Save a local comparison using{' '}
+                    {missingFiles
+                      ? 'the selected Git copies'
+                      : gitRef === 'index'
+                        ? 'the Git index'
+                        : 'commit ' + gitRef.slice(0, 8)}{' '}
+                    and eligible working files, including untracked text. Current exclusions apply.
+                    Your branch and Git index stay unchanged.
+                  </p>
+                  <button className="border" onClick={() => setModal('scope')}>
+                    Capture scope
+                  </button>
+                </>
+              )}
               <button
                 className="solid"
                 disabled={busy}
                 onClick={() =>
-                  deletedFile
-                    ? act('reviewdeleted', { oid: gitRef, name: deletedFile })
+                  missingFiles
+                    ? act('reviewdeleted', { files: missingFiles })
                     : act('import', { oid: gitRef })
                 }
               >
-                {deletedFile ? 'Save and review' : 'Save comparison'}
+                {missingFiles
+                  ? missingFiles.some((f) => f.oid)
+                    ? 'Save and review'
+                    : 'Review restore'
+                  : 'Save comparison'}
               </button>
             </>
           )}

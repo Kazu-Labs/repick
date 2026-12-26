@@ -17,7 +17,7 @@ To track a prompt, run **Repick: Start Prompt** before the agent works and **Rep
 
 ## Recover a deleted file in the 0.8 preview
 
-Run **Repick: Recover Deleted File** in the Command Palette to open missing files in the local dashboard. Select a path, compare its saved copies and choose **Review restore**. Nothing is written until **Apply restore**. If a file was moved, check the new location before recreating the old path. This works without Git when Repick saved the file earlier.
+Run **Repick: Recover Deleted File** in the Command Palette. The dashboard finds missing paths in local history and Git, even on your first run if Git has a copy. Open a filename to compare versions or check several files to recover them together. Check for moves or renames, then review the diff before **Apply restore**. Git staging stays unchanged. Without Git, Repick needs an earlier saved copy.
 
 ## Optional history on save in the 0.8 preview
 

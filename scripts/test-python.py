@@ -49,4 +49,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "Before edit" in run("list")
     serve([], "/__repick/", "Code history")
     serve([], "/practice/", "Shipping threshold")
-    print("Installed Repick passed demo, history, checkpoint, diff and dashboard checks.")
+    source.unlink()
+    serve(["recover", "price.py"], "/__repick/", "Code history")
+    assert not source.exists()
+    print("Installed Repick passed demo, history, checkpoint, diff, recovery and dashboard checks.")

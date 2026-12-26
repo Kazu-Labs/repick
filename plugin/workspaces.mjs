@@ -136,9 +136,17 @@ function git(h, args, maxBuffer = 2 * 1024 * 1024) {
     maxBuffer,
   })
 }
-export function commits(h) {
+export function commits(h, path) {
   try {
-    return git(h, ['log', '-30', '--format=%H%x09%ct%x09%s', '--', '.'])
+    return git(h, [
+      '--literal-pathspecs',
+      'log',
+      '-30',
+      '--format=%H%x09%ct%x09%s',
+      ...(path ? ['--no-renames', '--diff-filter=AMT'] : []),
+      '--',
+      path || '.',
+    ])
       .toString()
       .trim()
       .split('\n')
@@ -152,7 +160,7 @@ export function commits(h) {
   }
 }
 // Status is read-only. Opening a dashboard never imports Git content.
-export function gitStatus(h) {
+export function gitStatus(h, limit = 100) {
   let prefix
   try {
     prefix = git(h, ['rev-parse', '--show-prefix']).toString().replace(/\n$/, '')
@@ -206,26 +214,65 @@ export function gitStatus(h) {
   const files = [...changed.values()].sort((a, b) => Number(b.deleted) - Number(a.deleted))
   return {
     recent: recent.slice(0, 5),
-    changed: files.slice(0, 100),
+    changed: files.slice(0, limit),
     count: files.length,
     deleted: files.filter((f) => f.deleted).length,
     staged: files.filter((f) => f.staged).length,
   }
 }
 
+// Read metadata only. A file can have history even after its deletion was committed.
+export function recoverableFiles(h, data) {
+  const page = h.browse(data)
+  if (data.before || (data.name && !page.missing)) return page
+  try {
+    if (data.name) {
+      const name = data.name
+      const sources = commits(h, name)
+      try {
+        const record = git(h, [
+          '--literal-pathspecs',
+          'ls-files',
+          '--stage',
+          '-z',
+          '--',
+          name,
+        ]).toString()
+        if (
+          /^100(?:644|755) [a-f0-9]+ 0\t/.test(record) &&
+          record.slice(record.indexOf('\t') + 1) === name + '\0'
+        )
+          sources.unshift({ oid: 'index', label: 'Git index' })
+      } catch {
+        /* Local history works outside a Git project. */
+      }
+      return { ...page, sources }
+    }
+    const status = gitStatus(h, 5000)
+    const gitPaths =
+      status?.changed
+        .filter((f) => f.recoverFrom)
+        .map((f) => ({ name: f.name, oid: f.recoverFrom })) || []
+    return { ...page, gitPaths, gitLimited: status?.deleted > 5000 }
+  } catch {
+    return { ...page, gitError: true }
+  }
+}
+
 // Build an overlay with eligible historical text only. Preserve untracked
 // additions. Missing files must pass the same scope checks as a restore.
-export function importCommit(h, oid, deleted) {
+function overlay(h, snapshot, oid, requested) {
   const index = oid === 'index'
-  const commit = index ? { label: 'Staged files' } : commits(h).find((c) => c.oid === oid)
-  if (!commit) throw Error('Choose a recent commit.')
-  const snapshot = h.current()
-  if (deleted !== undefined) check(h.root, deleted, null)
-  const rows = new Map(snapshot.rows)
+  const rows = snapshot.rows
   let changes = 0
   const tree = git(
     h,
-    index ? ['ls-files', '--stage', '-z', '--', '.'] : ['ls-tree', '-r', '-z', oid, '--', '.'],
+    [
+      '--literal-pathspecs',
+      ...(index ? ['ls-files', '--stage', '-z'] : ['ls-tree', '-r', '-z', oid]),
+      '--',
+      ...(requested || ['.']),
+    ],
     8 * 1024 * 1024,
   )
     .toString()
@@ -236,7 +283,7 @@ export function importCommit(h, oid, deleted) {
       : entry.match(/^(100644|100755) blob ([a-f0-9]+)\t(.+)$/)
     if (!m || m[3].includes('\uFFFD') || /(^|\/)\.(gitignore|repickignore)$/.test(m[3])) continue
     const [, mode, ref, name] = m
-    if (deleted !== undefined && name !== deleted) continue
+    if (requested && !requested.has(name)) continue
     const existing = rows.get(name)
     if (!existing) {
       try {
@@ -280,22 +327,97 @@ export function importCommit(h, oid, deleted) {
             : preserved & 0o666,
     })
   }
-  if (deleted !== undefined && !rows.has(deleted))
-    throw Error(
-      'No eligible text was found at this path. Try another commit or check your exclusions.',
-    )
+  for (const name of requested || []) {
+    if (!rows.has(name))
+      throw Error(
+        'No eligible Git text for ' + name + '. Try a different copy or check exclusions.',
+      )
+  }
+}
+function saveOverlay(h, { rows }, label, meta) {
   const files = new Map([...rows].map(([key, row]) => [key, [row.hash, row.mode]]))
-  return h.save(
-    deleted
-      ? 'Git copy · ' + deleted
-      : index
-        ? commit.label
-        : oid.slice(0, 8) + ' · ' + commit.label,
-    'git',
-    null,
-    { files, rows },
+  return h.save(label, 'git', null, { files, rows }, meta)
+}
+function baseOverlay(h) {
+  const snapshot = h.current()
+  return { ...snapshot, rows: new Map(snapshot.rows) }
+}
+export function importCommit(h, oid) {
+  const commit = oid === 'index' ? { label: 'Staged files' } : commits(h).find((c) => c.oid === oid)
+  if (!commit) throw Error('Choose a recent commit.')
+  const snapshot = baseOverlay(h)
+  overlay(h, snapshot, oid)
+  return saveOverlay(
+    h,
+    snapshot,
+    oid === 'index' ? commit.label : oid.slice(0, 8) + ' · ' + commit.label,
     { oid },
   )
+}
+
+// One review can combine different checkpoints and Git sources. A missing-file
+// request is always bound to absence, even if the path reappears during review.
+export function reviewMissing(h, files) {
+  if (!Array.isArray(files) || !files.length || files.length > 100)
+    throw Error('Choose 1–100 missing files.')
+  const names = new Set()
+  const sources = new Map()
+  for (const { name, id, oid } of files) {
+    if (
+      !name ||
+      typeof name !== 'string' ||
+      names.has(name) ||
+      /(^|\/)\.(gitignore|repickignore)$/.test(name)
+    )
+      throw Error('Choose distinct missing files.')
+    check(h.root, name, null)
+    names.add(name)
+    if (oid === undefined) {
+      if (!Number.isSafeInteger(id)) throw Error('Choose a saved copy.')
+      continue
+    }
+    if (id !== undefined || typeof oid !== 'string') throw Error('Choose one copy per path.')
+    if (!sources.has(oid)) sources.set(oid, new Set())
+    sources.get(oid).add(name)
+  }
+  let snapshot
+  if (sources.size) {
+    const recent = commits(h)
+    snapshot = baseOverlay(h)
+    for (const [oid, paths] of sources) {
+      if (
+        oid !== 'index' &&
+        !recent.some((c) => c.oid === oid) &&
+        !(files.length === 1 && commits(h, files[0].name).some((c) => c.oid === oid))
+      )
+        throw Error('Choose a recent commit.')
+      for (const name of paths)
+        if (snapshot.rows.has(name)) throw Error('File changed. Refresh Git.')
+      overlay(h, snapshot, oid, paths)
+    }
+  }
+  // Roll back the comparison as well if any selected checkpoint went stale.
+  return h.locked(() => {
+    const gitCount = files.filter((f) => f.oid).length
+    const gitId =
+      snapshot &&
+      saveOverlay(
+        h,
+        snapshot,
+        gitCount === 1
+          ? 'Git copy · ' + files.find((f) => f.oid).name
+          : 'Git recovery · ' + gitCount + ' files',
+        { sources: [...sources.keys()] },
+      )
+    const picks = files.map(({ name, id }) => ({
+      id: id ?? gitId,
+      name,
+      stamp: digest(JSON.stringify(null)),
+      key: 'file',
+      label: 'Recover deleted file',
+    }))
+    return { picks, review: h.review(picks) }
+  })
 }
 
 export function service(h) {

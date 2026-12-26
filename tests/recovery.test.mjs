@@ -17,7 +17,13 @@ import { history } from '../plugin/history.mjs'
 import { groups, recentWork } from '../plugin/sessions.mjs'
 import { loginSpec, menuState, control } from '../plugin/menu.mjs'
 import { dashboard, recorder } from '../plugin/code-server.mjs'
-import { gitStatus, importCommit, remember } from '../plugin/workspaces.mjs'
+import {
+  gitStatus,
+  importCommit,
+  remember,
+  recoverableFiles,
+  reviewMissing,
+} from '../plugin/workspaces.mjs'
 
 function setup(t) {
   const dir = realpathSync(mkdtempSync(resolve(tmpdir(), 'repick-qa-')))
@@ -403,4 +409,171 @@ test('recover opens missing files without Git, with review before writing and un
   await dialog.getByRole('button', { name: 'Compare', exact: true }).last().click()
   await page.locator('.viewer h3').getByText('other.py').waitFor()
   assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
+})
+
+function repository(root) {
+  const git = (...args) =>
+    execFileSync(
+      'git',
+      [
+        '-c',
+        'core.autocrlf=false',
+        '-c',
+        'user.name=Repick',
+        '-c',
+        'user.email=repick@example.invalid',
+        ...args,
+      ],
+      { cwd: root, encoding: 'utf8' },
+    ).trim()
+  git('init', '-q')
+  return git
+}
+
+test('a committed deletion can be recovered by its literal path without local recordings', (t) => {
+  const { h, root, write, read } = setup(t)
+  const git = repository(root)
+  const name = 'total [1].js'
+  write('previous', name)
+  write('other', 'total 1.js')
+  git('add', '.')
+  git('commit', '-qm', 'Original cart')
+  const original = git('rev-parse', 'HEAD')
+  git('rm', '-q', '--', ':(literal)' + name)
+  git('commit', '-qm', 'Delete file')
+  const branch = git('rev-parse', 'HEAD')
+  const { sources, copies } = recoverableFiles(h, { name })
+  assert.deepEqual(copies, [])
+  assert.deepEqual(
+    sources.map((s) => s.oid),
+    [original],
+  )
+  assert.equal(h.list().length, 0)
+  const { review, picks } = reviewMissing(h, [{ name, oid: original }])
+  assert.equal(review.changes.length, 1)
+  assert.ok(!existsSync(resolve(root, name)))
+  const restored = h.apply(picks, review.stamp)
+  assert.equal(read(name), 'previous')
+  assert.equal(read('total 1.js'), 'other')
+  assert.equal(git('rev-parse', 'HEAD'), branch)
+  assert.equal(git('diff', '--cached', '--name-only'), '')
+  h.undo(restored.id)
+  assert.ok(!existsSync(resolve(root, name)))
+})
+test('a mixed recovery rejects invalid, stale or excluded paths before making changes', (t) => {
+  const { h, root, write, read } = setup(t)
+  const git = repository(root)
+  write('initial')
+  const id = h.save('Baseline')
+  rmSync(resolve(root, 'cart.js'))
+  write('new', 'route.py')
+  git('add', 'route.py')
+  rmSync(resolve(root, 'route.py'))
+  const gitFile = { name: 'route.py', oid: 'index' },
+    local = { name: 'cart.js', id }
+  assert.throws(() => reviewMissing(h, [gitFile, gitFile]), /distinct/)
+  assert.throws(() => reviewMissing(h, [gitFile, { ...local, id: 999 }]))
+  assert.equal(h.list().length, 1)
+  assert.throws(() => reviewMissing(h, [{ name: '../escape.py', oid: 'index' }]), /Unsafe/)
+  write('route.py\n', '.repickignore')
+  assert.throws(() => reviewMissing(h, [gitFile, local]), /ignored/)
+  assert.throws(() => recoverableFiles(h, { name: 'route.py' }), /excluded/)
+  assert.deepEqual(recoverableFiles(h, {}).gitPaths, [])
+  write('', '.repickignore')
+  const { picks, review } = reviewMissing(h, [local, gitFile])
+  write('concurrent', 'route.py')
+  assert.throws(() => h.apply(picks, review.stamp), /changed/)
+  assert.ok(!existsSync(resolve(root, 'cart.js')))
+  assert.equal(read('route.py'), 'concurrent')
+  assert.throws(() => reviewMissing(h, [gitFile, local]), /changed/)
+})
+test('recover combines Git, the index and local history into one mobile review and undo', async (t) => {
+  const { h, root, write, read } = setup(t)
+  const git = repository(root)
+  write('checkpoint')
+  h.save('Start')
+  rmSync(resolve(root, 'cart.js'))
+  write('shipping', 'shipping.py')
+  git('add', 'shipping.py')
+  git('commit', '-qm', 'Shipping rules')
+  git('rm', '-q', 'shipping.py')
+  write('tax', 'tax.py')
+  git('add', 'tax.py')
+  rmSync(resolve(root, 'tax.py'))
+  write('untouched', 'readme.md')
+  const index = git('ls-files', '--stage')
+  const server = await dashboard(h, { recoverFile: '' })
+  t.after(() => server.close())
+  const browser = await chromium.launch({
+    executablePath:
+      process.env.CHROMIUM_PATH ||
+      (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
+  })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 360, height: 780 }, colorScheme: 'dark' })
+  page.setDefaultTimeout(6500)
+  const click = (name) => page.getByRole('button', { name, exact: true }).click()
+  await page.goto('http://127.0.0.1:' + server.address().port + '/__repick/')
+  const files = ['cart.js', 'shipping.py', 'tax.py']
+  for (const file of files)
+    await page.getByRole('checkbox', { name: 'Select ' + file, exact: true }).check()
+  assert.equal(h.list().length, 1)
+  await click('Review 3 files')
+  await page
+    .getByText(/Git index/)
+    .last()
+    .waitFor()
+  assert.equal(h.list().length, 1)
+  await click('Save and review')
+  await page
+    .getByText(/3 files affected/)
+    .first()
+    .waitFor()
+  for (const file of files) assert.ok(!existsSync(resolve(root, file)))
+  assert.equal(h.list().length, 2)
+  assert.ok(await page.locator('dialog').evaluate((d) => d.scrollWidth <= d.clientWidth + 1))
+  await click('Apply restore')
+  await page.getByText(/Last restore/).waitFor()
+  assert.deepEqual(
+    files.map((f) => read(f)),
+    ['checkpoint', 'shipping', 'tax'],
+  )
+  assert.equal(read('readme.md'), 'untouched')
+  assert.equal(git('ls-files', '--stage'), index)
+  await click('Undo')
+  await click('Confirm undo')
+  await page.getByText('Restore undone').waitFor()
+  for (const file of files) assert.ok(!existsSync(resolve(root, file)))
+  assert.equal(git('ls-files', '--stage'), index)
+})
+
+test('first launch can review a deleted staged file before any checkpoint or commit', async (t) => {
+  const { h, root, write, read } = setup(t)
+  const git = repository(root)
+  write('staged')
+  git('add', 'cart.js')
+  rmSync(resolve(root, 'cart.js'))
+  const server = await dashboard(h, { recoverFile: '' })
+  t.after(() => server.close())
+  const browser = await chromium.launch({
+    executablePath:
+      process.env.CHROMIUM_PATH ||
+      (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
+  })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ colorScheme: 'light' })
+  page.setDefaultTimeout(6500)
+  const dialog = page.getByRole('dialog')
+  const click = (name) => dialog.getByRole('button', { name }).click()
+  await page.goto('http://127.0.0.1:' + server.address().port + '/__repick/')
+  await click(/cart\.js/)
+  await click('Review Git copy')
+  assert.equal(h.list().length, 0)
+  await click('Save and review')
+  await dialog.getByText('Create cart.js').waitFor()
+  assert.ok(!existsSync(resolve(root, 'cart.js')))
+  await click('Apply restore')
+  await page.getByText(/Last restore/).waitFor()
+  assert.equal(read('cart.js'), 'staged')
+  assert.equal(git('show', ':cart.js'), 'staged')
 })

@@ -27,9 +27,9 @@ Run `repick` in a trusted project folder, or use `uvx repick@0.8.0a1` without a 
 2. Save a checkpoint before editing, or use **Start prompt** and **Finish prompt** around an agent edit.
 3. Choose a version, inspect changes and select **Pick parts** or **Undo prompts**. Review the proposed changes before applying them. Use **Undo** and **Redo** to step through up to 20 retained restores.
 
-Run `repick recover` to find files missing from disk in your local checkpoints, even without Git. To compare saved copies of one file, run `repick recover src/cart.py`.
+Run `repick recover` to find missing files in local history and Git. Open a file to compare versions or select several to restore together. Git can supply a copy on your first run. Without Git, Repick needs a saved version.
 
-In a Git project, choose **Recover** next to the deleted file, then **Save and review**. Check the diff before applying. Staging and branches stay unchanged.
+Already committed the deletion? Run `repick recover src/cart.py` with the original path. For a Git copy, check **Capture scope**, then choose **Save and review**. Check the diff before **Apply restore**. Staging and branches stay unchanged.
 
 Once you have recordings, use **Undo session** to review a group of related edits. **Export recovery report** saves HTML or Markdown with file paths and source hidden by default.
 

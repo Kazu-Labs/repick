@@ -59,7 +59,7 @@ export function fileBrowser({ query, root, current, get, hash }) {
         if (checked.has(path)) continue
         checked.add(path)
         if (!allowed(path)) continue
-        paths.push({ name: path, missing: !live.files.has(path), created: row.created })
+        paths.push({ name: path, id: row.id, missing: !live.files.has(path), created: row.created })
       }
     }
     return name ? { copies, stamp, missing: !now, next } : { paths, next }

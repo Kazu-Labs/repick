@@ -1346,3 +1346,33 @@ nav {
   white-space: nowrap;
   padding: 5px 8px;
 }
+.savedPath,
+.batchFiles {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.savedPath input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0 0 0 6px;
+  accent-color: var(--ink);
+}
+.savedPath .option {
+  min-width: 0;
+}
+.batchFiles {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 10px 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.batchFiles small {
+  flex: 1;
+}
+.batchFiles button.solid {
+  margin: 0;
+}

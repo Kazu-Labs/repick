@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- Find missing files and compare distinct saved copies with `repick recover [path]`, File history or the editor command.
-
+- Review and restore multiple missing files from local snapshots, the Git index and commits in one undoable operation. Use `repick recover`, File history or the editor command.
+- Look up a committed deletion by its original path with `repick recover src/cart.py`, even on the first run.
 - Group automatic saves into named sessions with a search-first dashboard and selective undo.
 - Review eligible deleted files, staged content and recent commits from Git before recording.
 - Keep undo and redo across restarts with safety checks, bounded retention and an undo-all review.

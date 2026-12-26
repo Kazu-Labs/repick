@@ -2,7 +2,16 @@ import { recentWork } from './sessions.mjs'
 import { practice } from './demo.mjs'
 import { diagnose, needsReview } from './setup.mjs'
 import { failure, recoveryPlan, find } from './insights.mjs'
-import { remember, recents, commits, gitStatus, importCommit, service } from './workspaces.mjs'
+import {
+  remember,
+  recents,
+  commits,
+  gitStatus,
+  importCommit,
+  service,
+  recoverableFiles,
+  reviewMissing,
+} from './workspaces.mjs'
 import { createServer } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -84,7 +93,7 @@ export async function dashboard(h, { undoIds, clock = recorder(h), recoverFile }
       case 'session':
         return { token, undoIds, recoverFile, ...state() }
       case 'files':
-        return h.browse(data)
+        return recoverableFiles(h, data)
       case 'state':
         return state()
       case 'begin':
@@ -117,14 +126,8 @@ export async function dashboard(h, { undoIds, clock = recorder(h), recoverFile }
         return recents(h)
       case 'commits':
         return commits(h)
-      case 'reviewdeleted': {
-        if (!data.name || typeof data.name !== 'string') throw Error('Choose a deleted file.')
-        const id = importCommit(h, data.oid, data.name)
-        const { now, stamp } = h.compare(id, 0, data.name)
-        if (now) throw Error('File changed. Refresh Git.')
-        const picks = [{ id, name: data.name, stamp, label: 'Recover deleted file', key: 'file' }]
-        return { picks, review: h.review(picks), state: state() }
-      }
+      case 'reviewdeleted':
+        return { ...reviewMissing(h, data.files), state: state() }
       case 'import':
         importCommit(h, data.oid)
         break

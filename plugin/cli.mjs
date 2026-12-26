@@ -12,7 +12,8 @@ Start here
   repick demo          Try a restore with sample code
   repick doctor        Check eligible files, privacy and storage
   repick checkpoint    Save the state before an edit
-  repick recover       Find deleted files or review a path with repick recover src/cart.py
+  repick recover       Find missing files in local history and Git
+  repick recover PATH  Review copies of one file, e.g. repick recover src/cart.py
   repick list          Find the saved checkpoint number
   repick diff 1        Compare checkpoint 1 with disk
 

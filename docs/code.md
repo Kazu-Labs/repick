@@ -35,16 +35,19 @@ Open the dashboard in a folder with history. Search for a file, date or prompt, 
 
 Automatic saves on the same Git revision form a session until a gap exceeds 15 minutes, an hour passes, or another kind of checkpoint intervenes. Agent prompts use their own before and after snapshots. Repick suggests a short name from paths or a recognized function locally. **Review changes** compares the saved endpoints. **Undo session** proposes reversing that interval against the files on disk, keeping independent later edits. Overlaps are skipped for manual review. Without a previous checkpoint, recovery begins at the first retained snapshot.
 
-### Recover a file from local history
+### Recover missing files
 
-Run `repick recover` to start with missing paths, or `repick recover src/cart.py` to open one file. These commands open a review without starting a new recorder, even when automatic resume is enabled. In a running dashboard, choose **File history** from Recent work, the file comparison or Quick actions.
+Run `repick recover` to open **Missing**. In the dashboard, choose **File history → Missing**. Opening recovery from the CLI keeps recording off even if you usually resume it on launch.
 
-1. Search by file or folder name. Switch between **All files** and **Missing**. A missing path can mean a rename or move. Check for another copy before restoring.
-2. Select a path. Each distinct combination of content and permissions appears once with its most recent saved label and time. Use **Search older snapshots** to go further back. Files now excluded by your local rules are skipped.
-3. Choose **Compare** for a diff and individual picks or **Review restore** for the whole file. The latter replaces the current selection. A matching file needs no restore.
-4. Check the path and contents before clicking **Apply restore**. Changes to the file after your selection block the restore. Use **Undo** to reverse it if the file still matches.
+1. Search by file or folder. Check for moves or renames before recreating an old path.
+2. Open a filename to see saved copies. Repick groups identical content and permissions under the latest save. Use **Compare** for individual changes, **Review restore** for a whole file or **Review Git copy** for a staged or committed version.
+3. To restore several files, check the boxes next to their names. Each row shows the copy that will be used. A local save takes priority over Git when both appear in the results. Review up to 100 files and 12 MiB together.
+4. If the selection uses Git, check **Capture scope** before **Save and review**. This saves a local comparison including eligible working files, even untracked ones. Your Git index and branch stay unchanged.
+5. Inspect the diff and choose **Apply restore**. If a path has reappeared since you opened the review, Repick stops before applying. **Undo** reverses the batch if the files still match.
 
-The list includes saved Repick versions, including Git comparisons and experiments. It cannot recover a file that was never captured. If you have no local copy, check Git history.
+The list includes local snapshots, previous comparisons and experiments, and up to 5,000 current Git deletions. Use **Search older snapshots** for earlier saves. Switch to **All files** to compare a file that still exists.
+
+If you already committed the deletion, run `repick recover src/cart.py` with the original project-relative path. For a missing file Repick checks the index and up to 30 commits that added, modified or changed the type of that exact path, even without a local checkpoint. It does not follow renames. Current exclusions and file size limits still apply.
 
 ### Recover from Git
 
