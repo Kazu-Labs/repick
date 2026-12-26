@@ -4,7 +4,7 @@ The quickest option in a trusted project is `npx @kazu-labs/repick@latest`. Use 
 
 ## Downloads
 
-The [0.6 alpha release](https://github.com/Kazu-Labs/repick/releases/tag/v0.6.0-alpha.1) includes an npm archive, editor VSIX, Homebrew formula, offline practice page, walkthrough and SHA256SUMS. For an offline demo, download `repick-demo.html` and open it in a browser. It contains sample data and an embedded video. For VS Code or Cursor, choose [repick-0.6.0.vsix](https://github.com/Kazu-Labs/repick/releases/download/v0.6.0-alpha.1/repick-0.6.0.vsix) and run **Extensions: Install from VSIX**. This pre-release has a separate `repick-0.6.0.vsix.sha256` checksum. See the [editor guide](../editor/README.md).
+The [0.6 alpha release](https://github.com/Kazu-Labs/repick/releases/tag/v0.6.0-alpha.1) includes an npm archive, Python wheel and source archive, editor VSIX, Homebrew formula, offline practice page, walkthrough and SHA256SUMS. For an offline demo, download `repick-demo.html` and open it in a browser. It contains sample data and an embedded video. For VS Code or Cursor, choose [repick-0.6.0.vsix](https://github.com/Kazu-Labs/repick/releases/download/v0.6.0-alpha.1/repick-0.6.0.vsix) and run **Extensions: Install from VSIX**. This pre-release has a separate `repick-0.6.0.vsix.sha256` checksum. See the [editor guide](../editor/README.md).
 
 To verify a downloaded file with the latest GitHub CLI, run the following in the downloads directory. Use the same command with another filename to check each asset.
 
@@ -27,15 +27,9 @@ repick --version
 
 ## Maintainers
 
-### Publish the interactive demo
+### Prepare the interactive demo
 
-Run `npm run demo` locally. In [Pages settings](https://github.com/Kazu-Labs/repick/settings/pages), select **GitHub Actions** as the source. Run the following from an authenticated GitHub CLI.
-
-```sh
-gh workflow run demo.yml -R Kazu-Labs/repick --ref main
-```
-
-The workflow deploys only `site/` and compares the public HTML, CSS, JavaScript and video with the checkout. Use the verified URL in the run summary. Never host the live project dashboard.
+Run `npm run demo` locally. For Kazu Labs, run `npm run build:kazulabs` and review the [static site handoff](https://github.com/Kazu-Labs/repick/blob/main/docs/kazulabs.md). Only the sample project belongs on the public site. Never host the live project dashboard.
 
 ### Publish the editor extension
 

@@ -9,6 +9,7 @@
     "build:viewer": "vite build --config viewer.config.mjs",
     "prepack": "npm run build:viewer",
     "format": "prettier --check \"+(plugin|viewer|tests|trip)/*.{mjs,mts,tsx,ts,css}\" *.js *.mjs",
+    "build:kazulabs": "node scripts/kazulabs.mjs",
     "build:python": "npm run build:viewer && node scripts/python.mjs",
     "build:editor": "npm run build:viewer && node scripts/editor.mjs",
     "benchmark": "node scripts/benchmark.mjs",

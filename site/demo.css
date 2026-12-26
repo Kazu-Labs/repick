@@ -293,6 +293,7 @@ h1 em {
   margin: auto;
 }
 .demo {
+  scroll-margin-top: 24px;
   display: grid;
   grid-template-columns: 39% 61%;
   background: var(--surface);

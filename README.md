@@ -1,6 +1,6 @@
 <h1 align="center"><img src="https://raw.githubusercontent.com/Kazu-Labs/repick/main/viewer/icon.svg" width="34" alt=""> Repick</h1>
 
-<p align="center"><strong>Undo a coding prompt. Keep the parts that worked.</strong></p>
+<p align="center"><strong>Keep the fix. Undo the rest.</strong></p>
 
 <p align="center">
   <a href="https://github.com/Kazu-Labs/repick/actions/workflows/checks.yml?query=branch%3Amain"><img src="https://github.com/Kazu-Labs/repick/actions/workflows/checks.yml/badge.svg?branch=main" alt="Repick checks on main"></a>
@@ -31,9 +31,21 @@ If npm asks to install `@kazu-labs/repick`, press **Enter**. Open the **Repick**
 
 Repick works in a plain folder without Git, project dependencies, an account or an API key. Use the scoped package above. The unscoped package belongs to a different project.
 
-**Using VS Code or Cursor?** [Download the pre-release extension](https://github.com/Kazu-Labs/repick/releases/download/v0.6.0-alpha.1/repick-0.6.0.vsix), run **Extensions: Install from VSIX**, then try **Repick: Save Checkpoint** in a trusted local folder. [Editor guide](https://github.com/Kazu-Labs/repick/blob/main/editor/README.md)
-
 **Want to try it without touching your project?** Run `npx @kazu-labs/repick@latest demo` to practice a restore with sample code, [download the offline demo](https://github.com/Kazu-Labs/repick/releases/download/v0.6.0-alpha.1/repick-demo.html), or [watch the 30-second walkthrough](https://github.com/Kazu-Labs/repick/releases/download/v0.6.0-alpha.1/walkthrough.mp4).
+
+### Python 3.10+
+
+In an activated virtual environment, install the [GitHub release](https://github.com/Kazu-Labs/repick/releases/tag/v0.6.0-alpha.1) and try a restore with sample code.
+
+```sh
+python -m pip install https://github.com/Kazu-Labs/repick/releases/download/v0.6.0-alpha.1/repick-0.6.0a1-py3-none-any.whl && repick demo
+```
+
+Press **Ctrl+C** to exit the demo. Run `repick` in your project, review **Capture scope**, then **Save a checkpoint** before editing. The Python package installs its own Node runtime for code history and the dashboard. Use npm for visual web capture, automatic agent hooks and optional native parsers.
+
+### Editor
+
+**Using VS Code or Cursor?** [Download the pre-release extension](https://github.com/Kazu-Labs/repick/releases/download/v0.6.0-alpha.1/repick-0.6.0.vsix), run **Extensions: Install from VSIX**, then try **Repick: Save Checkpoint** in a trusted local folder. [Editor guide](https://github.com/Kazu-Labs/repick/blob/main/editor/README.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Kazu-Labs/repick/main/docs/code-dark.png">
@@ -69,7 +81,7 @@ Press **⌘K** or **Ctrl+K** to search actions and local history. Try `before I 
 
 ## Your first restore
 
-1. Open **Capture scope** and check the file list. Add private paths to `.repickignore`. Select **Checkpoint** to name a starting point or **Record** to save changes every two seconds.
+1. Open **Capture scope** and check the file list. Add private paths to `.repickignore`. Save a checkpoint to name a starting point or record as you work to save changes every two seconds.
 2. Edit and save a file. If recording is off, click **Refresh**. Select the earlier version in the timeline to compare it with **Working files**.
 3. Select **Pick file** or **Pick parts**. You can pick a function from one version and a change in a different file from another.
 4. Click **Review picks**. Read the combined diff, then **Apply restore** to edit the files. Run your tests. **Undo** can reverse the latest restore if the files still match.
