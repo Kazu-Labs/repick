@@ -127,21 +127,19 @@ try {
     await page.waitForTimeout(220)
   }
   await hold(4, 'One prompt fixed quantities and changed the free shipping threshold.')
-  await click(
-    4,
-    'Open the safety checkpoint from before the prompt.',
-    page.locator('.timeline button').filter({ hasText: 'Before' }),
-  )
-  await page.getByLabel('Compare with').selectOption('0')
-  await button('Pick parts').waitFor()
-  await click(3, 'Compare the saved code with your working files.', button('Pick parts'))
+  await click(4, 'Choose the agent turn to undo.', button('Undo prompts'))
+  await click(3, 'Preview the changes. Your files stay untouched.', button('Preview undo (1)'))
   await click(
     3,
-    'Select just the shipping function.',
-    page.getByRole('button', { name: /shipping.*Working line/ }),
+    'Open the changed file to choose individual edits.',
+    page.getByText('Choose functions or lines'),
   )
-  await click(2, 'Leave the new quantity calculation in place.', button('Done'))
-  await click(3, 'Review the selected change before writing to disk.', button('Review picks'))
+  await click(
+    2,
+    'Select just the shipping function.',
+    page.getByRole('checkbox', { name: 'shipping', exact: true }),
+  )
+  await click(3, 'Review the selection before writing to disk.', button('Review 1 file'))
   await click(4, 'Only the threshold changes back to $75.', button('Apply restore'))
   await page.getByText(/Last restore/).waitFor()
   if (readFileSync(resolve(root, 'checkout.py'), 'utf8') !== original)

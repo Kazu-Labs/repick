@@ -1,3 +1,4 @@
+import { segments } from './segments.mjs'
 import { merge } from 'node-diff3'
 import { maxFile } from './worktree.mjs'
 
@@ -110,6 +111,16 @@ export function timeline({ query, locked, version, get, current, save, hash, che
       throw Error('Choose up to ten completed prompts.')
     return [...ids].sort((a, b) => b - a).map(pair)
   }
+  function destination(source, pairs, snapshot) {
+    if (pairs.length !== 1 || snapshot.files.has(source)) return source
+    const [[a, b]] = pairs
+    if (!a.files.has(source) || !b.files.has(source)) return source
+    const [hash] = b.files.get(source)
+    const matches = [...snapshot.files].filter(([n, [v]]) => v === hash && !b.files.has(n))
+    if (matches.length === 1 && [...b.files.values()].filter(([v]) => v === hash).length === 1)
+      return matches[0][0]
+    return source
+  }
   function suggest(ids, restore) {
     const snapshot = current()
     const pairs = restore ? null : turns(ids)
@@ -119,16 +130,26 @@ export function timeline({ query, locked, version, get, current, save, hash, che
     const picks = [],
       conflicts = []
     const saved = restore ? version(restore) : null
-    for (const name of names) {
+    const started = performance.now()
+    for (const source of names) {
+      const name = pairs ? destination(source, pairs, snapshot) : source
       try {
         const now = get(snapshot, name)
-        const after = pairs ? rewind(name, now, pairs) : get(saved, name)
+        const after = pairs ? rewind(source, now, pairs) : get(saved, name)
         if (equal(now, after)) continue
         if (/(^|\/)\.(gitignore|repickignore)$/.test(name))
           throw Error('Ignore rules are read-only.')
         check(root, name, now)
         picks.push({
           name,
+          ...(source === name ? {} : { source }),
+          parts:
+            picks.length < 100 && performance.now() - started < 1500
+              ? segments(name, now, after).map(({ label, start, end, value }) => ({
+                  label,
+                  key: hash([start, end, value]),
+                }))
+              : [],
           key: pairs ? 'rewind' : 'file',
           ids: pairs ? ids : undefined,
           id: restore || ids[0],
@@ -143,5 +164,5 @@ export function timeline({ query, locked, version, get, current, save, hash, che
     return { picks, conflicts }
   }
   const activity = () => setting('open')
-  return { begin, end, activity, suggest, rewind, turns, setting, set }
+  return { begin, end, activity, suggest, rewind, destination, turns, setting, set }
 }

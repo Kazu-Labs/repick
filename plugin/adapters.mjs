@@ -154,7 +154,26 @@ export function warnings(changes, files) {
               /^[a-zA-Z_]\w*$/.test(id) &&
               new RegExp('\\b' + id + '\\b').test(text)
             )
-              note('Possible missing import for ' + id + '.')
+              note(
+                'Possible missing import for ' +
+                  id +
+                  ' from ' +
+                  dep +
+                  '. Review the import and dependency manifest.',
+              )
+      if (/\.[mc]?[tj]sx?$|\.py$/.test(name)) {
+        const identifiers = new Set(text.match(/[a-zA-Z_]\w*/g))
+        const declarations = (s) => [
+          ...s.matchAll(
+            /(?:^|\n)\s*(?:export\s+)?(?:async\s+)?(class|interface|type|function|def|const|enum)\s+([a-zA-Z_]\w*)/g,
+          ),
+        ]
+        const present = new Set(declarations(text).map((d) => d[2]))
+        for (const body of inputs)
+          for (const [, kind, id] of declarations(body))
+            if (identifiers.has(id) && !present.has(id))
+              note('Check related ' + kind + ' ' + id + ' in the source version.')
+      }
     } catch {
       note('Could not parse this change. Check the syntax.')
     }

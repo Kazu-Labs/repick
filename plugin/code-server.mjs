@@ -1,3 +1,4 @@
+import { find } from './insights.mjs'
 import { remember, recents, commits, importCommit, service } from './workspaces.mjs'
 import { createServer } from 'node:http'
 import { randomUUID } from 'node:crypto'
@@ -38,7 +39,7 @@ export function recorder(h, headless = false) {
   }
   return { start, pause, status: () => ({ recording: !!timer, notice }) }
 }
-export async function dashboard(h) {
+export async function dashboard(h, undoIds) {
   remember(h)
   const token = randomUUID()
   const clock = recorder(h)
@@ -54,7 +55,7 @@ export async function dashboard(h) {
   function api(action, data) {
     switch (action) {
       case 'session':
-        return { token, ...state() }
+        return { token, undoIds, ...state() }
       case 'state':
         return state()
       case 'begin':
@@ -63,6 +64,8 @@ export async function dashboard(h) {
       case 'end':
         h.end()
         break
+      case 'find':
+        return find(h, data.query)
       case 'suggest':
         return h.suggest(data.ids, data.restore)
       case 'projects':

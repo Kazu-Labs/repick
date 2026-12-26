@@ -2,7 +2,11 @@
 
 Repick helps developers recover selected work after an experiment. It should remain useful offline without a model account.
 
-## In this build
+## In the 0.6 alpha
+
+- Guided setup, CLI diagnostics and selective prompt undo down to individual functions and lines
+- Regression tracing, code search, parallel agent comparisons and optional model summaries
+- Optional encrypted content, exact rename detection and a macOS menu bar companion
 
 - Explicit agent prompt boundaries and reviewed multi-prompt undo
 - Stable passing test checkpoints, import warnings and checks on disposable copies
@@ -13,10 +17,10 @@ Repick helps developers recover selected work after an experiment. It should rem
 ## Next improvements
 
 - Better attribution for simultaneous writers and incomplete agent runs
-- Rename-aware merges and dependency checks across more language servers
+- Merges across renamed files with edits and dependency checks across more language servers
 - More fixtures for monorepos, non-ASCII source and unusual toolchains
 - Longer-running benchmarks with concurrent agent edits and retention pressure
-- Signed editor builds and hands-on client compatibility testing before a stable release
+- Hands-on client compatibility testing and store distribution before a stable release
 
 ## Contribute
 

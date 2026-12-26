@@ -12,6 +12,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -31,11 +33,17 @@ jobs:
         run: |
           node scripts/editor.mjs
           cp dist/editor/*.vsix site/walkthrough.mp4 .
-          sha256sum repick.tgz repick-*.vsix walkthrough.mp4 | tee SHA256SUMS
+          node scripts/downloads.mjs
+          sha256sum repick.tgz repick-*.vsix walkthrough.mp4 repick-demo.html repick.rb | tee SHA256SUMS
+      - name: Sign the release checksums with GitHub build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: SHA256SUMS
+          create-storage-record: false
       - name: Attach the downloads to the matching draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="v$(node -p 'require("./package.json").version')"
           test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true
-          gh release upload "$tag" repick.tgz repick-*.vsix walkthrough.mp4 SHA256SUMS
+          gh release upload "$tag" repick.tgz repick-*.vsix walkthrough.mp4 repick-demo.html repick.rb SHA256SUMS

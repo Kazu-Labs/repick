@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0-alpha.1
+
+This alpha combines the 0.5 setup work with the 0.6 recovery tools.
+
+- Run `init`, `doctor`, `undo [count]` and `find`. Install optional project hooks for Claude Code, Codex and Cursor.
+- Explore history, recover individual functions inside a prompt and follow unique, unchanged file moves. Review dependency hints and the unchanged file count.
+- Match stable test runs by command, trace failures across prompts, compare agents in separate copies and explain selected diffs with an optional model command.
+- Add optional encrypted content in new histories, rollback attempts on interrupted writes and an experimental macOS menu companion.
+- Include an offline practice page, Homebrew formula and release provenance. Older histories remain readable in plaintext mode.
+
 ## 0.4.0-alpha.1
 
 - Capture agent turns with manual controls, a CLI wrapper or local hooks. Review a multi-prompt undo, retain unrelated edits and inspect conflicts.

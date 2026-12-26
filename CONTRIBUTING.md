@@ -58,6 +58,15 @@ For interface changes, check light and dark modes, keyboard navigation, a narrow
 
 Verify the production app contains no viewer API or inspector markers. Inspect the tarball contents and install it in a separate project. Keep private stores, captures, test outputs, credentials and local configuration out of the release. Run `npm publish --dry-run --access public --tag latest` to inspect the proposed release. Only a maintainer with npm access to `@kazu-labs` can publish it.
 
-To prepare a GitHub release, create a draft on the tested main commit with a tag matching the package version (for example, `v0.4.0-alpha.1`). Run **Prepare Repick release** from Actions on that commit. It attaches `repick.tgz`, the VSIX, the walkthrough and `SHA256SUMS` to the draft. Review the checksum and test the archive before publishing. The workflow never publishes to npm.
+To prepare a GitHub release, create a draft on the tested main commit with a tag matching the package version (for example, `v0.6.0-alpha.1`). Run **Prepare Repick release** from Actions on that commit. It attaches `repick.tgz`, the VSIX, the walkthrough, offline demo, Homebrew formula and `SHA256SUMS` to the draft. Review the checksum and test the archive before publishing. The workflow never publishes to npm.
 
 To publish that same archive to npm, run **Publish Repick to npm** from Actions on `main`. Supply the SHA-256 of the archive you tested. The workflow checks the public release against that digest and the package name and version before publishing with the `latest` tag. It requires a GitHub Actions repository secret named `NPM_TOKEN` with publish access to the npm scope. The workflow downloads the public `latest` package and checks that it matches the tested archive. Use **Check the npm release without publishing again** to retry verification after a registry delay or approval. Revoke temporary tokens after use.
+
+
+## Good first issues
+
+- Add a synthetic Go receiver or Python decorator case to the adapter fixtures. Verify the unrelated function survives.
+- Try the offline demo with keyboard navigation at 200% zoom. Add a Playwright regression for any clipped control.
+- Add a small example for another language using a single standard-library test command. Include a deliberate regression and restoration steps.
+
+Check [existing issues](https://github.com/Kazu-Labs/repick/issues) before starting. The [distribution guide](docs/distribution.md) covers optional publication workflows and benchmarks.

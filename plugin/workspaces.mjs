@@ -76,7 +76,7 @@ export function discover(root) {
     )
     .map((d) => resolve(root, d.name))
 }
-function materialize(h, source, changes = []) {
+export function materialize(h, source, changes = []) {
   const path = mkdtempSync(resolve(project(h), 'copy-'))
   const edits = new Map(changes.map((c) => [c.name, c.after]))
   try {
@@ -257,13 +257,21 @@ export async function background(h, op, key) {
 }
 
 export async function event(h, agent) {
-  if (!['claude', 'codex'].includes(agent)) throw Error('Choose claude or codex.')
+  if (!['claude', 'codex', 'cursor'].includes(agent)) throw Error('Choose claude, codex or cursor.')
   let input = ''
   for await (const line of createInterface({ input: process.stdin })) {
     input += line
     if (input.length > 1024 * 1024) throw Error('Hook input too large.')
   }
   const data = JSON.parse(input)
+  if (agent === 'cursor') {
+    data.session_id = data.conversation_id
+    data.cwd = data.workspace_roots?.[0] || data.cwd
+    if (data.hook_event_name === 'beforeSubmitPrompt') {
+      data.hook_event_name = 'UserPromptSubmit'
+      console.log(JSON.stringify({ continue: true }))
+    } else if (data.hook_event_name === 'stop') data.hook_event_name = 'Stop'
+  }
   if (data.cwd && realpathSync(data.cwd) !== h.root) throw Error('Hook project does not match.')
   if (!data.session_id) throw Error('Missing session ID.')
   const session = agent + '-' + digest(String(data.session_id)).slice(0, 12)

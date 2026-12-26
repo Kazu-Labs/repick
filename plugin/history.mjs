@@ -1,3 +1,4 @@
+import { vault } from './vault.mjs'
 import { timeline, describe } from './timeline.mjs'
 import { warnings } from './adapters.mjs'
 import { DatabaseSync } from 'node:sqlite'
@@ -49,6 +50,14 @@ export function history(folder = process.cwd()) {
       throw e
     }
   }
+  let protection
+  try {
+    protection = locked(() => vault(db, root))
+  } catch (e) {
+    db.close()
+    throw e
+  }
+  const { seal, open } = protection
   const list = () =>
     query(
       'SELECT id,created,label,ref,kind,data AS meta FROM versions LEFT JOIN details USING(id) ORDER BY id DESC',
@@ -59,7 +68,7 @@ export function history(folder = process.cwd()) {
     if (!Number.isSafeInteger(id)) throw Error('Choose a saved version.')
     const v = query('SELECT * FROM versions WHERE id=?').get(id)
     if (!v) throw Error('Version unavailable. Refresh the timeline.')
-    return { files: new Map(JSON.parse(v.manifest)), result: JSON.parse(v.result) }
+    return { files: new Map(JSON.parse(v.manifest)), result: JSON.parse(open('result', v.result)) }
   }
   const current = () => ({ ...scan(), result: null })
   function get(v, name) {
@@ -68,7 +77,7 @@ export function history(folder = process.cwd()) {
     const [key, mode] = item
     const text = v.rows
       ? v.rows.get(name).text
-      : Buffer.from(query('SELECT body FROM blobs WHERE hash=?').get(key).body).toString('utf8')
+      : open('blob/' + key, query('SELECT body FROM blobs WHERE hash=?').get(key).body)
     if (digest(text) !== key) throw Error('Damaged snapshot.')
     return { text, mode }
   }
@@ -93,12 +102,19 @@ export function history(folder = process.cwd()) {
   function save(label = '', kind = 'checkpoint', result = null, snapshot = current(), meta = {}) {
     const manifest = JSON.stringify([...snapshot.files])
     return locked(() => {
+      if (!protection.enabled && query("SELECT 1 FROM preferences WHERE name='vault'").get())
+        throw Error('Encryption enabled by another session. Restart Repick.')
       const latest = query('SELECT manifest FROM versions ORDER BY id DESC LIMIT 1').get()
       if (kind === 'auto' && manifest === latest?.manifest) return null
       const previous = latest ? new Map(JSON.parse(latest.manifest)) : new Map()
       const info = meta.paths ? meta : describe(previous, snapshot.files)
       const put = query('INSERT OR IGNORE INTO blobs VALUES(?,?)')
-      for (const { hash, text } of snapshot.rows.values()) put.run(hash, Buffer.from(text))
+      const known = new Set([...previous.values()].map(([key]) => key))
+      for (const { hash, text } of snapshot.rows.values())
+        if (!known.has(hash)) {
+          put.run(hash, Buffer.from(seal('blob/' + hash, text)))
+          known.add(hash)
+        }
       const id = query(
         'INSERT INTO versions(created,label,ref,manifest,kind,result) VALUES(?,?,?,?,?,?)',
       ).run(
@@ -107,7 +123,7 @@ export function history(folder = process.cwd()) {
         git(root),
         manifest,
         kind,
-        JSON.stringify(result),
+        seal('result', JSON.stringify(result)),
       ).lastInsertRowid
       query('INSERT INTO details VALUES(?,?)').run(
         id,
@@ -185,22 +201,24 @@ export function history(folder = process.cwd()) {
       groups = new Map(),
       cache = new Map(),
       available = new Map()
-    for (const { name, id, key, stamp, ids } of picks) {
+    for (const { name, id, key, stamp, ids, source: original } of picks) {
       if (typeof name !== 'string' || /(^|\/)\.(gitignore|repickignore)$/.test(name))
         throw Error('Ignore rules are read-only.')
       if (!cache.has(id)) cache.set(id, version(id))
       const source = cache.get(id)
       const now = get(live, name)
       let old = get(source, name)
-      if (key === 'rewind') {
+      if (key === 'rewind' || ids) {
         const k = 'turns/' + JSON.stringify(ids)
         if (!cache.has(k)) cache.set(k, activity.turns(ids))
-        old = activity.rewind(name, now, cache.get(k))
+        const from = original ?? name
+        if (activity.destination(from, cache.get(k), live) !== name) throw Error(stale)
+        old = activity.rewind(from, now, cache.get(k))
       }
       if (hash(now) !== stamp) throw Error(stale)
       if (equal(old, now)) throw Error('Nothing to restore.')
       check(root, name, now)
-      const ref = id + '/' + name
+      const ref = JSON.stringify([id, name, ids, original])
       if (key !== 'rewind' && key !== 'file' && !available.has(ref))
         available.set(ref, segments(name, now, old))
       const edit =
@@ -225,7 +243,11 @@ export function history(folder = process.cwd()) {
     }
     return changes
   }
-  const last = () => query('SELECT * FROM recovery ORDER BY id DESC LIMIT 1').get()
+  const last = () => {
+    const row = query('SELECT * FROM recovery ORDER BY id DESC LIMIT 1').get()
+    if (row) row.payload = open('journal', row.payload)
+    return row
+  }
   function recovery() {
     const row = last()
     return row
@@ -240,6 +262,7 @@ export function history(folder = process.cwd()) {
     return {
       stamp,
       warnings: warnings(changes, snapshot.files),
+      kept: [...snapshot.files.keys()].filter((n) => !changes.some((c) => c.name === n)).length,
       validation: validation?.stamp === stamp ? validation : null,
       changes: changes.map((c) => ({
         ...c,
@@ -250,6 +273,7 @@ export function history(folder = process.cwd()) {
   // Commit the journal before touching disk. A restart can undo a partially written batch.
   function apply(picks, stamp) {
     const id = locked(() => {
+      if (activity.activity()) throw Error('Finish the open prompt before applying a restore.')
       if (last()?.state === 'Pending') throw Error('Recover the interrupted restore first.')
       const changes = plan(picks)
       if (hash([changes, last()?.id, [...current().files]]) !== stamp) throw Error(stale)
@@ -258,7 +282,7 @@ export function history(folder = process.cwd()) {
         throw Error('Validation failed. Rerun the checks or change the selection.')
       db.exec('DELETE FROM recovery')
       return query("INSERT INTO recovery(state,payload) VALUES('Pending',?)").run(
-        JSON.stringify(changes),
+        seal('journal', JSON.stringify(changes)),
       ).lastInsertRowid
     })
     locked(() => {
@@ -266,7 +290,22 @@ export function history(folder = process.cwd()) {
       if (row?.id !== id || row.state !== 'Pending') throw Error(stale)
       const changes = JSON.parse(row.payload)
       for (const c of changes) check(root, c.name, c.before)
-      for (const c of changes) replaceFile(root, c.name, c.before, c.after)
+      const written = []
+      try {
+        for (const c of changes) {
+          replaceFile(root, c.name, c.before, c.after)
+          written.push(c)
+        }
+      } catch (e) {
+        for (const c of written.reverse()) {
+          try {
+            replaceFile(root, c.name, c.after, c.before)
+          } catch {
+            /* Preserve concurrent edits. Recovery stays pending. */
+          }
+        }
+        throw e
+      }
       query("UPDATE recovery SET state='Applied' WHERE id=?").run(id)
     })
     return recovery()
@@ -312,6 +351,7 @@ export function history(folder = process.cwd()) {
   }
   return {
     ...activity,
+    encrypted: protection.enabled,
     settings,
     version,
     get,

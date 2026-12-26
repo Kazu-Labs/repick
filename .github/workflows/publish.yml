@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 concurrency: repick-npm-publish
 
@@ -62,7 +63,7 @@ jobs:
           fi
           set -o pipefail
           log="$RUNNER_TEMP/publish.log"
-          if ! npm publish "$RUNNER_TEMP/repick.tgz" --ignore-scripts --access public --tag latest \
+          if ! npm publish "$RUNNER_TEMP/repick.tgz" --ignore-scripts --provenance --access public --tag latest \
             --registry=https://registry.npmjs.org/ 2>&1 | tee "$log"; then
             if grep -qi 'two-factor authentication\|bypass 2fa' "$log"; then
               echo "::error::npm requires a granular publish token with Bypass 2FA enabled."

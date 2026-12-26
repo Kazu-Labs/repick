@@ -1,0 +1,271 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+  rmSync,
+  mkdirSync,
+  realpathSync,
+  renameSync,
+  existsSync,
+  symlinkSync,
+  readdirSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { resolve } from 'node:path'
+import { spawnSync, spawn } from 'node:child_process'
+import { chromium } from 'playwright-core'
+import { history } from '../plugin/history.mjs'
+
+function fixture(t) {
+  const dir = realpathSync(mkdtempSync(resolve(tmpdir(), 'repick-next-')))
+  const root = resolve(dir, 'demo')
+  mkdirSync(root)
+  const original = process.env.REPICK_STORE
+  process.env.REPICK_STORE = resolve(dir, 'store')
+  const h = history(root)
+  const write = (name, text) => writeFileSync(resolve(root, name), text)
+  const read = (name) => readFileSync(resolve(root, name), 'utf8')
+  const cli = resolve('plugin/cli.mjs')
+  const run = (args, input = '', extra = {}) =>
+    spawnSync(process.execPath, [cli, ...args], {
+      cwd: root,
+      encoding: 'utf8',
+      input,
+      env: { ...process.env, ...extra },
+      timeout: 20000,
+    })
+  t.after(() => {
+    h.close()
+    if (original) process.env.REPICK_STORE = original
+    else delete process.env.REPICK_STORE
+    rmSync(dir, { recursive: true, force: true })
+  })
+  return { h, root, dir, write, read, run, cli }
+}
+test('init preserves settings and removes only its own hooks, doctor reports health', (t) => {
+  const { h, root, write, read, run } = fixture(t)
+  write('main.py', 'x=1')
+  mkdirSync(resolve(root, '.claude'))
+  const local = '.claude/settings.local.json'
+  const existing = {
+    other: 1,
+    hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo safe' }] }] },
+  }
+  write(local, JSON.stringify(existing))
+  assert.equal(run(['init']).status, 0)
+  assert.deepEqual(JSON.parse(read(local)), existing)
+  for (let n = 0; n < 2; n++)
+    assert.equal(run(['init', '--hooks', 'claude,codex,cursor']).status, 0)
+  assert.equal(JSON.parse(read(local)).hooks.Stop.length, 2)
+  assert.ok(JSON.parse(run(['doctor', '--json']).stdout).agents.every((a) => a.connected))
+  for (const event of ['beforeSubmitPrompt', 'stop']) {
+    const r = run(
+      ['event', 'cursor'],
+      JSON.stringify({
+        conversation_id: 'redact',
+        workspace_roots: [root],
+        hook_event_name: event,
+      }),
+    )
+    assert.equal(r.status, 0, r.stderr)
+    if (event === 'beforeSubmitPrompt') assert.equal(JSON.parse(r.stdout).continue, true)
+  }
+  assert.equal(h.list()[0].agent, 'cursor')
+  assert.equal(run(['init', '--remove-hooks', 'claude']).status, 0)
+  assert.deepEqual(JSON.parse(read(local)), existing)
+  write(local, '{oops')
+  assert.notEqual(run(['init', '--hooks', 'claude']).status, 0)
+  assert.equal(read(local), '{oops')
+  assert.notEqual(run(['undo', '0']).status, 0)
+})
+test('select one prompt function after a rename and reject new concurrent edits', (t) => {
+  const { h, root, write, read } = fixture(t)
+  const content = (a, b) => 'def cart(): return ' + a + '\n\ndef tax(): return ' + b + '\n'
+  write('a.py', content(1, 2))
+  h.begin('checkout')
+  write('a.py', content(3, 4))
+  const id = h.end()
+  renameSync(resolve(root, 'a.py'), resolve(root, 'b.py'))
+  const [file] = h.suggest([id]).picks
+  assert.equal(file.source, 'a.py')
+  const part = { ...file, ...file.parts.find((o) => o.label === 'tax') }
+  const plan = h.review([part])
+  h.apply([part], plan.stamp)
+  assert.equal(read('b.py'), content(3, 2))
+  assert.equal(existsSync(resolve(root, 'a.py')), false)
+  h.undo(h.recovery().id)
+  write('b.py', content(5, 4))
+  assert.throws(() => h.apply([part], plan.stamp), /changed/)
+  assert.equal(h.suggest([id]).conflicts.length, 1)
+})
+test('undo command opens a preselected interactive review without writing', async (t) => {
+  const { h, root, write, read, cli } = fixture(t)
+  write('a.py', 'def price(): return 1\n\ndef items(): return 2\n')
+  h.begin('checkout')
+  write('a.py', 'def price(): return 3\n\ndef items(): return 4\n')
+  h.end()
+  const child = spawn(process.execPath, [cli, 'undo'], { cwd: root })
+  t.after(() => {
+    child.kill()
+  })
+  const url = await new Promise((ok, fail) => {
+    child.on('exit', () => fail(Error('Dashboard exited')))
+    child.stdout.on('data', (chunk) => {
+      const match = chunk.toString().match(/http:\/\/127.0.0.1:\d+\/__repick\//)
+      if (match) ok(match[0])
+    })
+  })
+  const browser = await chromium.launch({
+    executablePath:
+      process.env.CHROMIUM_PATH ||
+      (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
+  })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 375, height: 810 }, colorScheme: 'dark' })
+  page.setDefaultTimeout(9000)
+  await page.goto(url)
+  await page.getByText('Choose functions or lines').click()
+  await page.getByRole('checkbox', { name: 'price', exact: true }).check()
+  await page.getByRole('button', { name: 'Review 1 file', exact: true }).click()
+  await page.getByText('Apply restore', { exact: true }).waitFor()
+  assert.match(read('a.py'), /return 3/)
+  await page.getByText('Apply restore', { exact: true }).click()
+  await page.getByText(/Last restore/).waitFor()
+  assert.equal(read('a.py'), 'def price(): return 1\n\ndef items(): return 4\n')
+  await page.getByRole('button', { name: 'History', exact: true }).click()
+  await page.getByLabel('History position').waitFor()
+})
+
+test('matches tests by arguments, finds working source and reproduces the first failing turn', (t) => {
+  const { h, run, read, write } = fixture(t)
+  const args = [
+    '--',
+    process.execPath,
+    '-e',
+    'process.exit(require("fs").readFileSync("main.js","utf8").includes("auth")?0:3)',
+  ]
+  write('main.js', 'function auth(){return true}')
+  assert.equal(run(['test', ...args]).status, 0)
+  const pass = h.list()[0]
+  h.begin('clean up')
+  write('main.js', 'function signup(){}')
+  const prompt = h.end()
+  assert.equal(run(['test', '--', process.execPath, '-e', 'process.exit(1)']).status, 1)
+  assert.equal(h.list()[0].regression, undefined)
+  assert.equal(run(['test', ...args]).status, 3)
+  assert.equal(h.list()[0].regression.candidate, prompt)
+  assert.equal(
+    JSON.parse(run(['find', 'when authentication worked']).stdout).results[0].id,
+    pass.id,
+  )
+  const trace = run(['trace', ...args])
+  assert.equal(trace.status, 3, trace.stderr)
+  assert.match(trace.stdout, /First failing prompt #3/)
+  assert.match(run(['summarize', String(prompt)]).stdout, /Modified main.js/)
+  assert.match(
+    run([
+      'summarize',
+      String(prompt),
+      '--',
+      process.execPath,
+      '-e',
+      'console.log(require("fs").readFileSync(0,"utf8").includes("signup"))',
+    ]).stdout,
+    /true/,
+  )
+  assert.equal(read('main.js'), 'function signup(){}')
+})
+test('race collects isolated results, timing, costs and tests without touching the working folder', (t) => {
+  const { h, run, read, write } = fixture(t)
+  write('a.py', 'start')
+  const spec = (name) =>
+    JSON.stringify({
+      name,
+      usd: 0.2,
+      cmd: [
+        process.execPath,
+        '-e',
+        'require("fs").writeFileSync("a.py","' + name + '"+process.argv[1])',
+        '{task}',
+      ],
+    })
+  const result = run([
+    'race',
+    'x',
+    '--agent',
+    spec('A'),
+    '--agent',
+    spec('B'),
+    '--test',
+    JSON.stringify([process.execPath, '-e', 'process.exit(0)']),
+  ])
+  assert.equal(result.status, 0, result.stderr)
+  const [a, b] = JSON.parse(result.stdout)
+  assert.equal(a.testExit, 0)
+  assert.ok(b.ms >= 0)
+  assert.equal(h.compare(a.id, b.id, 'a.py').old.text, 'Ax')
+  assert.equal(h.list()[0].usd, 0.2)
+  assert.equal(read('a.py'), 'start')
+})
+test('private key protects bodies, command output and recovery across restarts', (t) => {
+  const { h, dir, root, write, read } = fixture(t)
+  h.close()
+  const key = resolve(dir, 'master.key')
+  const old = process.env.REPICK_KEY_FILE
+  t.after(() => {
+    if (old) process.env.REPICK_KEY_FILE = old
+    else delete process.env.REPICK_KEY_FILE
+  })
+  writeFileSync(key, 'ab'.repeat(32), { mode: 0o600 })
+  process.env.REPICK_KEY_FILE = key
+  let db = history(root)
+  write('a', 'private-contents')
+  const id = db.save('version', 'run', { text: 'private-output' })
+  write('a', 'private-replacement')
+  const { picks } = db.suggest([], id)
+  const op = db.apply(picks, db.review(picks).stamp)
+  db.close()
+  const store = resolve(dir, 'store', 'code')
+  const bytes = readFileSync(resolve(store, readdirSync(store)[0], 'history.sqlite'))
+  for (const value of ['private-contents', 'private-output', 'private-replacement'])
+    assert.ok(!bytes.includes(value))
+  delete process.env.REPICK_KEY_FILE
+  assert.throws(() => history(root), /Encrypted/)
+  process.env.REPICK_KEY_FILE = key
+  writeFileSync(key, 'cd'.repeat(32))
+  assert.throws(() => history(root), /Wrong history key/)
+  writeFileSync(key, 'ab'.repeat(32))
+  db = history(root)
+  assert.equal(db.version(id).result.text, 'private-output')
+  db.undo(op.id)
+  assert.equal(read('a'), 'private-replacement')
+  db.close()
+})
+test('existing plaintext histories require a new store for encryption and unsafe hook directories fail closed', (t) => {
+  const { h, root, dir, run, write } = fixture(t)
+  write('source', 'hello')
+  h.save()
+  const key = resolve(dir, 'master.key')
+  writeFileSync(key, 'ab'.repeat(32), { mode: 0o600 })
+  assert.match(run(['checkpoint'], '', { REPICK_KEY_FILE: key }).stderr, /fresh REPICK_STORE/)
+  symlinkSync(dir, resolve(root, '.codex'), 'junction')
+  assert.notEqual(run(['init', '--hooks', 'codex']).status, 0)
+  assert.equal(existsSync(resolve(dir, 'hooks.json')), false)
+})
+test('a restored function suggests missing types and helpers', (t) => {
+  const { h, write } = fixture(t)
+  write(
+    'a.ts',
+    'type Price = number\nfunction round(x: number){return x}\nfunction cost(x: Price){return round(x)}',
+  )
+  const id = h.save()
+  write('a.ts', 'function cost(x: number){return x}')
+  const { stamp, choices } = h.compare(id, 0, 'a.ts')
+  const review = h.review([
+    { name: 'a.ts', id, stamp, key: choices.find((c) => c.label === 'cost').key },
+  ])
+  assert.match(review.warnings.join(' '), /type Price/)
+  assert.match(review.warnings.join(' '), /function round/)
+})

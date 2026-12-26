@@ -35,6 +35,7 @@ import logo from './icon.svg'
 import './code.css'
 
 type State = {
+  undoIds?: number[]
   name: string
   versions: Version[]
   activePrompt?: { title: string }
@@ -61,6 +62,7 @@ type Detail = {
   choices: { key: string; label: string; line: number }[]
 }
 type Review = {
+  kept: number
   warnings: string[]
   validation?: { status: number; program: string }
   stamp: string
@@ -211,8 +213,14 @@ function App() {
   const [tab, view] = useState('Changes')
   const [picks, setPicks] = useState<Pick[]>([])
   const [review, setReview] = useState<Review>()
+  const [undoIds, undoSelection] = useState<number[]>()
   const [modal, setModal] = useState('')
   const [query, findVersion] = useState('')
+  const [matches, setMatches] = useState<{
+    results: { id: number; match?: string }[]
+    limited: boolean
+  }>()
+  const [finding, setFinding] = useState(false)
   const [staged, stage] = useState(false)
   useEffect(() => {
     function key(e: KeyboardEvent) {
@@ -248,6 +256,10 @@ function App() {
       try {
         const next = await api<State>(first ? 'session' : 'state')
         if (done) return
+        if (first && next.undoIds?.length) {
+          undoSelection(next.undoIds)
+          setModal('rewind')
+        }
         first = false
         setState(next)
         select((i) => (next.versions.some((v) => v.id === i) ? i : next.versions[0]?.id || 0))
@@ -315,6 +327,7 @@ function App() {
     bump((r) => r + 1)
   }
   function close() {
+    undoSelection(undefined)
     setModal('')
     setReview(undefined)
     stage(false)
@@ -409,6 +422,28 @@ function App() {
     const lang = languages[f.name.split('.').pop()!.toLowerCase()]
     if (typeof lang === 'string') stacks.add(lang)
   }
+  const searchRef = useRef(0)
+  useEffect(() => {
+    setMatches(undefined)
+    setFinding(false)
+    searchRef.current++
+  }, [query, latest])
+  async function searchSource() {
+    if (!query.trim() || finding) return
+    setFinding(true)
+    const n = ++searchRef.current
+    try {
+      const result = await api<NonNullable<typeof matches>>('find', { query })
+      if (searchRef.current === n) setMatches(result)
+    } catch (e) {
+      failed(e as Error)
+    } finally {
+      if (searchRef.current === n) setFinding(false)
+    }
+  }
+  const visibleVersions = matches
+    ? versions.filter((v) => matches.results.some((r) => r.id === v.id))
+    : lookup(versions, query)
   const issue = error || state?.notice
   const alert = issue && (
     <div role="alert">
@@ -516,14 +551,26 @@ function App() {
               <input
                 aria-label="Search history"
                 placeholder="Search history"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') searchSource()
+                }}
                 value={query}
                 onChange={(e) => findVersion(e.target.value)}
               />
             </label>
           )}
+          {query.trim() && (
+            <button className="searchMore" disabled={finding} onClick={searchSource}>
+              {finding
+                ? 'Searching…'
+                : matches
+                  ? matches.results.length + ' results' + (matches.limited ? ' · recent only' : '')
+                  : 'Search saved code ↵'}
+            </button>
+          )}
           {!versions.length && <p>Your checkpoints and recorded edits will appear here.</p>}
           <div className="timeline">
-            {lookup(versions, query).map((v) => (
+            {visibleVersions.map((v) => (
               <button
                 key={v.id}
                 className={v.id === id ? 'active' : ''}
@@ -547,7 +594,15 @@ function App() {
                   <strong>{v.label}</strong>
                   <small>
                     #{v.id} · {v.agent || time(v.created)}
-                    {v.passed ? ' · Passed' : ''}
+                    {v.passed
+                      ? ' · Passed'
+                      : v.regression
+                        ? ' · Regression?'
+                        : v.status
+                          ? ' · Failed'
+                          : ''}
+                    {matches?.results.find((r) => r.id === v.id)?.match &&
+                      ' · ' + matches.results.find((r) => r.id === v.id)?.match}
                   </small>
                 </div>
               </button>
@@ -569,25 +624,54 @@ function App() {
           </div>
         </aside>
         <main>
-          <div className="shortcuts">
-            <button className={state.activePrompt ? 'rec' : ''} onClick={() => setModal('begin')}>
-              {state.activePrompt ? 'Finish prompt' : 'Start prompt'}
-            </button>
-            {versions.some((v) => v.kind === 'prompt') && (
-              <button onClick={() => setModal('rewind')}>
-                <Undo />
-                Undo prompts
-              </button>
-            )}
-            {versions.some((v) => v.passed) && (
-              <button onClick={() => setModal('passing')}>
-                <ShieldCheck />
-                Last passing
-              </button>
-            )}
-            {versions.length > 1 && <button onClick={() => setModal('replay')}>Replay</button>}
-            {state.background && <small>Background recording active</small>}
-          </div>
+          {!!active && (
+            <div className="workspaceTools">
+              <nav className="modes" aria-label="Workspace">
+                <button onClick={() => setModal('history')}>
+                  <History />
+                  History
+                </button>
+                <button
+                  aria-current="page"
+                  onClick={() => {
+                    reset()
+                    document
+                      .querySelector<HTMLSelectElement>('[aria-label="Compare with"]')
+                      ?.focus()
+                  }}
+                >
+                  <Layers />
+                  Compare
+                </button>
+                <button onClick={() => setModal('recover')}>
+                  <Undo2 />
+                  Recover
+                </button>
+              </nav>
+              <div className="shortcuts">
+                <button
+                  className={state.activePrompt ? 'rec' : ''}
+                  onClick={() => setModal('begin')}
+                >
+                  {state.activePrompt ? 'Finish prompt' : 'Start prompt'}
+                </button>
+                {versions.some((v) => v.kind === 'prompt') && (
+                  <button onClick={() => setModal('rewind')}>
+                    <Undo />
+                    Undo prompts
+                  </button>
+                )}
+                {versions.some((v) => v.passed) && (
+                  <button onClick={() => setModal('passing')}>
+                    <ShieldCheck />
+                    Last passing
+                  </button>
+                )}
+                {versions.length > 1 && <button onClick={() => setModal('replay')}>Replay</button>}
+                {state.background && <small>Background recording active</small>}
+              </div>
+            </div>
+          )}
           {recovery && (
             <div className="undo">
               <span>
@@ -606,10 +690,10 @@ function App() {
               <div className="heroIcon">
                 <History size={31} />
               </div>
-              <h1>Save a starting point</h1>
+              <h1>What are you changing?</h1>
               <p>
-                Keep a copy of your code before the next change. Come back for a whole file, a
-                function or a few lines.
+                Save your work before an edit. Bring back one function, a few lines or an entire
+                file later.
               </p>
               <button className="border" onClick={() => setModal('scope')}>
                 <Files />
@@ -617,6 +701,18 @@ function App() {
                 <ChevronRight />
               </button>
               <div className="steps">
+                <button
+                  aria-label="Start prompt"
+                  disabled={!enabled}
+                  onClick={() => setModal('begin')}
+                >
+                  <Command />
+                  <div>
+                    <strong>Start prompt</strong>
+                    <small>Keep a safety copy before your agent starts editing.</small>
+                  </div>
+                  <ChevronRight />
+                </button>
                 <button disabled={!enabled} onClick={() => setModal('record')}>
                   <Clock3 />
                   <div>
@@ -676,7 +772,11 @@ function App() {
               </div>
               {active.summary && (
                 <div className="summary">
-                  <span>{active.summary}</span>
+                  <span>
+                    {active.kind === 'safety'
+                      ? 'Safety checkpoint before this prompt'
+                      : 'At capture · ' + active.summary}
+                  </span>
                   {active.before && (
                     <button className="border" onClick={() => jump(active.before!, id)}>
                       View prompt diff
@@ -691,6 +791,48 @@ function App() {
                           : 'Failed'}
                     </b>
                   )}
+                </div>
+              )}
+              {active.regression && (
+                <div className="signal">
+                  <strong>Tests failed after a stable pass</strong>
+                  <p>
+                    {active.regression.candidate
+                      ? 'Prompt #' + active.regression.candidate + ' spans the changed files.'
+                      : active.regression.count + ' prompts since the last pass.'}{' '}
+                    To confirm, run <code>repick trace</code> with the same test command.
+                  </p>
+                  {versions.some((v) => v.id === active.regression?.passing) && (
+                    <button className="border" onClick={() => jump(active.regression!.passing, id)}>
+                      Compare with last pass
+                    </button>
+                  )}
+                </div>
+              )}
+              {active.kind === 'experiment' && active.ms !== undefined && (
+                <div className="signal">
+                  <strong>
+                    {active.agent} · {(active.ms / 1000).toFixed(1)} s ·{' '}
+                    {active.exit
+                      ? 'Agent failed'
+                      : active.testExit === undefined
+                        ? 'Untested'
+                        : active.testExit
+                          ? 'Tests failed'
+                          : 'Tests passed'}
+                    {active.usd !== undefined ? ' · Est. $' + active.usd : ''}
+                  </strong>
+                  <div className="shortcuts">
+                    {versions
+                      .filter(
+                        (v) => v.base === active.base && v.id !== id && v.kind === 'experiment',
+                      )
+                      .map((v) => (
+                        <button key={v.id} onClick={() => jump(id, v.id)}>
+                          Compare with {v.label}
+                        </button>
+                      ))}
+                  </div>
                 </div>
               )}
               {result && (
@@ -862,6 +1004,7 @@ function App() {
           {titles[modal] && (
             <Studio
               key={modal}
+              undoIds={undoIds}
               mode={modal}
               versions={versions}
               id={id}
@@ -1048,8 +1191,12 @@ function App() {
           {modal === 'review' && review && (
             <>
               <p>
-                Review each change below. This edits real files and replaces the previous undo. Run
-                your checks afterward.
+                <strong>
+                  {review.changes.length} {review.changes.length === 1 ? 'file' : 'files'} affected
+                  · {review.kept} other files unchanged
+                </strong>
+                <br />
+                This edits real files and replaces the previous undo. Run your checks afterward.
               </p>
               {review.warnings.map((msg) => (
                 <p key={msg} className="danger">

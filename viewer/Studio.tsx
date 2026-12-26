@@ -20,6 +20,11 @@ export type Version = {
   label: string
   ref: string
   kind: string
+  regression?: { candidate: number | null; count: number; passing: number }
+  testExit?: number
+  ms?: number
+  usd?: number
+  base?: number
   agent?: string
   session?: string
   before?: number
@@ -37,10 +42,12 @@ export type Pick = {
   stamp: string
   label: string
   ids?: number[]
+  source?: string
   deletes?: boolean
 }
 export type Client = <T>(action: string, data?: unknown) => Promise<T>
 type StudioProps = {
+  undoIds?: number[]
   api: Client
   versions: Version[]
   id: number
@@ -55,6 +62,8 @@ type StudioProps = {
   busy: boolean
 }
 export const titles: Record<string, string> = {
+  history: 'Project history',
+  recover: 'Recover work',
   commands: 'Quick actions',
   sessions: 'Prompt history',
   passing: 'Passing tests',
@@ -102,8 +111,13 @@ export function search(versions: Version[], query: string) {
   const ids = new Set(matches.map((v) => v.before || versions[versions.indexOf(v) + 1]?.id))
   return versions.filter((v) => ids.has(v.id))
 }
-type Proposal = { picks: Pick[]; conflicts: { name: string; message: string }[] }
+type Part = { key: string; label: string }
+type Proposal = {
+  picks: (Pick & { parts: Part[] })[]
+  conflicts: { name: string; message: string }[]
+}
 export function Studio({
+  undoIds,
   api,
   versions,
   id,
@@ -127,10 +141,14 @@ export function Studio({
   const [loading, load] = useState(false)
   const prompts = versions.filter((v) => v.kind === 'prompt')
   const [ids, choose] = useState<number[]>(
-    prompts.length ? [prompts.find((v) => v.id === id)?.id || prompts[0].id] : [],
+    undoIds || (prompts.length ? [prompts.find((v) => v.id === id)?.id || prompts[0].id] : []),
   )
+  const [partial, selectParts] = useState<Map<string, Part[]>>(new Map())
+  const [point, seek] = useState(id)
+  const moment = versions.find((v) => v.id === point) || versions[0]
   const passing = versions.filter((v) => v.passed)
   useEffect(() => {
+    if (mode === 'rewind' && undoIds?.length) propose()
     if (mode === 'git')
       api<typeof commits>('commits')
         .then(log)
@@ -144,12 +162,15 @@ export function Studio({
     load(true)
     warn('')
     skip([])
+    selectParts(new Map())
     api<Proposal>('suggest', { ids, restore })
       .then(offer)
       .catch((e) => warn(e.message))
       .finally(() => load(false))
   }
   const actions = [
+    ['history', 'Explore project history', History],
+    ['recover', 'Recover work', Undo2],
     ['sessions', 'Browse agent sessions', Clock3],
     ['rewind', 'Undo prompts', Undo2],
     ['begin', activePrompt ? 'Finish prompt' : 'Start prompt', SquareTerminal],
@@ -161,6 +182,70 @@ export function Studio({
     ['preferences', 'Storage and privacy', Settings2],
     ['save', 'Save checkpoint', History],
   ] as const
+  if (mode === 'history')
+    return moment ? (
+      <>
+        <small>
+          {new Date(moment.created).toLocaleString()} · #{moment.id}
+        </small>
+        <h2>{moment.label}</h2>
+        <p>{moment.summary}</p>
+        <input
+          type="range"
+          className="scrub"
+          aria-label="History position"
+          min={0}
+          max={versions.length - 1}
+          value={versions.length - 1 - versions.indexOf(moment)}
+          onChange={(e) => seek(versions[versions.length - 1 - Number(e.target.value)].id)}
+        />
+        <div className="rangeLabels">
+          <small>Oldest</small>
+          <small>Latest</small>
+        </div>
+        {moment.paths?.slice(0, 12).map((n) => (
+          <div className="pathRow" key={n}>
+            {n}
+          </div>
+        ))}
+        <div className="actions">
+          <button className="border" onClick={() => jump(moment.id)}>
+            Compare with working files
+          </button>
+          {moment.before && (
+            <button className="solid" onClick={() => jump(moment.before!, moment.id)}>
+              View prompt diff
+            </button>
+          )}
+        </div>
+      </>
+    ) : (
+      <p>Save a checkpoint or start a prompt to see changes here.</p>
+    )
+  if (mode === 'recover')
+    return (
+      <>
+        <p>Choose a starting point. Nothing changes until you review and apply.</p>
+        <button className="option" disabled={!prompts.length} onClick={() => setMode('rewind')}>
+          <Undo2 />
+          Undo prompts<small>{prompts.length} recorded</small>
+        </button>
+        <button className="option" disabled={!passing.length} onClick={() => setMode('passing')}>
+          <Check />
+          Last passing<small>{passing.length} verified</small>
+        </button>
+        <button className="option" onClick={() => setMode('history')}>
+          <History />
+          Browse checkpoints
+        </button>
+        <button className="option" onClick={() => setMode('git')}>
+          <GitBranch />
+          Import a Git commit
+        </button>
+        {!passing.length && <p>To mark a passing version, run your tests through Repick.</p>}
+        {!passing.length && <pre>npx @kazu-labs/repick@latest test -- npm test</pre>}
+      </>
+    )
   if (mode === 'commands')
     return (
       <>
@@ -347,11 +432,16 @@ export function Studio({
     )
   if (mode === 'replay') return <Replay api={api} versions={versions} warn={warn} />
   if (proposal) {
-    const picks = proposal.picks.filter((p) => !exclude.includes(p.name))
+    const picks = proposal.picks
+      .filter((p) => !exclude.includes(p.name))
+      .flatMap(({ parts, ...p }) =>
+        partial.has(p.name) ? partial.get(p.name)!.map((part) => ({ ...p, ...part })) : [p],
+      )
+    const count = new Set(picks.map((p) => p.name)).size
     return (
       <>
         <p>
-          Uncheck files to keep their current contents. Skipped files stay untouched. Review
+          Select a whole file or just the parts to restore. Everything else stays as it is. Review
           replaces your previous selection.
         </p>
         {proposal.conflicts.map((c) => (
@@ -360,23 +450,76 @@ export function Studio({
           </p>
         ))}
         {!proposal.picks.length && <p>No eligible changes to restore.</p>}
-        {proposal.picks.map((p) => (
-          <label key={p.name} className="option">
-            <input
-              type="checkbox"
-              checked={!exclude.includes(p.name)}
-              onChange={(e) =>
-                skip(e.target.checked ? exclude.filter((n) => n !== p.name) : [...exclude, p.name])
-              }
-            />
-            {p.deletes ? 'Delete · ' : ''}
-            {p.name}
-          </label>
-        ))}
+        {proposal.picks.map((p) => {
+          const selected = partial.get(p.name) || []
+          const enabled = !exclude.includes(p.name)
+          function update(next?: Part[]) {
+            const m = new Map(partial)
+            if (next) m.set(p.name, next)
+            else m.delete(p.name)
+            selectParts(m)
+          }
+          return (
+            <section key={p.name} className="choiceRow">
+              <label className="option">
+                <input
+                  type="checkbox"
+                  checked={enabled}
+                  onChange={(e) => {
+                    skip(
+                      e.target.checked ? exclude.filter((n) => n !== p.name) : [...exclude, p.name],
+                    )
+                    update()
+                  }}
+                />
+                {p.deletes ? 'Delete · ' : ''}
+                {p.source ? p.source + ' → ' : ''}
+                {p.name}
+                <small>
+                  {!enabled
+                    ? 'Keep'
+                    : !partial.has(p.name)
+                      ? 'Whole file'
+                      : selected.length
+                        ? selected.length + (selected.length === 1 ? ' part' : ' parts')
+                        : 'Keep'}
+                </small>
+              </label>
+              {!!p.parts.length && enabled && (
+                <details>
+                  <summary>Choose functions or lines</summary>
+                  <button onClick={() => update()} disabled={!partial.has(p.name)}>
+                    Use whole file
+                  </button>
+                  {p.parts.map((o) => (
+                    <label key={o.key} className="option">
+                      <input
+                        type="checkbox"
+                        checked={selected.some((s) => s.key === o.key)}
+                        onChange={(e) =>
+                          update(
+                            e.target.checked
+                              ? [...selected, o]
+                              : selected.filter((s) => s.key !== o.key),
+                          )
+                        }
+                      />
+                      {o.label}
+                    </label>
+                  ))}
+                </details>
+              )}
+            </section>
+          )
+        })}
+        <p>
+          {count} to review · {proposal.picks.length - count} kept · {proposal.conflicts.length}{' '}
+          skipped
+        </p>
         <div className="actions">
           <button onClick={() => offer(undefined)}>Back</button>
           <button className="solid" disabled={!picks.length || busy} onClick={() => review(picks)}>
-            Review {picks.length} {picks.length === 1 ? 'file' : 'files'}
+            Review {count} {count === 1 ? 'file' : 'files'}
           </button>
         </div>
       </>

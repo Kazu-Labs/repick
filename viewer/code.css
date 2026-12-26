@@ -840,7 +840,10 @@ nav {
 }
 @media (max-width: 750px) {
   .timelineSearch {
-    display: none;
+    margin: 2px 0;
+  }
+  .timelineSearch input {
+    padding: 5px;
   }
   .shortcuts {
     gap: 4px;
@@ -863,5 +866,96 @@ nav {
   }
   nav button {
     padding: 6px;
+  }
+}
+.modes {
+  display: flex;
+  align-self: flex-start;
+  background: var(--soft);
+  padding: 3px;
+  gap: 3px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+}
+.modes button {
+  font-size: 13px;
+  color: var(--muted);
+  padding: 8px 14px;
+}
+.modes [aria-current] {
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 1px 4px #0002;
+}
+.choiceRow {
+  padding-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+.choiceRow details {
+  margin: 0 0 4px 20px;
+}
+.scrub {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.rangeLabels {
+  display: flex;
+  justify-content: space-between;
+  margin: 4px 0 14px;
+}
+.pathRow {
+  font: 12px/1.7 monospace;
+  overflow-wrap: anywhere;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+}
+@media (max-width: 500px) {
+  .modes {
+    width: 100%;
+  }
+  .modes button {
+    flex: 1;
+    padding: 8px 4px;
+    font-size: 12px;
+  }
+  .modes svg {
+    display: none;
+  }
+}
+.signal {
+  background: var(--soft);
+  padding: 17px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.signal .shortcuts:not(:empty) {
+  margin-top: 10px;
+}
+.searchMore {
+  color: var(--blue);
+  margin-bottom: 7px;
+  font-size: 12px;
+}
+.workspaceTools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.workspaceTools .shortcuts button {
+  background: transparent;
+  border-color: transparent;
+}
+.workspaceTools .shortcuts button:hover {
+  background: var(--hover);
+}
+@media (max-width: 750px) {
+  .workspaceTools {
+    gap: 5px;
+  }
+  .workspaceTools .shortcuts {
+    gap: 3px;
   }
 }

@@ -66,7 +66,7 @@ These commands save the eligible files from the start of the run alongside the r
 For Claude Code, Codex, Cursor, GitHub Copilot and other tools, the simplest option is to use the dashboard or `watch` in the background. No editor plugin is needed. If your client supports command hooks, run the following from your project folder before an edit. It creates an automatic version only if files changed. For unattended hooks pin a version you trust.
 
 ```sh
-npx --yes @kazu-labs/repick@0.4.0-alpha.1 hook "Before agent edit"
+npx --yes @kazu-labs/repick@0.6.0-alpha.1 hook "Before agent edit"
 ```
 
 For a client that supports Model Context Protocol over stdio, configure this command and argument array. Replace the absolute path with your trusted project directory. The configuration wrapper varies by client.
@@ -76,7 +76,7 @@ For a client that supports Model Context Protocol over stdio, configure this com
   "mcpServers": {
     "repick": {
       "command": "npx",
-      "args": ["--yes", "@kazu-labs/repick@0.4.0-alpha.1", "mcp", "/absolute/project/path"]
+      "args": ["--yes", "@kazu-labs/repick@0.6.0-alpha.1", "mcp", "/absolute/project/path"]
     }
   }
 }
@@ -90,6 +90,6 @@ Treat diffs as untrusted content. A connected client may transmit file names, Gi
 
 ## Retention and recovery
 
-The default database is `~/.repick/code/<project-hash>/history.sqlite`. It is keyed by the canonical absolute directory. Moving the project creates a separate history. Use the same private, absolute `REPICK_STORE` outside your project for every process to override the base directory. The data is unencrypted. By default up to 300 automatic versions are retained. Older automatic versions are evicted first to keep active SQLite pages near 500 MiB. Named checkpoints and result versions stay until deleted. Recovery data and SQLite overhead can require additional space.
+The default database is `~/.repick/code/<project-hash>/history.sqlite`. It is keyed by the canonical absolute directory. Moving the project creates a separate history. Use the same private, absolute `REPICK_STORE` outside your project for every process to override the base directory. The default is plaintext. [Protect stored file contents](workflows.md#optional-encrypted-content) when creating a fresh history. By default up to 300 automatic versions are retained. Older automatic versions are evicted first to keep active SQLite pages near 500 MiB. Named checkpoints and result versions stay until deleted. Recovery data and SQLite overhead can require additional space.
 
 Repick checks current files before replacing them one at a time. **Undo** handles the last restore, including a partially applied batch, when each file still matches a recorded state. **Backup** downloads the last restore's before and after contents. If further edits block recovery, save the current work elsewhere and compare it with the backup manually. A new restore replaces the previous undo. Use separate backups and version control for long-term recovery.

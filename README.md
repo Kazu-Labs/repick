@@ -1,6 +1,6 @@
 <h1 align="center"><img src="https://raw.githubusercontent.com/Kazu-Labs/repick/main/viewer/icon.svg" width="34" alt=""> Repick</h1>
 
-<p align="center"><strong>Local history for any coding project. Bring back the parts that worked.</strong></p>
+<p align="center"><strong>Undo a coding prompt. Keep the parts that worked.</strong></p>
 
 <p align="center">
   <a href="https://github.com/Kazu-Labs/repick/actions/workflows/checks.yml?query=branch%3Amain"><img src="https://github.com/Kazu-Labs/repick/actions/workflows/checks.yml/badge.svg?branch=main" alt="Repick checks on main"></a>
@@ -17,7 +17,7 @@
   <a href="https://github.com/Kazu-Labs/repick/blob/main/CONTRIBUTING.md">Contribute</a>
 </p>
 
-Your coding agent fixed the cart but changed the free shipping threshold. You never committed the old version. Start a prompt in Repick before the agent edits your files. Then bring back just the shipping function and keep the new cart logic.
+Your agent fixed cart quantities and accidentally changed the free shipping threshold. Repick lets you restore just the shipping function and keep the cart fix. It records local checkpoints for any coding project, with or without Git.
 
 ## Install
 
@@ -31,23 +31,37 @@ If npm asks to install `@kazu-labs/repick`, press **Enter**. Open the **Repick**
 
 Repick works in a plain folder without Git, project dependencies, an account or an API key. Use the scoped package above. The unscoped package belongs to a different project.
 
-**Want to try it without touching your project?** Run `npx @kazu-labs/repick@latest demo` to practice a restore with sample code, or [watch the 30-second walkthrough](https://github.com/Kazu-Labs/repick/releases/download/v0.4.0-alpha.1/walkthrough.mp4).
+**Want to try it without touching your project?** Run `npx @kazu-labs/repick@latest demo` to practice a restore with sample code, [download the offline demo](https://github.com/Kazu-Labs/repick/releases/download/v0.6.0-alpha.1/repick-demo.html), or [watch the 30-second walkthrough](https://github.com/Kazu-Labs/repick/releases/download/v0.6.0-alpha.1/walkthrough.mp4).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Kazu-Labs/repick/main/docs/code-dark.png">
-  <img alt="Repick comparing Python shipping logic with an earlier checkpoint and one change selected for review" src="https://raw.githubusercontent.com/Kazu-Labs/repick/main/docs/code.png">
+  <img alt="Repick comparing Python shipping logic and cart quantities with the checkpoint before a prompt" src="https://raw.githubusercontent.com/Kazu-Labs/repick/main/docs/code.png">
 </picture>
 
 **Local alpha · MIT · Light and dark modes**
+
+## Quick commands
+
+| Goal | Run in your project |
+| --- | --- |
+| Save a starting point and optionally connect detected agents | `npx @kazu-labs/repick@latest init` |
+| Check privacy, hook setup and recorder status | `npx @kazu-labs/repick@latest doctor` |
+| Review the last prompt or the last three | `npx @kazu-labs/repick@latest undo` or append `3` |
+| Find code in a passing test snapshot | `npx @kazu-labs/repick@latest find "when authentication worked"` |
+| Open the macOS menu bar companion | `npx @kazu-labs/repick@latest menu` with Xcode Command Line Tools |
+
+Use **History** to browse the timeline, **Compare** to inspect a diff and **Recover** to choose a restore. For shorter commands, install once with `npm install -g @kazu-labs/repick@latest` and run `repick`.
+
+[Connect Claude Code, Codex or Cursor](https://github.com/Kazu-Labs/repick/blob/main/docs/workflows.md#set-up-your-agent) · [Homebrew, editor and benchmarks](https://github.com/Kazu-Labs/repick/blob/main/docs/distribution.md) · [Encrypted content](https://github.com/Kazu-Labs/repick/blob/main/docs/workflows.md#optional-encrypted-content)
 
 ## Undo a prompt
 
 1. Click **Start prompt** and give it a short label before asking an agent to edit your project.
 2. Click **Finish prompt** when the agent stops. Repick records all saved changes during the interval. Work in one agent session at a time per folder.
-3. Open **Undo prompts**, select the turns to reverse, and uncheck files you want to keep. Repick preserves non-overlapping later edits when it can and flags conflicts.
+3. Open **Undo prompts**, select the turns to reverse, and uncheck files you want to keep. Expand **Choose functions or lines** to restore only part of a file. Repick skips conflicts and preserves later edits where it can.
 4. Review the diff. Optionally run checks on a private copy before applying. **Undo** remains available afterward.
 
-Press **⌘K** or **Ctrl+K** to search actions and local history. Try `before I changed pricing` or `last passing`. Search uses local keywords, labels and file paths. **Replay** creates a GIF, an offline review or a two-option blind vote. Inspect every frame for sensitive data.
+Press **⌘K** or **Ctrl+K** to search actions and local history. Try `before I changed pricing` or `last passing`. In the timeline search box, press Enter to include saved code. **Replay** creates a GIF, an offline review or a two-option blind vote. Inspect every frame for sensitive data.
 
 [Examples](https://github.com/Kazu-Labs/repick/blob/main/examples/README.md) · [Prompt hooks and experiments](https://github.com/Kazu-Labs/repick/blob/main/docs/prompts.md) · [VS Code and Cursor](https://github.com/Kazu-Labs/repick/blob/main/editor/README.md) · [Roadmap](https://github.com/Kazu-Labs/repick/blob/main/ROADMAP.md)
 
@@ -83,11 +97,15 @@ npx @kazu-labs/repick@latest image screenshot.png
 
 **Last passing** shows successful test runs where eligible files matched at the start and finish. Check which command passed and rerun your tests after restoring.
 
+**Found a regression?** If the same test command previously passed, Repick flags the interval. Run `npx @kazu-labs/repick@latest trace -- npm test` to reproduce the baseline and find the first failing prompt in disposable copies. They omit ignored dependencies. Commands run with your privileges. [How tracing works](https://github.com/Kazu-Labs/repick/blob/main/docs/workflows.md#find-a-regression).
+
 Only run trusted programs and safe local GET routes. Screenshots and output are stored as supplied. Repick does not start a simulator, run notebook cells or deploy infrastructure.
 
 ## Coding agents
 
-Repick includes lifecycle hooks for clients that expose prompt start and stop events, a command wrapper, background recording and isolated experiment folders. [Read the setup guide](https://github.com/Kazu-Labs/repick/blob/main/docs/prompts.md). The [adapter SDK](https://github.com/Kazu-Labs/repick/blob/main/docs/adapters.md) lets trusted launchers register more language readers.
+Use `npx @kazu-labs/repick@latest init --hooks claude` to install project hooks in a trusted folder. Replace `claude` with `codex` or `cursor` for compatible clients. This edits local configuration. Check the first captured turn in the timeline.
+
+[Run two agents on the same task](https://github.com/Kazu-Labs/repick/blob/main/docs/workflows.md#compare-agents) in separate copies and compare output, timing and tests. [Explain a diff](https://github.com/Kazu-Labs/repick/blob/main/docs/workflows.md#search-replay-and-explain) with a local model of your choice. AI integrations are optional. [Read the setup guide](https://github.com/Kazu-Labs/repick/blob/main/docs/prompts.md). The [adapter SDK](https://github.com/Kazu-Labs/repick/blob/main/docs/adapters.md) lets trusted launchers register more language readers.
 
 Record while using any editor or agent. For explicit checkpoints, ask your agent to run these commands before and after a change. Replace `1` with the checkpoint number.
 

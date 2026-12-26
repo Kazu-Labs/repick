@@ -8,10 +8,19 @@ import { detect, launch, listen, localURL, vite } from './launch.mjs'
 const usage = `Usage: npx --no -- repick [command | --web | files ...] [--url http://localhost:3000] [--route /path]
 
 Run npx @kazu-labs/repick@latest in any project for local code history.
+  init [--hooks claude,codex,cursor]  Save a starting point and optionally set up agent hooks
+  init --remove-hooks agent         Remove Repick's project hooks
+  menu                              Open the macOS menu bar companion
+  doctor [--json]                   Check setup, storage and recovery
+  undo [count]                      Review reversing the last 1–10 prompts
+  find "when auth worked"           Search labels, code and passing tests
+  trace -- cmd [args]               Retest the last passing baseline and subsequent prompts
+  race "task" --agent JSON ...      Run agents in separate copies, optionally --test JSON
+  summarize id [-- program ...]     Explain a change, optionally with a local model
   begin [label] [agent] [session]    Save a safety checkpoint
   end                               Finish the active prompt
   prompt <label> -- cmd [args]      Wrap one coding agent invocation
-  event claude|codex                Read a lifecycle hook from stdin
+  event claude|codex|cursor                Read a lifecycle hook from stdin
   passing                           Show the latest verified test checkpoint
   fork <label> [id]                 Create an isolated experiment
   collect <copy-id>                 Add an experiment to the timeline
@@ -56,6 +65,14 @@ async function main() {
   if (
     !cmd ||
     [
+      'init',
+      'doctor',
+      'menu',
+      'undo',
+      'find',
+      'trace',
+      'race',
+      'summarize',
       'begin',
       'end',
       'prompt',
@@ -83,6 +100,20 @@ async function main() {
     const { history } = await import('./history.mjs')
     if (cmd === 'demo') return (await import('./demo.mjs')).demo()
     let h = history(cmd === 'mcp' ? rest[0] : undefined)
+    if (cmd === 'menu') return (await import('./menu.mjs')).menu(h)
+    if (cmd === 'undo') {
+      const count = Number(rest[0] ?? 1)
+      const ids = h
+        .list()
+        .filter((v) => v.kind === 'prompt')
+        .slice(0, count)
+        .map((v) => v.id)
+      if (rest.length > 1 || !Number.isInteger(count) || count < 1 || count > 10)
+        throw Error('Use undo with 1–10 prompts.')
+      if (ids.length !== count)
+        throw Error('Not enough completed prompts. Record one with begin and end first.')
+      return (await import('./code-server.mjs')).dashboard(h, ids)
+    }
     if (cmd === 'daemon') {
       const { background } = await import('./workspaces.mjs')
       return background(h, ...rest)
@@ -98,7 +129,9 @@ async function main() {
       const { dashboard, recorder } = await import('./code-server.mjs')
       if (cmd !== 'watch') return dashboard(h)
       recorder(h, true).start()
-      console.log('Recording project files every two seconds. Press Ctrl+C to stop.')
+      console.log(
+        'Recording project files every ' + h.settings().interval + 's. Press Ctrl+C to stop.',
+      )
       return
     }
     try {

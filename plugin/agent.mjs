@@ -1,3 +1,4 @@
+import { trace, find, testInfo, summarize, race } from './insights.mjs'
 import { createInterface } from 'node:readline'
 import { spawn } from 'node:child_process'
 import { basename, resolve } from 'node:path'
@@ -126,12 +127,12 @@ async function mcp(h) {
     }
   }
 }
-async function execute(args, cwd) {
+async function execute(args, cwd, quiet = false) {
   if (!args.length) throw Error('Pass a program and its arguments, e.g. run -- node app.js')
   const child = spawn(args[0], args.slice(1), {
     cwd,
     shell: false,
-    stdio: ['inherit', 'pipe', 'pipe'],
+    stdio: [quiet ? 'ignore' : 'inherit', 'pipe', 'pipe'],
   })
   const chunks = []
   let size = 0
@@ -140,7 +141,7 @@ async function execute(args, cwd) {
     [child.stderr, process.stderr],
   ]) {
     stream.on('data', (chunk) => {
-      dest.write(chunk)
+      if (!quiet) dest.write(chunk)
       if (size < limit) chunks.push(chunk.subarray(0, limit - size))
       size += chunk.length
     })
@@ -149,7 +150,7 @@ async function execute(args, cwd) {
     child.once('error', fail)
     child.once('close', (code, signal) => ok(code ?? (signal ? 1 : 0)))
   })
-  process.exitCode = status
+  if (!quiet) process.exitCode = status
   return {
     status,
     text: Buffer.concat(chunks).toString('utf8') + (size > limit ? '\n[truncated]' : ''),
@@ -188,6 +189,11 @@ function image(file) {
   return { image: 'data:image/' + mime + ';base64,' + bytes.toString('base64') }
 }
 export async function command(h, cmd, args) {
+  if (['init', 'doctor'].includes(cmd)) return (await import('./setup.mjs')).setup(h, cmd, args)
+  if (cmd === 'find') return console.log(JSON.stringify(find(h, args.join(' ')), null, 2))
+  if (cmd === 'trace') return trace(h, args, execute)
+  if (cmd === 'summarize') return summarize(h, args)
+  if (cmd === 'race') return race(h, args, execute)
   if (cmd === 'begin') return console.log('Safety checkpoint #' + h.begin(...args))
   if (cmd === 'end') return console.log('Prompt #' + h.end())
   if (cmd === 'event') return event(h, args[0])
@@ -239,15 +245,17 @@ export async function command(h, cmd, args) {
   result.ms = Math.round(performance.now() - start)
   const label =
     cmd === 'probe' ? 'GET ' + new URL(args[0]).pathname : cmd + ' · ' + basename(args[0])
-  const meta =
-    cmd === 'test'
-      ? {
-          passed:
-            result.status === 0 &&
-            JSON.stringify([...before.files]) === JSON.stringify([...h.current().files]),
-          status: result.status,
-        }
-      : {}
+  const meta = cmd === 'test' ? testInfo(h, args, before, result.status) : {}
+  if (meta.regression)
+    console.error(
+      'Last pass #' +
+        meta.regression.passing +
+        ' · ' +
+        (meta.regression.candidate
+          ? 'Possible regression in prompt #' + meta.regression.candidate
+          : meta.regression.count + ' intervening prompts') +
+        '. Run repick trace with the same command to investigate.',
+    )
   const id = h.save(label, cmd, result, before, meta)
   console.error(
     'Repick saved #' +

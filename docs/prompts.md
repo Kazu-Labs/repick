@@ -1,12 +1,14 @@
 # Working with coding agents
 
+[Guided setup, Cursor, selective undo and regression tracing](workflows.md)
+
 ## Undo a prompt
 
 Use **Start prompt** in the dashboard before sending a request. Give it a short, non-sensitive label. Click **Finish prompt** after the agent stops editing. Repick saves a safety checkpoint at the start and a second version at the end. Both remain until you delete them. Each project supports one open prompt. If a client exits early, inspect your files and finish the interval manually.
 
 1. Open **Undo prompts**. Select one to ten completed prompts. The selected prompt is checked by default when viewing one, otherwise the most recent prompt is checked.
 2. Click **Preview undo**. Repick reverses changes in descending version order. For text files with later edits, it attempts a three-way line merge using the end of the turn as the base. Overlapping edits, ambiguous file creation or deletion and large conflicting files are skipped with an explanation.
-3. Clear the checkboxes for files you want to keep. Inspect the proposed deletions. Select **Review** to replace your current picks with this selection.
+3. Clear the checkboxes for files you want to keep. Expand **Choose functions or lines** to select parts within a file. Inspect the proposed deletions. Select **Review** to replace your current picks with this selection.
 4. Inspect the combined diff. Optionally test a private copy before applying. **Apply restore** changes real files. **Undo** can reverse the latest apply while the files still match.
 
 A prompt records a time interval. It includes edits from any other writer in that interval. Save your buffers first. Work on separate copies for simultaneous agents. Plain recording cannot infer which messages caused earlier edits.

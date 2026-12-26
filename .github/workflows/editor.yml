@@ -1,0 +1,46 @@
+name: Publish verified editor extension
+on:
+  workflow_dispatch:
+    inputs:
+      registry:
+        description: Registry with a configured kazu-labs publisher
+        type: choice
+        required: true
+        options:
+          - Visual Studio Marketplace
+          - Open VSX
+permissions:
+  contents: read
+  attestations: read
+jobs:
+  publish:
+    if: github.repository == 'Kazu-Labs/repick' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Fetch and verify the public release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p 'require("./editor/package.json").version')
+          gh release download "v$version" -p "repick-$version.vsix"
+          gh attestation verify "repick-$version.vsix" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"
+      - if: inputs.registry == 'Visual Studio Marketplace'
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: |
+          test -n "$VSCE_PAT"
+          npx --yes @vscode/vsce@4.1.1 publish --packagePath repick-*.vsix
+      - if: inputs.registry == 'Open VSX'
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          test -n "$OVSX_PAT"
+          npx --yes ovsx@1.5.0 publish repick-*.vsix

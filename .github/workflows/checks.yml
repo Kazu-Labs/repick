@@ -35,7 +35,18 @@ jobs:
             npx playwright-core install --with-deps --only-shell chromium
           fi
       - run: npm run build
-      - run: npm test
+      - name: Run tests and annotate failures
+        shell: bash
+        run: |
+          if ! npm test 2>&1 | tee "$RUNNER_TEMP/tests.log"; then
+            node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs'
+          const log = readFileSync(process.env.RUNNER_TEMP + '/tests.log', 'utf8')
+          const tail = log.split('failing tests:').pop().slice(-3200)
+          console.log('::error title=Repick tests::' + tail.replaceAll('%','%25').replaceAll('\r','%0D').replaceAll('\n','%0A'))
+          JS
+            exit 1
+          fi
       - name: Check production isolation
         run: |
           test -s dist/index.html
