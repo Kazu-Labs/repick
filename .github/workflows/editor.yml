@@ -6,15 +6,26 @@ on:
         description: Registry with a configured kazu-labs publisher
         type: choice
         required: true
+        default: Both
         options:
+          - Both
           - Visual Studio Marketplace
           - Open VSX
+      verify_only:
+        description: Check the release and report missing credentials without publishing
+        type: boolean
+        default: false
+concurrency: repick-editor-publish
 permissions:
   contents: read
   attestations: read
 jobs:
   publish:
     if: github.repository == 'Kazu-Labs/repick' && github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        registry: ${{ fromJSON(inputs.registry == 'Both' && '["Visual Studio Marketplace","Open VSX"]' || format('[{0}]', toJSON(inputs.registry))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -29,18 +40,53 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(node -p 'require("./editor/package.json").version')
-          gh release download "v$version" -p "repick-$version.vsix"
-          gh attestation verify "repick-$version.vsix" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"
-      - if: inputs.registry == 'Visual Studio Marketplace'
+          tag="v$(node -p 'require("./package.json").version')"
+          asset="repick-$(node -p 'require("./editor/package.json").version').vsix"
+          test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = false
+          gh release download "$tag" -p "$asset"
+          gh attestation verify "$asset" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"
+          node scripts/test-editor.cjs "$asset"
+          echo "ASSET=$asset" >> "$GITHUB_ENV"
+      - name: Check publisher setup
+        env:
+          KEY: ${{ matrix.registry == 'Open VSX' && 'OVSX_PAT' || 'VSCE_PAT' }}
+          CONFIGURED: ${{ matrix.registry == 'Open VSX' && secrets.OVSX_PAT != '' || matrix.registry == 'Visual Studio Marketplace' && secrets.VSCE_PAT != '' }}
+        run: |
+          if [[ "$CONFIGURED" != true ]]; then
+            message="Set $KEY in repository Actions secrets. No upload attempted."
+            echo "$message" >> "$GITHUB_STEP_SUMMARY"
+            if [[ "${{ inputs.verify_only }}" == true ]]; then
+              echo "::warning::$message"
+            else
+              echo "::error::$message"
+              exit 1
+            fi
+          else
+            echo "$KEY is configured." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Install publisher
+        if: ${{ !inputs.verify_only }}
+        env:
+          TOOL: ${{ matrix.registry == 'Open VSX' && 'ovsx@1.5.0' || '@vscode/vsce@4.1.1' }}
+        run: npm install --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-fund --no-audit "$TOOL"
+      - name: Publish to Visual Studio Marketplace
+        if: ${{ !inputs.verify_only && matrix.registry == 'Visual Studio Marketplace' }}
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
         run: |
-          test -n "$VSCE_PAT"
-          npx --yes @vscode/vsce@4.1.1 publish --packagePath repick-*.vsix
-      - if: inputs.registry == 'Open VSX'
+          "$RUNNER_TEMP/tools/node_modules/.bin/vsce" publish --pre-release --packagePath "$ASSET"
+          echo "[Check marketplace listing](https://marketplace.visualstudio.com/items?itemName=kazu-labs.repick)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish to Open VSX
+        if: ${{ !inputs.verify_only && matrix.registry == 'Open VSX' }}
         env:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
         run: |
-          test -n "$OVSX_PAT"
-          npx --yes ovsx@1.5.0 publish repick-*.vsix
+          ovsx="$RUNNER_TEMP/tools/node_modules/.bin/ovsx"
+          status=$(curl -sS --retry 3 -o /dev/null -w '%{http_code}' https://open-vsx.org/api/kazu-labs)
+          case "$status" in
+            404) "$ovsx" create-namespace kazu-labs ;;
+            200) "$ovsx" verify-pat kazu-labs ;;
+            *) echo "::error::Open VSX namespace lookup returned HTTP $status"; exit 1 ;;
+          esac
+          "$ovsx" publish "$ASSET"
+          echo "[Check Open VSX listing](https://open-vsx.org/extension/kazu-labs/repick)" >> "$GITHUB_STEP_SUMMARY"

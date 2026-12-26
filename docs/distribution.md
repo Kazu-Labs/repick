@@ -4,7 +4,7 @@ The quickest option in a trusted project is `npx @kazu-labs/repick@latest`. Use 
 
 ## Downloads
 
-The [0.6 alpha release](https://github.com/Kazu-Labs/repick/releases/tag/v0.6.0-alpha.1) includes an npm archive, editor VSIX, Homebrew formula, offline practice page, walkthrough and SHA256SUMS. For an offline demo, download `repick-demo.html` and open it in a browser. It contains sample data and an embedded video. The VSIX installs through **Extensions → Install from VSIX** in VS Code or Cursor. See the [editor guide](../editor/README.md).
+The [0.6 alpha release](https://github.com/Kazu-Labs/repick/releases/tag/v0.6.0-alpha.1) includes an npm archive, editor VSIX, Homebrew formula, offline practice page, walkthrough and SHA256SUMS. For an offline demo, download `repick-demo.html` and open it in a browser. It contains sample data and an embedded video. For VS Code or Cursor, choose [repick-0.6.0.vsix](https://github.com/Kazu-Labs/repick/releases/download/v0.6.0-alpha.1/repick-0.6.0.vsix) and run **Extensions: Install from VSIX**. This pre-release has a separate `repick-0.6.0.vsix.sha256` checksum. See the [editor guide](../editor/README.md).
 
 To verify a downloaded file with the latest GitHub CLI, run the following in the downloads directory. Use the same command with another filename to check each asset.
 
@@ -27,9 +27,32 @@ repick --version
 
 ## Maintainers
 
-The static site in `site/` can be served without a build. Run `npm run demo` locally. To publish the sample site, select GitHub Actions under Settings → Pages and run **Deploy interactive demo** on main. Only the static sample directory is uploaded. Never host the live project dashboard.
+### Publish the interactive demo
 
-The optional **Publish verified editor extension** workflow verifies the released VSIX and publishes to the selected registry. First create the kazu-labs publisher in the Visual Studio Marketplace or Open VSX, complete the registry's agreements and configure the corresponding repository secret, `VSCE_PAT` or `OVSX_PAT`. Each registry requires a separate manual dispatch. The npm workflow is independent.
+Run `npm run demo` locally. In [Pages settings](https://github.com/Kazu-Labs/repick/settings/pages), select **GitHub Actions** as the source. Run the following from an authenticated GitHub CLI.
+
+```sh
+gh workflow run demo.yml -R Kazu-Labs/repick --ref main
+```
+
+The workflow deploys only `site/` and compares the public HTML, CSS, JavaScript and video with the checkout. Use the verified URL in the run summary. Never host the live project dashboard.
+
+### Publish the editor extension
+
+Use a numeric `major.minor.patch` version in `editor/package.json` and increment it for each new build. The VSIX carries the pre-release flag. The root package version selects the GitHub release tag. To test locally, run `npm ci && npm run build:editor && node scripts/test-editor.cjs` with Node 24.11+ and `unzip`.
+
+The usual release workflow includes the VSIX. To add a new editor version to an existing public release, run **Prepare Repick release** with **editor_only** checked. It tests the package, attests it and adds a separate checksum. Existing files are preserved.
+
+1. For Visual Studio Marketplace, [register or select the publisher](https://marketplace.visualstudio.com/manage) with ID `kazu-labs`. In [Azure DevOps](https://dev.azure.com/), open **User settings → Personal access tokens**. Create a token for **All accessible organizations** with **Marketplace → Manage** and save it as `VSCE_PAT`.
+2. For Open VSX, sign in with GitHub, complete the Eclipse publisher agreement and [create a token](https://open-vsx.org/user-settings/tokens). Save it as `OVSX_PAT`. The workflow creates the `kazu-labs` namespace if missing and checks access to an existing one.
+3. Save tokens only in [GitHub Actions repository secrets](https://github.com/Kazu-Labs/repick/settings/secrets/actions). Use the following commands to check the artifact and secret presence, then publish. The check does not authenticate to either store.
+
+```sh
+gh workflow run editor.yml -R Kazu-Labs/repick --ref main -f registry=Both -f verify_only=true
+gh workflow run editor.yml -R Kazu-Labs/repick --ref main -f registry=Both
+```
+
+Both jobs verify the release workflow's attestation and exercise the downloaded package before publishing. If one store succeeds, retry only the other with `-f registry="Open VSX"` or `-f registry="Visual Studio Marketplace"`. Check each public listing for the expected version before announcing it.
 
 ## Performance
 

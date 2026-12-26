@@ -22,3 +22,18 @@ jobs:
           path: site
       - id: site
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - name: Verify the published page, scripts, styles and video
+        env:
+          URL: ${{ steps.site.outputs.page_url }}
+        run: |
+          for file in index.html demo.js demo.css walkthrough.mp4; do
+            path="$file"
+            if [[ "$file" == index.html ]]; then path=""; fi
+            for attempt in {1..12}; do
+              if curl -fsSL --max-time 20 "${URL%/}/$path" -o "$RUNNER_TEMP/$file" &&
+                 cmp -s "site/$file" "$RUNNER_TEMP/$file"; then break; fi
+              sleep 5
+            done
+            cmp "site/$file" "$RUNNER_TEMP/$file"
+          done
+          echo "[Open the verified demo]($URL)" >> "$GITHUB_STEP_SUMMARY"

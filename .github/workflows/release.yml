@@ -1,6 +1,11 @@
 name: Prepare Repick release
 on:
   workflow_dispatch:
+    inputs:
+      editor_only:
+        description: Attach a new editor version to an existing public release
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,17 +27,27 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - run: npm ci
       - name: Build public npm archive
+        if: '!inputs.editor_only'
         run: |
-          npm ci
           npm run build
           archive=$(npm pack --ignore-scripts --silent)
           mv "$archive" repick.tgz
           npm publish ./repick.tgz --dry-run --access public --tag latest
-      - name: Package the editor extension and checksum all downloads
+      - name: Package and exercise the editor extension
         run: |
+          if [[ "${{ inputs.editor_only }}" == true ]]; then npm run build:viewer; fi
           node scripts/editor.mjs
-          cp dist/editor/*.vsix site/walkthrough.mp4 .
+          node scripts/test-editor.cjs
+          cp dist/editor/*.vsix .
+      - name: Checksum the new extension
+        if: inputs.editor_only
+        run: sha256sum repick-*.vsix > SHA256SUMS
+      - name: Checksum all downloads
+        if: '!inputs.editor_only'
+        run: |
+          cp site/walkthrough.mp4 .
           node scripts/downloads.mjs
           sha256sum repick.tgz repick-*.vsix walkthrough.mp4 repick-demo.html repick.rb | tee SHA256SUMS
       - name: Sign the release checksums with GitHub build provenance
@@ -40,7 +55,18 @@ jobs:
         with:
           subject-checksums: SHA256SUMS
           create-storage-record: false
+      - name: Add a new editor build without replacing any existing assets
+        if: inputs.editor_only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(node -p 'require("./package.json").version')"
+          asset="repick-$(node -p 'require("./editor/package.json").version').vsix"
+          test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = false
+          cp SHA256SUMS "$asset.sha256"
+          gh release upload "$tag" "$asset" "$asset.sha256"
       - name: Attach the downloads to the matching draft
+        if: '!inputs.editor_only'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
