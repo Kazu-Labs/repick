@@ -31,6 +31,8 @@ If npm asks to install `@kazu-labs/repick`, press **Enter**. Open the **Repick**
 
 Repick works in a plain folder without Git, project dependencies, an account or an API key. Use the scoped package above. The unscoped package belongs to a different project.
 
+**Using VS Code or Cursor?** [Download the pre-release extension](https://github.com/Kazu-Labs/repick/releases/download/v0.6.0-alpha.1/repick-0.6.0.vsix), run **Extensions: Install from VSIX**, then try **Repick: Save Checkpoint** in a trusted local folder. [Editor guide](https://github.com/Kazu-Labs/repick/blob/main/editor/README.md)
+
 **Want to try it without touching your project?** Run `npx @kazu-labs/repick@latest demo` to practice a restore with sample code, [download the offline demo](https://github.com/Kazu-Labs/repick/releases/download/v0.6.0-alpha.1/repick-demo.html), or [watch the 30-second walkthrough](https://github.com/Kazu-Labs/repick/releases/download/v0.6.0-alpha.1/walkthrough.mp4).
 
 <picture>

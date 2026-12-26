@@ -288,6 +288,8 @@ test(
     await click('Save checkpoint')
     await click('Record')
     await click('Start recording')
+    // Let the recorder finish its baseline before the first file change.
+    await page.getByRole('button', { name: 'Pause', exact: true }).waitFor()
     write('pricing.py', 'def total():\n    return 9\n\nprint("new")\n')
     await page.getByText('File changes', { exact: true }).waitFor()
     await click('Pause')
