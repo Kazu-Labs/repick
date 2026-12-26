@@ -1,3 +1,4 @@
+import type { OpenPrompt } from './PromptReview'
 import { FileHistory, type RecoveryFile } from './FileHistory'
 import { Recent, GitEntry, type Session } from './Recent'
 import { Report } from './Report'
@@ -45,7 +46,7 @@ type State = {
   undoIds?: number[]
   name: string
   versions: Version[]
-  activePrompt?: { title: string }
+  activePrompt?: OpenPrompt
   background: boolean
   auto: boolean
   failure?: Version
@@ -290,7 +291,7 @@ function App() {
     setScope(undefined)
     resume(false)
     let cancelled = false
-    if (['save', 'record', 'scope', 'begin'].includes(modal))
+    if (['save', 'record', 'scope'].includes(modal) || (modal === 'begin' && !state?.activePrompt))
       api<Summary>('compare', { id: 0 })
         .then((value) => {
           if (!cancelled) setScope(value)
@@ -301,7 +302,7 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [modal])
+  }, [modal, state?.activePrompt?.before])
   const [error, warn] = useState('')
   const [busy, setBusy] = useState(false)
   const [dark, theme] = useState(() =>
@@ -461,9 +462,13 @@ function App() {
       } else {
         const next = await api<State>(action, data)
         setState(next)
-        if (['checkpoint', 'start', 'remove', 'import', 'begin', 'end'].includes(action)) {
-          overviewMode(action === 'end')
-          if (action === 'end') findVersion('')
+        if (
+          ['checkpoint', 'start', 'remove', 'import', 'begin', 'end', 'closeprompt'].includes(
+            action,
+          )
+        ) {
+          overviewMode(action === 'end' || action === 'closeprompt')
+          if (action === 'end' || action === 'closeprompt') findVersion('')
           select(next.versions[0]?.id || 0)
           setTarget(0)
           reset()
@@ -917,6 +922,16 @@ function App() {
           )}
           {home && !query.trim() && (
             <>
+              {state.activePrompt && (
+                <button className="openPrompt" onClick={() => setModal('begin')}>
+                  <Clock3 />
+                  <span>
+                    {state.activePrompt.title}
+                    <small>Open prompt · {state.activePrompt.agent} · Review or close</small>
+                  </span>
+                  <ChevronRight />
+                </button>
+              )}
               <Recent
                 groups={state.sessions}
                 versions={versions}
@@ -1296,6 +1311,7 @@ function App() {
         <Dialog
           title={
             {
+              begin: state.activePrompt ? 'Review open prompt' : 'Start a prompt',
               filehistory: 'File history',
               save: 'New checkpoint',
               record: 'Start recording',

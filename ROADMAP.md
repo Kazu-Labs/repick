@@ -4,6 +4,7 @@ Repick helps developers recover selected work after an experiment. It should rem
 
 ## In the 0.8 preview
 
+- Inspect and close unfinished prompts, group overlapping hooks and flag interrupted sessions for selective review
 - Search recent work, undo grouped saves or agent sessions and review deleted files from Git
 - Undo and redo across restarts with a bounded local journal and explicit recovery for interrupted writes
 - Export privacy-conscious HTML and Markdown recovery reports
@@ -24,7 +25,7 @@ Repick helps developers recover selected work after an experiment. It should rem
 
 ## Next improvements
 
-- Better attribution for simultaneous writers and incomplete agent runs
+- Finer attribution when clients supply per-edit events and reliable turn identifiers
 - Merges across renamed files with edits and dependency checks across more language servers
 - More fixtures for monorepos, non-ASCII source and unusual toolchains
 - Longer-running benchmarks with concurrent agent edits and retention pressure

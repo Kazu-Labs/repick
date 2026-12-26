@@ -263,6 +263,38 @@ export async function command(h, cmd, args) {
   if (cmd === 'summarize') return summarize(h, args)
   if (cmd === 'race') return race(h, args, execute)
   if (cmd === 'begin') return console.log('Safety checkpoint #' + h.begin(...args))
+  if (cmd === 'status') {
+    if (args.length && (args.length !== 1 || args[0] !== '--json'))
+      throw Error('Use repick status [--json].')
+    const status = h.promptStatus()
+    if (args.length)
+      return console.log(
+        JSON.stringify(status, (key, value) => (key === 'stamp' ? undefined : value), 2),
+      )
+    if (!status) return console.log('No open prompt. Use repick begin to start one.')
+    const { before, title, agent, started, shared, waiting, changes } = status
+    console.log(title + ' · ' + agent + ' · since ' + new Date(started).toLocaleString())
+    if (shared) console.log('Overlapping sessions. Review edits from all writers together.')
+    if (waiting) console.log('Waiting for stop events · ' + waiting)
+    console.log(
+      'Safety checkpoint #' +
+        before +
+        ' · ' +
+        changes.length +
+        (changes.length === 1 ? ' changed file' : ' changed files'),
+    )
+    for (const { status, name } of changes) console.log('  ' + status + '  ' + name)
+    console.log(
+      'When editing stops, run repick end to save the result or repick close to keep only existing snapshots. Both leave your files untouched.',
+    )
+    return
+  }
+  if (cmd === 'close') {
+    if (args.length) throw Error('Use repick close without arguments.')
+    return console.log(
+      'Closed prompt. Kept safety checkpoint #' + h.closePrompt() + ' and all working files.',
+    )
+  }
   if (cmd === 'end') return console.log('Prompt #' + h.end())
   if (cmd === 'event') return event(h, args[0])
   if (cmd === 'prompt') {
@@ -270,12 +302,12 @@ export async function command(h, cmd, args) {
     if (split < 1 || !args[split + 1]) throw Error('Use prompt "label" -- program [args].')
     const agent = basename(args[split + 1])
     const session = process.env.REPICK_SESSION || agent
-    h.begin(args.slice(0, split).join(' '), agent, session)
+    const before = h.begin(args.slice(0, split).join(' '), agent, session)
     let status = 1
     try {
       status = (await execute(args.slice(split + 1))).status
     } finally {
-      console.error('Saved prompt #' + h.end(session, status))
+      console.error('Saved prompt #' + h.end(session, status, { before }))
     }
     return
   }

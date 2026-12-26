@@ -4,7 +4,7 @@
 
 ## Undo a prompt
 
-Use **Start prompt** in the dashboard before sending a request. Give it a short, non-sensitive label. Click **Finish prompt** after the agent stops editing. Repick saves a safety checkpoint at the start and a second version at the end. Both remain until you delete them. Each project supports one open prompt. If a client exits early, inspect your files and finish the interval manually.
+Use **Start prompt** in the dashboard before sending a request. Give it a short, non-sensitive label. Click **Finish prompt** after the agent stops editing. Repick saves a safety checkpoint at the start and a second version at the end. Both remain until you delete them. Each project tracks one open interval. Wait until all writers stop before finishing it.
 
 1. Open **Undo prompts**. Select one to ten completed prompts. The selected prompt is checked by default when viewing one, otherwise the most recent prompt is checked.
 2. Click **Preview undo**. Repick reverses changes in descending version order. For text files with later edits, it attempts a three-way line merge using the end of the turn as the base. Overlapping edits, ambiguous file creation or deletion and large conflicting files are skipped with an explanation.
@@ -12,6 +12,26 @@ Use **Start prompt** in the dashboard before sending a request. Give it a short,
 4. Inspect the combined diff. Optionally test a private copy before applying. **Apply restore** changes real files. **Undo** can reverse the latest apply while the files still match.
 
 A prompt records a time interval. It includes edits from any other writer in that interval. Save your buffers first. Work on separate copies for simultaneous agents. Plain recording cannot infer which messages caused earlier edits.
+
+## Interrupted and shared prompts in the 0.8 preview
+
+If an agent stops unexpectedly or Repick says a prompt is still open, save your editor buffers and wait for any writers to stop. Open **Recent work → Review or close** or run `repick status` in the same folder. You’ll see the start time, safety checkpoint and files added, modified or removed on disk. **Compare with start** opens the diff. Use **Refresh** after more edits.
+
+| What you need | Dashboard | CLI |
+| --- | --- | --- |
+| Inspect the current interval | Review or close | `repick status` |
+| Save the current result for selective undo | Finish prompt | `repick end` |
+| Release the open prompt without another snapshot | Close without saving → Keep files and close | `repick close` |
+
+Neither choice changes your project files. Closing keeps the safety checkpoint and all other existing versions. It leaves the current work on disk without adding an entry to **Undo prompts**. You can still compare the safety checkpoint with disk. Scripts can use `repick status --json` for metadata and changed paths, or `null` when no prompt is open.
+
+### When agents overlap
+
+Hooks from different sessions in the same folder share one interval until every participating session sends a stop event. **Shared edits** lists the participating tools. Repick can’t identify which writer made each change. A manual prompt or CLI wrapper still needs its own finish, even if an agent hook stops. Use separate worktrees or [parallel experiments](#parallel-experiments) for independent results.
+
+If a new submission arrives from the only remaining hooked session before its stop, Repick saves the previous interval as **Interrupted** and starts the next one. Finishing a prompt while a stop is missing also flags the interval. A stop event identifies only the session, so a delayed event from that same session can end the new interval. Check the saved times and paths.
+
+For a shared or interrupted interval, or a wrapped command that exited unsuccessfully, **Undo prompts** and **Undo session** start with all files unchecked. Select just the changes you intend to undo. Untracked writers outside these hooks can still edit the same files.
 
 ## Terminal and native hooks
 

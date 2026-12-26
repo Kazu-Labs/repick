@@ -254,7 +254,10 @@ export function history(folder = process.cwd()) {
     const validation = activity.setting('validation')
     return {
       stamp,
-      warnings: warnings(changes, snapshot.files),
+      warnings: [
+        ...activity.notices(picks.flatMap((pick) => pick.ids || [])),
+        ...warnings(changes, snapshot.files),
+      ],
       kept: [...snapshot.files.keys()].filter((n) => !changes.some((c) => c.name === n)).length,
       validation: validation?.stamp === stamp ? validation : null,
       changes: changes.map((c) => ({

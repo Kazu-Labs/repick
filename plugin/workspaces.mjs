@@ -508,6 +508,6 @@ export async function event(h, agent) {
             .split('\n')[0]
             .slice(0, 80)
         : agent + ' prompt'
-    h.begin(label, agent, session)
-  } else if (data.hook_event_name === 'Stop' && h.activity()?.session === session) h.end(session)
+    h.hookStart(label, agent, session)
+  } else if (data.hook_event_name === 'Stop') h.hookStop(session)
 }

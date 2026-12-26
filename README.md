@@ -63,6 +63,7 @@ The registry commands above install the published release. To test the features 
 
 - **Lost files?** Run `repick recover` to find missing files in local history and Git. Select several to review and restore together. This works on your first run if Git has a copy.
 - **Already committed the deletion?** Run `repick recover src/cart.py` with the original path. Choose a saved copy or an earlier commit and review the diff. Applying changes leaves Git staging and branches alone.
+- **Agent stopped midway?** Run `repick status` or open the prompt on the dashboard to inspect changed files. Use `repick end` to save the result or `repick close` to keep the existing snapshots. Both leave your files untouched. [How shared and interrupted prompts work](https://github.com/Kazu-Labs/repick/blob/main/docs/prompts.md#interrupted-and-shared-prompts-in-the-08-preview)
 - **Undo a session.** Open **Recent work** to see nearby saves grouped by time and named after the edits. Choose **Undo session**, keep the parts you want and review the diff. You decide when to apply.
 - **Change your mind.** Use **Undo** and **Redo** across restarts. **Details → Undo all** returns affected files to their state before the retained restores when safe. Repick keeps up to 20 restores within a 64 MiB budget.
 - **Explain a fix.** Choose **Export recovery report** during review or **Details → Prepare recovery report** after applying. HTML and Markdown stay local. File paths and code are opt-in.

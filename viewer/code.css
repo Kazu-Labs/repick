@@ -1376,3 +1376,63 @@ nav {
 .batchFiles button.solid {
   margin: 0;
 }
+.promptReview h3 {
+  font-size: 18px;
+  margin-bottom: 6px;
+}
+.promptReview > small {
+  overflow-wrap: anywhere;
+}
+.promptReview .sessionButtons,
+.promptActions {
+  justify-content: space-between;
+}
+.promptReview ul {
+  padding: 0;
+  max-height: 25vh;
+  overflow: auto;
+  margin: 0 0 14px;
+  border-top: 1px solid var(--line);
+}
+.promptReview li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.promptReview li small {
+  flex: none;
+}
+.promptReview p,
+.promptNotice {
+  margin-top: 16px;
+}
+.promptNotice {
+  background: var(--soft);
+  padding: 12px 14px;
+  border-radius: 10px;
+  line-height: 1.5;
+}
+.promptActions button.solid {
+  margin: 0 0 0 auto;
+}
+.openPrompt {
+  width: 100%;
+  gap: 12px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  padding: 14px 16px;
+  text-align: left;
+  border-radius: 14px;
+}
+.openPrompt span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.openPrompt small {
+  display: block;
+  margin-top: 5px;
+}

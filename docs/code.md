@@ -35,6 +35,8 @@ Open the dashboard in a folder with history. Search for a file, date or prompt, 
 
 Automatic saves on the same Git revision form a session until a gap exceeds 15 minutes, an hour passes, or another kind of checkpoint intervenes. Agent prompts use their own before and after snapshots. Repick suggests a short name from paths or a recognized function locally. **Review changes** compares the saved endpoints. **Undo session** proposes reversing that interval against the files on disk, keeping independent later edits. Overlaps are skipped for manual review. Without a previous checkpoint, recovery begins at the first retained snapshot.
 
+If a prompt is still open, choose **Review or close** to inspect its changes before starting a new one. The dashboard flags overlapping hook sessions and interrupted prompts. [Inspect or close a prompt](prompts.md#interrupted-and-shared-prompts-in-the-08-preview).
+
 ### Recover missing files
 
 Run `repick recover` to open **Missing**. In the dashboard, choose **File history → Missing**. Opening recovery from the CLI keeps recording off even if you usually resume it on launch.

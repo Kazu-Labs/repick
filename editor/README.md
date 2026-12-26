@@ -15,6 +15,8 @@ Open a trusted local folder with Node.js 24.11+ installed. The extension include
 
 To track a prompt, run **Repick: Start Prompt** before the agent works and **Repick: Finish Prompt** after it saves. History is shared with the local Repick CLI by default. The dashboard stops when the extension host exits.
 
+If an agent stops early in the 0.8 preview, use **Repick: Open History** and select **Review or close**. Inspect the changed files and choose **Finish prompt** to save the result or **Close without saving** to keep the existing snapshots. Both leave your files untouched.
+
 ## Recover a deleted file in the 0.8 preview
 
 Run **Repick: Recover Deleted File** in the Command Palette. The dashboard finds missing paths in local history and Git, even on your first run if Git has a copy. Open a filename to compare versions or check several files to recover them together. Check for moves or renames, then review the diff before **Apply restore**. Git staging stays unchanged. Without Git, Repick needs an earlier saved copy.

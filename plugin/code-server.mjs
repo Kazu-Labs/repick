@@ -76,7 +76,7 @@ export async function dashboard(h, { undoIds, clock = recorder(h), recoverFile }
     const versions = h.list()
     return {
       name: h.name,
-      activePrompt: h.activity(),
+      activePrompt: h.promptInfo(),
       settings: h.settings(),
       background: !!service(h),
       versions,
@@ -99,8 +99,18 @@ export async function dashboard(h, { undoIds, clock = recorder(h), recoverFile }
       case 'begin':
         h.begin(data.label)
         break
+      case 'promptstatus':
+      case 'closeprompt':
       case 'end':
-        h.end()
+        if (!Number.isSafeInteger(data.before)) throw Error('Reopen the prompt.')
+        if (action === 'promptstatus') return h.promptStatus(data.before)
+        if (action === 'closeprompt') {
+          if (typeof data.revision !== 'string') throw Error('Reopen the prompt.')
+          h.closePrompt(data.before, data.revision)
+        } else {
+          if (typeof data.stamp !== 'string') throw Error('Review the prompt before finishing.')
+          h.end(undefined, undefined, { before: data.before, stamp: data.stamp })
+        }
         break
       case 'health':
         return diagnose(h)

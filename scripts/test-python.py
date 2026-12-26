@@ -49,6 +49,12 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "Before edit" in run("list")
     serve([], "/__repick/", "Code history")
     serve([], "/practice/", "Shipping threshold")
+    assert "Safety checkpoint" in run("begin", "Check prices")
+    source.write_text("print(18)\n")
+    assert "Modified  price.py" in run("status")
+    assert "Kept safety checkpoint" in run("close")
+    assert source.read_text() == "print(18)\n"
+    assert run("status", "--json").strip() == "null"
     source.unlink()
     serve(["recover", "price.py"], "/__repick/", "Code history")
     assert not source.exists()

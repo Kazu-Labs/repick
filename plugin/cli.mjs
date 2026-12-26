@@ -14,6 +14,7 @@ Start here
   repick checkpoint    Save the state before an edit
   repick recover       Find missing files in local history and Git
   repick recover PATH  Review copies of one file, e.g. repick recover src/cart.py
+  repick status        Inspect an unfinished prompt and its changed files
   repick list          Find the saved checkpoint number
   repick diff 1        Compare checkpoint 1 with disk
 
@@ -32,7 +33,9 @@ Other commands
   race "task" --agent JSON ...      Run agents in separate copies, optionally --test JSON
   summarize id [-- program ...]     Explain a change, optionally with a local model
   begin [label] [agent] [session]    Save a safety checkpoint
-  end                               Finish the active prompt
+  status [--json]                   Check an open prompt without saving
+  end                               Save the active prompt and its result
+  close                             Close without saving a result, keep files and checkpoints
   prompt <label> -- cmd [args]      Wrap one coding agent invocation
   event claude|codex|cursor                Read a lifecycle hook from stdin
   passing                           Show the latest verified test checkpoint
@@ -89,6 +92,8 @@ async function main() {
       'race',
       'summarize',
       'begin',
+      'status',
+      'close',
       'end',
       'prompt',
       'event',

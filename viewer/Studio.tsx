@@ -1,3 +1,4 @@
+import { PromptReview, type OpenPrompt } from './PromptReview'
 import { useEffect, useState } from 'react'
 import {
   ArrowRight,
@@ -33,6 +34,8 @@ export type Version = {
   paths?: string[]
   status?: number
   exit?: number
+  shared?: boolean
+  interrupted?: boolean
 }
 export type Settings = { interval: number; keep: number; mb: number; privatePaths: boolean }
 export type Pick = {
@@ -56,7 +59,7 @@ type StudioProps = {
   versions: Version[]
   id: number
   settings: Settings
-  activePrompt?: { title: string }
+  activePrompt?: OpenPrompt
   mode: string
   setMode: (m: string) => void
   jump: (id: number, target?: number) => void
@@ -119,6 +122,7 @@ export function search(versions: Version[], query: string) {
 }
 type Part = { key: string; label: string }
 type Proposal = {
+  notices?: string[]
   picks: (Pick & { parts: Part[] })[]
   conflicts: { name: string; message: string }[]
 }
@@ -161,7 +165,10 @@ export function Studio({
     if (mode === 'sessionplan' && sessionPlan) {
       load(true)
       api<Proposal>('sessionplan', { id: sessionPlan.id, base: sessionPlan.base })
-        .then(offer)
+        .then((plan) => {
+          if (plan.notices?.length) skip(plan.picks.map((p) => p.name))
+          offer(plan)
+        })
         .catch((e) => warn(e.message))
         .finally(() => load(false))
     }
@@ -188,7 +195,8 @@ export function Studio({
     selectParts(new Map())
     api<Proposal>('suggest', { ids, restore })
       .then((plan) => {
-        if (keepStyles)
+        if (plan.notices?.length) skip(plan.picks.map((p) => p.name))
+        else if (keepStyles)
           skip(
             plan.picks
               .filter((p) => /\.(css|scss|less|sass|styl)$/i.test(p.name))
@@ -321,15 +329,7 @@ export function Studio({
     )
   if (mode === 'begin')
     return activePrompt ? (
-      <>
-        <p>
-          Finish “{activePrompt.title}” after your agent stops editing. Changes from other tools
-          during this interval are included too.
-        </p>
-        <button disabled={busy} className="solid" onClick={() => act('end')}>
-          Finish prompt
-        </button>
-      </>
+      <PromptReview prompt={activePrompt} api={api} act={act} jump={jump} busy={busy} warn={warn} />
     ) : (
       <form
         onSubmit={(e) => {
@@ -495,6 +495,11 @@ export function Studio({
           Select a whole file or just the parts to restore. Everything else stays as it is. Review
           replaces your previous selection.
         </p>
+        {!!proposal.notices?.length && (
+          <p className="promptNotice">
+            {proposal.notices.join(' ')} Choose the files to undo. All start unchecked.
+          </p>
+        )}
         {proposal.conflicts.map((c) => (
           <p className="danger" key={c.name}>
             {c.name} · Skipped. {c.message}
@@ -656,7 +661,8 @@ export function Studio({
             <button onClick={() => jump(v.before!, v.id)}>
               #{v.id} · {v.label}
               <small>
-                {v.agent} · {v.summary}
+                {v.agent}
+                {v.interrupted ? ' · Interrupted' : v.exit ? ' · Exit ' + v.exit : ''} · {v.summary}
               </small>
             </button>
           </div>

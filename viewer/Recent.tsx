@@ -40,6 +40,7 @@ export function Recent({
     <section className="recent">
       {rows.map((s, i) => {
         const isLast = s === latest
+        const version = byId.get(s.id)
         const title = s.label
         return (
           <div key={s.id}>
@@ -62,6 +63,11 @@ export function Recent({
                         } as Record<string, string>
                       )[s.kind] ||
                       'Checkpoint'}
+                    {version?.interrupted
+                      ? ' · Interrupted'
+                      : version?.exit
+                        ? ' · Exit ' + version.exit
+                        : ''}
                     {s.count !== undefined &&
                       ' · ' + s.count + (s.count === 1 ? ' file' : ' files')}
                   </small>

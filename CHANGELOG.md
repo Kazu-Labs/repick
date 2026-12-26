@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Inspect unfinished prompts with `repick status` or the dashboard. Close without another snapshot using `repick close`.
+- Group overlapping agent hooks, flag missing stops and require explicit file selection when previewing undo for shared, interrupted or unsuccessful runs.
 - Review and restore multiple missing files from local snapshots, the Git index and commits in one undoable operation. Use `repick recover`, File history or the editor command.
 - Look up a committed deletion by its original path with `repick recover src/cart.py`, even on the first run.
 - Group automatic saves into named sessions with a search-first dashboard and selective undo.

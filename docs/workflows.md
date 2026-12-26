@@ -14,7 +14,7 @@ Run commands from the same trusted project root. Examples use `repick` for brevi
 | Codex | `repick init --hooks codex` | `.codex/hooks.json` | UserPromptSubmit, Stop |
 | Cursor | `repick init --hooks cursor` | `.cursor/hooks.json` | beforeSubmitPrompt, stop |
 
-Restart the client, grant trust only to known projects and check client-specific hook support. Send a small test request. In **History**, verify a safety checkpoint and completed turn. A missing Stop event can leave an open interval. Review the folder and use `repick end` to finish it. Run `repick init --remove-hooks claude` to remove generated entries. Multiple clients may be comma-separated. Keep one active writer per folder. Use [manual prompt boundaries or a wrapper](prompts.md) if a client lacks hook support.
+Restart the client, grant trust only to known projects and check client-specific hook support. Send a small test request. In **History**, verify a safety checkpoint and completed turn. A missing Stop event can leave an open interval. Review the folder and use `repick end` to finish it. In the 0.8 preview, [inspect or close an unfinished prompt](prompts.md#interrupted-and-shared-prompts-in-the-08-preview) with `repick status` and `repick close`. Run `repick init --remove-hooks claude` to remove generated entries. Multiple clients may be comma-separated. Keep one active writer per folder. Use [manual prompt boundaries or a wrapper](prompts.md) if a client lacks hook support.
 
 ## Restore only part of a prompt
 

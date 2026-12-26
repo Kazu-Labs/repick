@@ -63,7 +63,9 @@ export function timeline({ query, locked, version, get, current, save, hash, che
   function begin(label = 'Agent edit', agent = 'Manual', session = 'local') {
     return locked(() => {
       if (setting('open'))
-        throw Error('A prompt is already open. Finish it with repick end before starting another.')
+        throw Error(
+          'A prompt is already open. Run repick status to review it, then repick end or repick close.',
+        )
       const turn = {
         agent: String(agent).slice(0, 40),
         session: String(session).slice(0, 80),
@@ -76,16 +78,116 @@ export function timeline({ query, locked, version, get, current, save, hash, che
       return before
     })
   }
-  function end(session, exit) {
+  function active(before) {
+    const turn = setting('open')
+    if (!turn || (before !== undefined && before !== turn.before))
+      throw Error('The open prompt changed. Run repick status or reopen the prompt.')
+    return turn
+  }
+
+  function promptInfo() {
+    const turn = setting('open')
+    if (!turn) return null
+    const { before, title, agent, shared } = turn
+    return { before, title, agent, shared, revision: hash(turn) }
+  }
+
+  function preview(turn, snapshot) {
+    const { before, title, agent, shared, pending } = turn
+    const started = query('SELECT created FROM versions WHERE id=?').get(before).created
+    const baseline = version(before).files
+    const changes = describe(baseline, snapshot.files).paths.map((name) => ({
+      name,
+      status: !baseline.has(name) ? 'Added' : snapshot.files.has(name) ? 'Modified' : 'Deleted',
+    }))
+    return {
+      before,
+      title,
+      agent,
+      started,
+      shared,
+      waiting: pending?.length || 0,
+      changes,
+      stamp: hash([turn, [...snapshot.files]]),
+    }
+  }
+
+  function promptStatus(before) {
     return locked(() => {
-      const turn = setting('open')
-      if (!turn || (session !== undefined && session !== turn.session))
+      if (before === undefined && !setting('open')) return null
+      return preview(active(before), current())
+    })
+  }
+
+  function closePrompt(before, revision) {
+    return locked(() => {
+      const turn = active(before)
+      if (revision !== undefined && revision !== hash(turn))
+        throw Error('The open prompt changed. Reopen it before closing.')
+      // Do not scan or save here. A full store or broken scan must not trap an open prompt.
+      set('open', null)
+      return turn.before
+    })
+  }
+
+  function end(session, exit, { before, stamp } = {}) {
+    return locked(() => {
+      const turn = active(before)
+      if (session !== undefined && session !== turn.session)
         throw Error('No matching prompt is open.')
       const snapshot = current()
+      if (stamp !== undefined && stamp !== hash([turn, [...snapshot.files]]))
+        throw Error('Prompt or files changed. Refresh the preview before finishing.')
       const info = describe(version(turn.before).files, snapshot.files)
-      const id = save(turn.title, 'prompt', null, snapshot, { ...turn, ...info, exit })
+      const { pending, hook, ...details } = turn
+      if (details.shared) details.session = 'shared'
+      if (pending?.length) details.interrupted = true
+      const id = save(turn.title, 'prompt', null, snapshot, { ...details, ...info, exit })
       set('open', null)
       return id
+    })
+  }
+
+  // Hooks identify intervals, never the author of an individual edit. Keep
+  // overlapping sessions in a single undo unit so changes cannot be reversed twice.
+  function hookStart(label, agent, session) {
+    return locked(() => {
+      let turn = setting('open')
+      if (turn?.hook && turn.pending.length === 1 && turn.pending[0] === session) {
+        // The same conversation continued without a Stop. Seal the old interval
+        // and start a new one atomically, retaining the original safety copy.
+        end()
+        turn = null
+      }
+      if (!turn) {
+        begin(label, agent, session)
+        set('open', { ...active(), hook: true, pending: [session] })
+        return
+      }
+      const pending = new Set(turn.pending)
+      pending.add(session)
+      if (pending.size > 32) throw Error('Too many open sessions. Run repick status.')
+      const agents = [...new Set([...(turn.agents || [turn.agent]), agent])]
+      set('open', {
+        ...turn,
+        pending: [...pending],
+        agents,
+        shared: true,
+        title: 'Shared edits',
+        agent: agents.join(' + '),
+      })
+    })
+  }
+
+  function hookStop(session) {
+    return locked(() => {
+      const turn = setting('open')
+      // Baselines from earlier releases only stored the hashed hook session.
+      if (turn && !turn.pending && turn.session === session) return end(session)
+      if (!turn?.pending?.includes(session)) return
+      turn.pending = turn.pending.filter((s) => s !== session)
+      set('open', turn)
+      if (turn.hook && !turn.pending.length) return end()
     })
   }
   function pair(id) {
@@ -139,6 +241,20 @@ export function timeline({ query, locked, version, get, current, save, hash, che
       return matches[0][0]
     return source
   }
+  function notices(ids) {
+    const messages = new Set()
+    for (const id of new Set(ids)) {
+      const row = query('SELECT data FROM details WHERE id=?').get(id)
+      if (!row) continue
+      const { shared, interrupted, exit } = JSON.parse(row.data)
+      if (shared) messages.add('Overlapping sessions include edits from multiple writers.')
+      if (interrupted)
+        messages.add('A stop event was missing. This interval may include later edits.')
+      if (exit)
+        messages.add('A command exited with status ' + exit + '. Its edits may be incomplete.')
+    }
+    return [...messages]
+  }
   function suggest(ids, restore, include, span) {
     const snapshot = current()
     const pairs = restore ? null : turns(ids, span)
@@ -181,8 +297,25 @@ export function timeline({ query, locked, version, get, current, save, hash, che
         conflicts.push({ name, message: e.message })
       }
     }
-    return { picks, conflicts }
+    const notes = pairs && ids ? notices(ids) : []
+    return { picks, conflicts, ...(notes.length ? { notices: notes } : {}) }
   }
   const activity = () => setting('open')
-  return { begin, end, activity, suggest, rewind, destination, turns, setting, set }
+  return {
+    begin,
+    end,
+    activity,
+    promptStatus,
+    promptInfo,
+    closePrompt,
+    hookStart,
+    hookStop,
+    notices,
+    suggest,
+    rewind,
+    destination,
+    turns,
+    setting,
+    set,
+  }
 }
