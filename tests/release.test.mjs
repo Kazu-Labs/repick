@@ -1,3 +1,4 @@
+import { once } from 'node:events'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -40,7 +41,7 @@ function fixture(t) {
     h.close()
     if (original) process.env.REPICK_STORE = original
     else delete process.env.REPICK_STORE
-    rmSync(dir, { recursive: true, force: true })
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
   })
   return { h, root, dir, write, read, run, cli }
 }
@@ -107,35 +108,45 @@ test('undo command opens a preselected interactive review without writing', asyn
   write('a.py', 'def price(): return 3\n\ndef items(): return 4\n')
   h.end()
   const child = spawn(process.execPath, [cli, 'undo'], { cwd: root })
-  t.after(() => {
-    child.kill()
-  })
-  const url = await new Promise((ok, fail) => {
-    child.on('exit', () => fail(Error('Dashboard exited')))
-    child.stdout.on('data', (chunk) => {
-      const match = chunk.toString().match(/http:\/\/127.0.0.1:\d+\/__repick\//)
-      if (match) ok(match[0])
+  let browser
+  try {
+    const url = await new Promise((ok, fail) => {
+      child.on('exit', () => fail(Error('Dashboard exited')))
+      child.stdout.on('data', (chunk) => {
+        const match = chunk.toString().match(/http:\/\/127.0.0.1:\d+\/__repick\//)
+        if (match) ok(match[0])
+      })
     })
-  })
-  const browser = await chromium.launch({
-    executablePath:
-      process.env.CHROMIUM_PATH ||
-      (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
-  })
-  t.after(() => browser.close())
-  const page = await browser.newPage({ viewport: { width: 375, height: 810 }, colorScheme: 'dark' })
-  page.setDefaultTimeout(9000)
-  await page.goto(url)
-  await page.getByText('Choose functions or lines').click()
-  await page.getByRole('checkbox', { name: 'price', exact: true }).check()
-  await page.getByRole('button', { name: 'Review 1 file', exact: true }).click()
-  await page.getByText('Apply restore', { exact: true }).waitFor()
-  assert.match(read('a.py'), /return 3/)
-  await page.getByText('Apply restore', { exact: true }).click()
-  await page.getByText(/Last restore/).waitFor()
-  assert.equal(read('a.py'), 'def price(): return 1\n\ndef items(): return 4\n')
-  await page.getByRole('button', { name: 'History', exact: true }).click()
-  await page.getByLabel('History position').waitFor()
+    browser = await chromium.launch({
+      executablePath:
+        process.env.CHROMIUM_PATH ||
+        (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
+    })
+
+    const page = await browser.newPage({
+      viewport: { width: 375, height: 810 },
+      colorScheme: 'dark',
+    })
+    page.setDefaultTimeout(9000)
+    await page.goto(url)
+    await page.getByText('Choose functions or lines').click()
+    await page.getByRole('checkbox', { name: 'price', exact: true }).check()
+    await page.getByRole('button', { name: 'Review 1 file', exact: true }).click()
+    await page.getByText('Apply restore', { exact: true }).waitFor()
+    assert.match(read('a.py'), /return 3/)
+    await page.getByText('Apply restore', { exact: true }).click()
+    await page.getByText(/Last restore/).waitFor()
+    assert.equal(read('a.py'), 'def price(): return 1\n\ndef items(): return 4\n')
+    await page.getByRole('button', { name: 'History', exact: true }).click()
+    await page.getByLabel('History position').waitFor()
+  } finally {
+    if (child.exitCode === null && !child.signalCode) {
+      const exited = once(child, 'exit')
+      child.kill()
+      await exited
+    }
+    await browser?.close()
+  }
 })
 
 test('matches tests by arguments, finds working source and reproduces the first failing turn', (t) => {

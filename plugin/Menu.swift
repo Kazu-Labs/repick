@@ -68,8 +68,12 @@ final class RepickMenu: NSObject {
         }
     }
 }
-let app = NSApplication.shared
-app.setActivationPolicy(.accessory)
-let controller = RepickMenu()
-controller.start()
-app.run()
+// Swift scripts execute on the main thread. Explicit isolation also supports
+// Swift 5 language mode when type-checking this top-level entry point.
+MainActor.assumeIsolated {
+    let app = NSApplication.shared
+    app.setActivationPolicy(.accessory)
+    let controller = RepickMenu()
+    controller.start()
+    withExtendedLifetime(controller) { app.run() }
+}
