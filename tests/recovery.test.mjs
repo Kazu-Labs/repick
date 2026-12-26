@@ -305,7 +305,10 @@ test('the dashboard previews every path before undoing a chain and supports orde
   await page.goto('http://127.0.0.1:' + server.address().port + '/__repick/')
   await click('Details')
   await click('Undo all 2 restores')
-  const paths = await page.locator('dialog pre').textContent()
+  const paths = await page
+    .getByRole('dialog', { name: 'Return to the starting point' })
+    .locator('pre')
+    .textContent()
   assert.match(paths, /shipping.py/)
   assert.match(paths, /cart.js/)
   assert.equal(read(), 'a')

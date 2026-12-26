@@ -117,6 +117,7 @@ function launch(dir) {
       '/target:winexe',
       '/r:System.Drawing.dll',
       '/r:System.Windows.Forms.dll',
+      '/r:System.Web.dll',
       '/r:System.Web.Extensions.dll',
       '/out:' + exe,
       source,
