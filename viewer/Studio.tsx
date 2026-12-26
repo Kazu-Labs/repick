@@ -20,7 +20,7 @@ export type Version = {
   label: string
   ref: string
   kind: string
-  regression?: { candidate: number | null; count: number; passing: number }
+  regression?: { changed?: number; candidate: number | null; count: number; passing: number }
   testExit?: number
   ms?: number
   usd?: number
@@ -48,6 +48,8 @@ export type Pick = {
 export type Client = <T>(action: string, data?: unknown) => Promise<T>
 type StudioProps = {
   undoIds?: number[]
+  keepStyles?: boolean
+  failureId?: number
   api: Client
   versions: Version[]
   id: number
@@ -63,7 +65,8 @@ type StudioProps = {
 }
 export const titles: Record<string, string> = {
   history: 'Project history',
-  recover: 'Recover work',
+  recover: 'Restore work',
+  regression: 'Preview recovery',
   commands: 'Quick actions',
   sessions: 'Prompt history',
   passing: 'Passing tests',
@@ -118,6 +121,8 @@ type Proposal = {
 }
 export function Studio({
   undoIds,
+  keepStyles,
+  failureId,
   api,
   versions,
   id,
@@ -149,6 +154,13 @@ export function Studio({
   const passing = versions.filter((v) => v.passed)
   useEffect(() => {
     if (mode === 'rewind' && undoIds?.length) propose()
+    if (mode === 'regression' && failureId) {
+      load(true)
+      api<Proposal>('recovery', { id: failureId })
+        .then(offer)
+        .catch((e) => warn(e.message))
+        .finally(() => load(false))
+    }
     if (mode === 'git')
       api<typeof commits>('commits')
         .then(log)
@@ -164,13 +176,21 @@ export function Studio({
     skip([])
     selectParts(new Map())
     api<Proposal>('suggest', { ids, restore })
-      .then(offer)
+      .then((plan) => {
+        if (keepStyles)
+          skip(
+            plan.picks
+              .filter((p) => /\.(css|scss|less|sass|styl)$/i.test(p.name))
+              .map((p) => p.name),
+          )
+        offer(plan)
+      })
       .catch((e) => warn(e.message))
       .finally(() => load(false))
   }
   const actions = [
     ['history', 'Explore project history', History],
-    ['recover', 'Recover work', Undo2],
+    ['recover', 'Restore work', Undo2],
     ['sessions', 'Browse agent sessions', Clock3],
     ['rewind', 'Undo prompts', Undo2],
     ['begin', activePrompt ? 'Finish prompt' : 'Start prompt', SquareTerminal],
@@ -182,6 +202,12 @@ export function Studio({
     ['preferences', 'Storage and privacy', Settings2],
     ['save', 'Save checkpoint', History],
   ] as const
+  if (mode === 'regression' && !proposal)
+    return (
+      <p>
+        {loading ? 'Checking working files…' : 'Close and retry if the test results have changed.'}
+      </p>
+    )
   if (mode === 'history')
     return moment ? (
       <>
@@ -323,6 +349,7 @@ export function Studio({
           act('preferences', options)
         }}
       >
+        <Health api={api} />
         <p>
           Limits apply to this project. Older automatic versions expire first on the next capture.
           Named checkpoints and prompt pairs are retained.
@@ -441,6 +468,10 @@ export function Studio({
     return (
       <>
         <p>
+          {mode === 'regression' &&
+            'Restore changed files from the matching pass. New files and later edits stay on disk. Run tests again after restoring. '}
+          {keepStyles &&
+            'Stylesheet files start unchecked. Review inline styles in other files yourself. '}
           Select a whole file or just the parts to restore. Everything else stays as it is. Review
           replaces your previous selection.
         </p>
@@ -517,7 +548,9 @@ export function Studio({
           skipped
         </p>
         <div className="actions">
-          <button onClick={() => offer(undefined)}>Back</button>
+          <button onClick={() => (mode === 'regression' ? setMode('recover') : offer(undefined))}>
+            Back
+          </button>
           <button className="solid" disabled={!picks.length || busy} onClick={() => review(picks)}>
             Review {count} {count === 1 ? 'file' : 'files'}
           </button>
@@ -616,5 +649,59 @@ export function Studio({
         </button>
       )}
     </>
+  )
+}
+
+function Health({ api }: { api: Client }) {
+  const [health, show] = useState<{
+    storage: number
+    encrypted: boolean
+    versions: number
+    agents: { detected: boolean; agent: string; connected: boolean }[]
+  }>()
+  const [result, report] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    api<NonNullable<typeof health>>('health')
+      .then(show)
+      .catch((e) => report(e.message))
+  }, [api])
+  async function verify() {
+    setBusy(true)
+    try {
+      const { versions, contents } = await api<{ versions: number; contents: number }>('verify')
+      report('Verified ' + versions + ' versions and ' + contents + ' unique file contents.')
+    } catch (e) {
+      report((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const agents = health?.agents
+    .filter((a) => a.detected)
+    .map((a) => a.agent + (a.connected ? ' connected' : ' detected'))
+  return (
+    <section className="signal">
+      {health && (
+        <>
+          <strong>
+            {health.storage < 1048576
+              ? Math.ceil(health.storage / 1024) + ' KiB'
+              : (health.storage / 1048576).toFixed(1) + ' MiB'}{' '}
+            on disk · {health.versions} versions
+          </strong>
+          <p>
+            {health.encrypted
+              ? 'Encrypted content. File names and labels remain visible.'
+              : 'Stored locally as plain text.'}
+          </p>
+          {!!agents?.length && <p>{agents.join(' · ')}</p>}
+        </>
+      )}
+      <button className="border" type="button" disabled={busy} onClick={verify}>
+        {busy ? 'Checking…' : 'Verify history'}
+      </button>
+      {result && <p role="status">{result}</p>}
+    </section>
   )
 }

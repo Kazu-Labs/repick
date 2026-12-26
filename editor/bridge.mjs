@@ -10,6 +10,12 @@ if (op === 'open') {
   try {
     const action = {
       checkpoint: () => h.save(arg),
+      capture: () => {
+        if (h.recovery()?.state === 'Pending') throw Error('Recover the interrupted restore first.')
+        const live = h.current()
+        if (!live.files.size) throw Error('No eligible files. Review your capture scope.')
+        return h.save('Editor save', 'auto', null, live)
+      },
       begin: () => h.begin(arg, 'Editor', 'editor'),
       end: () => h.end(),
       list: () => h.list().map(({ id, label }) => ({ id, label })),

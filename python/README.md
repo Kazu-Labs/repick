@@ -7,13 +7,13 @@ Undo one part of an AI edit and keep the rest. Repick saves local checkpoints, c
 With [uv](https://docs.astral.sh/uv/), run the interactive exercise in a sample project.
 
 ```sh
-uvx repick@0.6.0a1 demo
+uvx repick@0.7.0a1 demo
 ```
 
 Or install in a Python 3.10+ virtual environment.
 
 ```sh
-python -m pip install repick==0.6.0a1
+python -m pip install repick==0.7.0a1
 repick demo
 ```
 
@@ -21,7 +21,7 @@ Open the link from the terminal. Restore the free shipping threshold and check t
 
 ## Start a project history
 
-Run `repick` in a trusted project folder, or use `uvx repick@0.6.0a1` without a permanent install. If another tool owns the command, use `python -m repick` in the environment where you installed it.
+Run `repick` in a trusted project folder, or use `uvx repick@0.7.0a1` without a permanent install. If another tool owns the command, use `python -m repick` in the environment where you installed it.
 
 1. Check **Capture scope** and exclude private paths with `.repickignore`. Only saved files on disk are captured, including eligible untracked files.
 2. Save a checkpoint before editing, or use **Start prompt** and **Finish prompt** around an agent edit.
@@ -36,6 +36,12 @@ repick list
 ```
 
 After editing a file, run `repick diff 1` with the checkpoint number from your list.
+
+## Remember this project
+
+Choose **Record**, review eligible files and enable **Resume when I reopen Repick here**. Press **Pause** to stop and disable resume. You can also run `repick init --auto` to save a checkpoint and enable resume for the next dashboard launch.
+
+Use `repick verify` to check saved contents. Run tests through `repick test -- python -m unittest` to get recovery suggestions when the same test command fails after a pass.
 
 ## What gets installed
 

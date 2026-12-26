@@ -23,7 +23,7 @@ The proposed route is `https://kazulabs.com/repick/`. Nothing in this kit deploy
 
 ## Review before launch
 
-1. In the sample, choose **Restore 1 change**. The shipping threshold should return to $75 and three $20 items should still total $60.
+1. Choose a sample with the file menu. Try `form.css` and `api.js`, then return to `checkout.py`. In the Python sample, choose **Restore 1 change**. The shipping threshold should return to $75 and three $20 items should still total $60.
 2. Choose **Undo restore**, select both changes, and check that the cart now fails. Try **Reset** and switch themes.
 3. On a phone, verify the code fits, play the walkthrough and close it. Verify the install command from a trusted test folder.
 4. Check the site's own header, privacy policy and routing on staging. Confirm the live URL and that the project listing uses the intended canonical route.

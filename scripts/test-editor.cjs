@@ -30,7 +30,13 @@ let commands = {},
   preview,
   url,
   errors = []
-const context = { asAbsolutePath: (f) => path.resolve(base, f), subscriptions: [] }
+let onSave
+const state = new Map()
+const context = {
+  workspaceState: { get: (k, d) => state.get(k) ?? d, update: (k, v) => state.set(k, v) },
+  asAbsolutePath: (f) => path.resolve(base, f),
+  subscriptions: [],
+}
 const api = {
   workspace: {
     isTrusted: true,
@@ -40,12 +46,15 @@ const api = {
       provider = p
     },
     onDidCloseTextDocument: () => {},
+    onDidSaveTextDocument: (fn) => {
+      onSave = fn
+    },
   },
   window: {
     activeTextEditor: { document: { uri: file } },
     showInputBox: async () => 'Before',
     showQuickPick: async (options) => options.at(-1),
-    showInformationMessage: () => {},
+    showInformationMessage: async () => 'Enable',
     showErrorMessage: (e) => errors.push(e),
   },
   commands: {
@@ -80,13 +89,30 @@ async function main() {
     await commands['repick.end']()
     await commands['repick.diff']()
     assert.equal(preview, 'old')
+    await commands['repick.recordSaves']()
+    assert.equal([...state.values()][0], true)
+    fs.writeFileSync(file.fsPath, 'saved')
+    await onSave({ uri: file })
+    await commands['repick.recordSaves']()
+    assert.equal([...state.values()][0], false)
+    const list = () =>
+      JSON.parse(
+        execFileSync(process.execPath, [path.join(base, 'plugin/bridge.mjs'), 'list'], {
+          cwd: root,
+        }),
+      )
+    assert.equal(list()[0].label, 'Editor save')
+    const count = list().length
+    fs.writeFileSync(file.fsPath, 'paused')
+    await onSave({ uri: file })
+    assert.equal(list().length, count)
     await commands['repick.open']()
     assert.match(url, /127\.0\.0\.1:/)
     const html = await fetch(url).then((r) => r.text())
     assert.match(html, /Code history/)
     assert.deepEqual(errors, [])
     console.log(
-      'Packaged VSIX passed five commands with simulated editor APIs and a real local server',
+      'Packaged VSIX passed six commands with simulated editor APIs and a real local server',
     )
   } finally {
     for (const s of context.subscriptions) s?.dispose()

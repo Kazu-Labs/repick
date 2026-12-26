@@ -280,3 +280,147 @@ test('a restored function suggests missing types and helpers', (t) => {
   assert.match(review.warnings.join(' '), /type Price/)
   assert.match(review.warnings.join(' '), /function round/)
 })
+
+test('opt-in automatic recording resumes per project, deduplicates and turns off explicitly', async (t) => {
+  const { h, write, run } = fixture(t)
+  const { recorder } = await import('../plugin/code-server.mjs')
+  const clock = recorder(h)
+  t.after(() => clock.pause())
+  write('main.py', 'v=1')
+  clock.resume()
+  assert.equal(clock.status().recording, false)
+  assert.equal(run(['init', '--auto']).status, 0)
+  clock.resume()
+  assert.equal(clock.status().recording, true)
+  assert.equal(h.list().length, 1)
+  clock.pause()
+  write('main.py', 'v=2')
+  clock.resume()
+  assert.equal(h.list().length, 2)
+  clock.pause()
+  assert.equal(run(['init', '--no-auto']).status, 0)
+  clock.resume()
+  assert.equal(clock.status().recording, false)
+  assert.equal(h.verify().contents, 2)
+  assert.match(run(['verify']).stdout, /History verified/)
+})
+test('verified recovery preserves later edits, files added after a pass and unrelated work', async (t) => {
+  const { h, write, read } = fixture(t)
+  const { testInfo, recoveryPlan, failure, find } = await import('../plugin/insights.mjs')
+  const record = (status) => {
+    const snapshot = h.current()
+    return h.save('Test', 'test', null, snapshot, testInfo(h, ['check'], snapshot, status))
+  }
+  write('login.py', 'v=1')
+  write('styles.css', 'old')
+  write('notes.md', 'original')
+  const good = record(0)
+  h.begin('Login form', 'Claude')
+  write('login.py', 'v=2')
+  write('styles.css', 'new')
+  write('new.py', 'added')
+  const prompt = h.end()
+  const bad = record(1)
+  write('notes.md', 'later')
+  write('styles.css', 'later')
+  assert.equal(failure(h.list()).id, bad)
+  assert.equal(failure(h.list()).regression.changed, 3)
+  const plan = recoveryPlan(h, bad)
+  assert.deepEqual(
+    plan.picks.map((p) => p.name),
+    ['login.py'],
+  )
+  assert.deepEqual(
+    plan.conflicts.map((p) => p.name),
+    ['styles.css'],
+  )
+  assert.equal(find(h, 'Find the last version where my tests passed').results[0].id, good)
+  assert.equal(find(h, 'Bring back the login page from today').results[0].id, bad)
+  assert.equal(find(h, 'yesterday').results.length, 0)
+  assert.deepEqual(find(h, 'undo the last Claude change but keep the styling').undo, {
+    id: prompt,
+    keepStyles: true,
+  })
+  assert.equal(find(h, 'undo last Cursor change').results.length, 0)
+  const review = h.review(plan.picks)
+  assert.equal(read('login.py'), 'v=2')
+  h.apply(plan.picks, review.stamp)
+  assert.equal(read('login.py'), 'v=1')
+  assert.equal(read('styles.css'), 'later')
+  assert.equal(read('notes.md'), 'later')
+  assert.equal(read('new.py'), 'added')
+  record(0)
+  assert.equal(failure(h.list()), undefined)
+  assert.throws(() => recoveryPlan(h, bad), /changed/)
+})
+test('verify detects missing content without touching the working tree', async (t) => {
+  const { h, root, write, read } = fixture(t)
+  const { DatabaseSync } = await import('node:sqlite')
+  const { storage } = await import('../plugin/worktree.mjs')
+  write('main.js', 'const x=1')
+  h.save()
+  const db = new DatabaseSync(storage(root))
+  db.exec('DELETE FROM blobs')
+  db.close()
+  assert.throws(() => h.verify(), /damaged file/)
+  assert.equal(read('main.js'), 'const x=1')
+})
+
+test('dashboard suggests a test recovery and previews agent undo without styles', async (t) => {
+  const { h, root, write, read } = fixture(t)
+  const { testInfo } = await import('../plugin/insights.mjs')
+  const { dashboard } = await import('../plugin/code-server.mjs')
+  function record(status) {
+    const snapshot = h.current()
+    h.save(
+      'test · pytest',
+      'test',
+      { status, text: 'Checkout', ms: 25 },
+      snapshot,
+      testInfo(h, ['pytest'], snapshot, status),
+    )
+  }
+  write('price.py', 'limit=75')
+  write('form.css', '.box { padding: 8px }')
+  record(0)
+  h.begin('Refine checkout', 'Claude')
+  write('price.py', 'limit=50')
+  write('form.css', '.box { padding: 16px }')
+  h.end()
+  record(1)
+  const browser = await chromium.launch({
+    executablePath:
+      process.env.CHROMIUM_PATH ||
+      (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
+  })
+  const server = await dashboard(history(root))
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 375, height: 810 },
+      colorScheme: 'dark',
+    })
+    page.setDefaultTimeout(9000)
+    const click = (name) => page.getByRole('button', { name, exact: true }).click()
+    await page.goto('http://127.0.0.1:' + server.address().port + '/__repick/')
+    await click('Preview recovery')
+    await page.getByText('Review 2 files', { exact: true }).waitFor()
+    await click('Close')
+    const search = page.getByLabel('Search history')
+    await search.fill('Undo the last Claude change but keep the styling')
+    await search.press('Enter')
+    await click('Preview undo #3')
+    await click('Review 1 file')
+    assert.equal(read('price.py'), 'limit=50')
+    await click('Apply restore')
+    await page.getByText(/Last restore/).waitFor()
+    assert.equal(read('price.py'), 'limit=75')
+    assert.match(read('form.css'), /16px/)
+    await click('Capture scope')
+    await click('Storage and privacy')
+    await click('Verify history')
+    await page.getByText(/Verified 4 versions/).waitFor()
+  } finally {
+    await browser.close()
+    await new Promise((resolve) => server.close(resolve))
+  }
+})

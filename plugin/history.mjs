@@ -329,6 +329,37 @@ export function history(folder = process.cwd()) {
     })
   }
   const activity = timeline({ query, locked, version, get, current, save, hash, check, root })
+  function verify() {
+    // Read a single consistent snapshot, even if a background recorder is running.
+    return locked(() => {
+      const checks = query('PRAGMA integrity_check').all()
+      if (checks.length !== 1 || checks[0].integrity_check !== 'ok')
+        throw Error(
+          'SQLite integrity check failed. Preserve the history database before continuing.',
+        )
+      const versions = list()
+      const ids = new Set(versions.map((v) => v.id))
+      const hashes = new Set()
+      for (const { id, before } of versions) {
+        if (before && !ids.has(before)) throw Error('Missing baseline for #' + id)
+        const snapshot = version(id)
+        for (const [name, item] of snapshot.files) {
+          const key = item?.[0]
+          if (!key || typeof name !== 'string') throw Error('Invalid manifest for #' + id)
+          if (hashes.has(key)) continue
+          try {
+            get(snapshot, name)
+          } catch {
+            throw Error('Missing or damaged file in version #' + id + '. Preserve your database.')
+          }
+          hashes.add(key)
+        }
+      }
+      if (activity.activity()) version(activity.activity().before)
+      recovery()
+      return { versions: versions.length, contents: hashes.size }
+    })
+  }
   function settings(next) {
     if (next) {
       const { mb, keep, interval, privatePaths } = next
@@ -352,6 +383,7 @@ export function history(folder = process.cwd()) {
   return {
     ...activity,
     encrypted: protection.enabled,
+    verify,
     settings,
     version,
     get,

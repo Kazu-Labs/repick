@@ -1,5 +1,6 @@
 import { practice } from './demo.mjs'
-import { find } from './insights.mjs'
+import { diagnose, needsReview } from './setup.mjs'
+import { failure, recoveryPlan, find } from './insights.mjs'
 import { remember, recents, commits, importCommit, service } from './workspaces.mjs'
 import { createServer } from 'node:http'
 import { randomUUID } from 'node:crypto'
@@ -16,17 +17,26 @@ const mime = {
 }
 export function recorder(h, headless = false) {
   let timer,
-    notice = ''
+    notice = '',
+    persistent = false
   function pause() {
     clearInterval(timer)
     timer = null
   }
-  function start() {
+  function start(auto = false) {
     if (timer) return
-    h.save('Recording started', 'auto')
+    if (!headless && service(h)) throw Error('A background recorder is already active.')
+    if (h.recovery()?.state === 'Pending')
+      throw Error('Recover the interrupted restore before recording.')
+    const baseline = h.current()
+    if (!baseline.files.size) throw Error('No eligible files to record.')
+    h.save('Recording started', 'auto', null, baseline)
+    persistent = auto
     notice = ''
     timer = setInterval(() => {
       try {
+        if (persistent && h.setting('autoResume') !== true) return pause()
+        if (!headless && service(h)) return pause()
         h.save('File changes', 'auto')
       } catch (e) {
         notice = e.message
@@ -38,21 +48,34 @@ export function recorder(h, headless = false) {
       }
     }, h.settings().interval * 1000)
   }
-  return { start, pause, status: () => ({ recording: !!timer, notice }) }
+  function resume() {
+    if (h.setting('autoResume') !== true || service(h)) return
+    try {
+      start(true)
+    } catch (e) {
+      notice = e.message
+    }
+  }
+  return { start, pause, resume, status: () => ({ recording: !!timer, notice }) }
 }
 export async function dashboard(h, undoIds) {
   remember(h)
   const token = randomUUID()
   const clock = recorder(h)
-  const state = () => ({
-    name: h.name,
-    activePrompt: h.activity(),
-    settings: h.settings(),
-    background: !!service(h),
-    versions: h.list(),
-    recovery: h.recovery(),
-    ...clock.status(),
-  })
+  const state = () => {
+    const versions = h.list()
+    return {
+      name: h.name,
+      activePrompt: h.activity(),
+      settings: h.settings(),
+      background: !!service(h),
+      versions,
+      auto: h.setting('autoResume') === true,
+      failure: failure(versions),
+      recovery: h.recovery(),
+      ...clock.status(),
+    }
+  }
   function api(action, data) {
     switch (action) {
       case 'session':
@@ -65,6 +88,12 @@ export async function dashboard(h, undoIds) {
       case 'end':
         h.end()
         break
+      case 'health':
+        return diagnose(h)
+      case 'verify':
+        return h.verify()
+      case 'recovery':
+        return recoveryPlan(h, data.id)
       case 'find':
         return find(h, data.query)
       case 'suggest':
@@ -89,8 +118,12 @@ export async function dashboard(h, undoIds) {
         h.set('staged', { picks: data.picks, stamp })
         return { stamp }
       }
-      case 'compare':
-        return h.compare(data.id, data.target, data.name)
+      case 'compare': {
+        const result = h.compare(data.id, data.target, data.name)
+        if (data.id === 0 && result.files)
+          for (const file of result.files) if (needsReview(file.name)) file.review = true
+        return result
+      }
       case 'review':
         return h.review(data.picks)
       case 'apply':
@@ -108,9 +141,13 @@ export async function dashboard(h, undoIds) {
         h.remove(data.id)
         break
       case 'start':
-        clock.start()
+        h.locked(() => {
+          clock.start(data.auto === true)
+          h.set('autoResume', data.auto === true)
+        })
         break
       case 'pause':
+        h.set('autoResume', false)
         clock.pause()
         break
       default:
@@ -182,6 +219,10 @@ export async function dashboard(h, undoIds) {
     h.close()
   })
   const port = await listen(server)
+  if (!undoIds) clock.resume()
+  if (clock.status().recording)
+    console.log('  Recording saved edits. Pause disables automatic resume.')
+  if (clock.status().notice) console.warn('  Recording paused. ' + clock.status().notice)
   console.log(
     '  ' +
       h.name +

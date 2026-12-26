@@ -18,6 +18,9 @@ Start here
 Other commands
 
   init [--hooks claude,codex,cursor]  Save a starting point and optionally set up agent hooks
+  init --auto                       Save now and resume recording whenever Repick opens here
+  init --no-auto                    Turn off automatic resume in this folder
+  verify                            Check local history and saved file contents
   init --remove-hooks agent         Remove Repick's project hooks
   menu                              Open the macOS menu bar companion
   doctor [--json]                   Check setup, storage and recovery
@@ -75,6 +78,7 @@ async function main() {
     [
       'init',
       'doctor',
+      'verify',
       'menu',
       'undo',
       'find',

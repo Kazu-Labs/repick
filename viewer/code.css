@@ -1004,3 +1004,64 @@ nav {
   flex: 1 1 240px;
   line-height: 1.5;
 }
+.resume {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0;
+  cursor: pointer;
+}
+.resume input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--ink);
+}
+.resume small {
+  display: block;
+  margin-top: 4px;
+}
+.caution {
+  color: var(--red);
+  margin: 12px 0;
+}
+.suggestion .dismiss {
+  float: right;
+  padding: 3px;
+}
+.suggestion p,
+.prefs .signal p {
+  margin: 6px 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.suggestion .shortcuts .solid {
+  background: var(--ink);
+  color: var(--bg);
+}
+.undoMatch,
+.noMatch {
+  margin: 0 6px 10px;
+  font-size: 12px;
+}
+
+.timeline button > div {
+  flex: 1;
+}
+.timeline strong,
+.timeline small {
+  display: block;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.searchHint {
+  display: none;
+  line-height: 1.5;
+  margin: 0 8px 10px;
+}
+.timelineSearch:focus-within + .searchHint {
+  display: block;
+}
+.prefs input[type='checkbox'] {
+  flex: none;
+}

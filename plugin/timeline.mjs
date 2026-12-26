@@ -121,7 +121,7 @@ export function timeline({ query, locked, version, get, current, save, hash, che
       return matches[0][0]
     return source
   }
-  function suggest(ids, restore) {
+  function suggest(ids, restore, include) {
     const snapshot = current()
     const pairs = restore ? null : turns(ids)
     const names = pairs
@@ -132,6 +132,7 @@ export function timeline({ query, locked, version, get, current, save, hash, che
     const saved = restore ? version(restore) : null
     const started = performance.now()
     for (const source of names) {
+      if (include && !include(source, snapshot.files)) continue
       const name = pairs ? destination(source, pairs, snapshot) : source
       try {
         const now = get(snapshot, name)

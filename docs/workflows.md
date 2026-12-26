@@ -44,7 +44,7 @@ The copies contain eligible files, without ignored dependencies, Git metadata or
 
 ## Search, replay and explain
 
-- Drag the **History** slider, inspect changed paths and compare a moment with disk. **Compare** offers unified and split views. **Recover** gathers prompt undo, stable passes, checkpoints and Git history.
+- Drag the **History** slider, inspect changed paths and compare a moment with disk. **Compare** offers unified and split views. **Restore** gathers prompt undo, stable passes, checkpoints and Git history.
 - Type a label in the timeline to filter instantly. Press Enter to search saved code. Try `repick find "when authentication worked"`, `repick find "before pricing"` or a symbol name. Local keyword matching understands a few time and test terms. It scans at most 300 recent entries and about 32 MiB of unique content per query, returning up to 50 matches.
 - `repick summarize 12` prints file changes. For optional AI explanations use `repick summarize 12 -- ollama run YOUR_LOCAL_MODEL` with a model already installed. This passes up to 32,000 characters from the first 30 changed files to the supplied command on stdin. Check the command's privacy settings. Avoid sending sensitive diffs to external providers.
 - Use **Replay** for a shareable GIF, offline comparison or blind vote. Inspect every frame and export before sharing.

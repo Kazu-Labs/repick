@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add optional per-project recording on dashboard launch and workspace history on save for VS Code and Cursor.
+- Search by local date and agent, preview selective prompt undo, and review a failed test against the matching pass.
+- Add history integrity checks, capture warnings and storage information. Extend MCP with history search, recovery suggestions and single-file previews.
+- Practice a restore with Python, CSS or a JavaScript API example.
+
 - Simplify the first checkpoint, review capture scope and rescan empty projects. Practice a selective restore without recording personal files.
 - Add a Python distribution for local code history with a managed runtime, tested wheel and source archive.
 - Refresh the standalone demo, including keyboard navigation, light and dark themes, and an offline walkthrough.

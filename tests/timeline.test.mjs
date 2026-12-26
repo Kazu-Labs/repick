@@ -306,6 +306,20 @@ test('interactive practice site loads the bundled film and never serves project 
   assert.equal(await page.getByLabel('Shipping threshold').isChecked(), true)
   assert.equal(await page.getByLabel('Cart calculation').isChecked(), false)
   assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
+  for (const [scenario, code] of [
+    ['frontend', 'gap: 16px'],
+    ['backend', 'limit: 50'],
+  ]) {
+    await page.getByLabel('Choose a sample project').selectOption(scenario)
+    await page.click('#apply')
+    assert.match(await page.innerText('#feedback'), /Both checks passed/)
+    assert((await page.innerText('#code')).includes(code))
+    await page.click('#reset')
+    await page.check('#cart')
+    await page.click('#apply')
+    assert.match(await page.innerText('#feedback'), /Undo the restore/)
+    assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
+  }
   await page.getByRole('button', { name: /Watch demo/ }).click()
   assert(await page.locator('dialog').isVisible())
   await page.keyboard.press('Escape')

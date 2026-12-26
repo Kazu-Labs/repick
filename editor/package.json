@@ -2,7 +2,7 @@
   "name": "repick",
   "displayName": "Repick",
   "publisher": "kazu-labs",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Save checkpoints, capture agent prompts and review local changes with Repick.",
   "engines": {
     "vscode": "^1.94.0"
@@ -24,7 +24,9 @@
     "AI coding"
   ],
   "main": "./extension.cjs",
-  "activationEvents": [],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": false
@@ -58,6 +60,11 @@
       {
         "command": "repick.diff",
         "title": "Compare File with Checkpoint",
+        "category": "Repick"
+      },
+      {
+        "command": "repick.recordSaves",
+        "title": "Toggle History on Save",
         "category": "Repick"
       }
     ],

@@ -69,10 +69,9 @@ function config(root, agent) {
     partial: count === 1,
     update(remove) {
       if (remove && !count) return
-      const { version } = JSON.parse(
-        readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
-      )
-      if (!/^\d+\.\d+\.\d+[-\w.]*$/.test(version)) throw Error('Invalid Repick version.')
+      // The hook subprocess must resolve on npm even when the dashboard is a local preview.
+      // Pin the published event adapter independently of the development build.
+      const version = '0.6.0-alpha.1'
       const command = 'npx --yes @kazu-labs/repick@' + version + ' event ' + agent
       if (cursor) data.version = 1
       for (const e of events) {
@@ -99,6 +98,8 @@ function config(root, agent) {
     },
   }
 }
+export const needsReview = (n) =>
+  /(^|\/)(?:data|private|backups?|exports?|dumps?)(\/|$)|\.(?:csv|sql|ndjson)$/i.test(n)
 export function diagnose(h) {
   const snapshot = h.current()
   const names = [...snapshot.files.keys()]
@@ -125,12 +126,9 @@ export function diagnose(h) {
     languages: [
       ...new Set(names.map((n) => n.split('.').at(-1)).filter((n) => /^[a-z0-9]{1,6}$/i.test(n))),
     ].slice(0, 8),
-    review: names
-      .filter((n) =>
-        /(^|\/)(?:data|private|backups?|exports?|dumps?)(\/|$)|\.(?:csv|sql|ndjson)$/i.test(n),
-      )
-      .slice(0, 12),
+    review: names.filter(needsReview).slice(0, 12),
     recording: !!service(h),
+    auto: h.setting('autoResume') === true,
     active: h.activity()?.title,
     recovery: h.recovery()?.state,
     versions: h.list().length,
@@ -142,6 +140,12 @@ export function diagnose(h) {
   }
 }
 export async function setup(h, cmd, args) {
+  if (cmd === 'init' && args.length === 1 && args[0] === '--no-auto') {
+    h.set('autoResume', false)
+    return console.log(
+      'Automatic resume disabled. A separate daemon or watch command is unaffected.',
+    )
+  }
   const d = diagnose(h)
   if (cmd === 'doctor' && args[0] === '--json') return console.log(JSON.stringify(d, null, 2))
   console.log(
@@ -154,23 +158,29 @@ export async function setup(h, cmd, args) {
       ' skipped · ' +
       d.languages.join(', '),
   )
-  console.log(
-    'Background recorder ' +
-      (d.recording ? 'on' : 'off') +
-      ' · ' +
-      d.versions +
-      ' versions · ' +
-      (d.storage / 1048576).toFixed(1) +
-      ' MiB database · ' +
-      d.settings.mb +
-      ' MiB budget · ' +
-      (d.encrypted ? 'Encrypted content' : 'Plaintext'),
-  )
-  console.log(
-    'Recovery: ' + (d.recovery || 'no pending changes') + ' · Prompt: ' + (d.active || 'none'),
-  )
+  if (cmd === 'doctor')
+    console.log(
+      'Resume on open ' +
+        (d.auto ? 'on' : 'off') +
+        ' · Background recorder ' +
+        (d.recording ? 'on' : 'off') +
+        ' · ' +
+        d.versions +
+        ' versions · ' +
+        (d.storage < 1048576
+          ? Math.ceil(d.storage / 1024) + ' KiB'
+          : (d.storage / 1048576).toFixed(1) + ' MiB') +
+        ' database · ' +
+        d.settings.mb +
+        ' MiB budget · ' +
+        (d.encrypted ? 'Encrypted content' : 'Plaintext'),
+    )
+  if (cmd === 'doctor' || d.recovery || d.active)
+    console.log(
+      'Recovery: ' + (d.recovery || 'no pending changes') + ' · Prompt: ' + (d.active || 'none'),
+    )
   if (d.lastError) console.log('Last recorder error: ' + d.lastError)
-  for (const a of d.agents)
+  for (const a of d.agents.filter((a) => cmd === 'doctor' || a.detected || a.error))
     console.log(
       a.agent +
         ' · ' +
@@ -188,15 +198,27 @@ export async function setup(h, cmd, args) {
       (d.review.length ? ' Consider excluding: ' + d.review.join(', ') : ''),
   )
   if (cmd === 'doctor') return
+  let auto = args.length === 1 && args[0] === '--auto'
   const remove = args[0] === '--remove-hooks'
-  if (args.length && (args.length !== 2 || (!remove && args[0] !== '--hooks')))
-    throw Error('Use init [--hooks claude,codex,cursor | --remove-hooks agent].')
+  if (!auto && args.length && (args.length !== 2 || (!remove && args[0] !== '--hooks')))
+    throw Error(
+      'Use init [--auto | --no-auto | --hooks claude,codex,cursor | --remove-hooks agent].',
+    )
   let agents = args[1]?.split(',') || []
   if (!args.length && process.stdin.isTTY && process.stdout.isTTY) {
+    console.log(
+      d.encrypted
+        ? 'File contents are encrypted.'
+        : 'History includes untracked files and is stored locally as plain text.',
+    )
     const input = createInterface({ input: process.stdin, output: process.stdout })
     try {
       if (!/^y(es)?$/i.test(await input.question('Save eligible files in local history? [y/N] ')))
         return
+      if (!d.auto)
+        auto = /^y(es)?$/i.test(
+          await input.question('Record saved edits whenever you open Repick here? [y/N] '),
+        )
       const detected = d.agents.filter((a) => a.detected && !a.error && !a.connected)
       if (
         detected.length &&
@@ -217,12 +239,16 @@ export async function setup(h, cmd, args) {
   if (!remove) {
     if (!d.files) throw Error('No eligible files. Run init from a project folder.')
     console.log('Saved starting point #' + h.save('Starting point'))
+    if (auto) {
+      h.set('autoResume', true)
+      console.log(
+        'Recording will start when you open Repick here. Pause turns off automatic resume.',
+      )
+    }
   }
   for (const c of configs) {
     c.update(remove)
     console.log((remove ? 'Removed Repick hooks from ' : 'Configured ') + c.file)
   }
-  console.log(
-    'Open history with ' + (import.meta.repickPython ? 'repick' : 'npx @kazu-labs/repick@latest'),
-  )
+  if (!remove) console.log('Open history by running the same command without init or its options.')
 }

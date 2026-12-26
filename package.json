@@ -47,7 +47,7 @@
     "vite": "^8.4.4"
   },
   "license": "MIT",
-  "version": "0.6.0-alpha.1",
+  "version": "0.7.0-alpha.1",
   "description": "Undo coding prompts, compare experiments and restore selected changes from local history. Works with or without Git.",
   "repository": {
     "type": "git",

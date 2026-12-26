@@ -40,6 +40,8 @@ type State = {
   versions: Version[]
   activePrompt?: { title: string }
   background: boolean
+  auto: boolean
+  failure?: Version
   settings: Settings
   recording: boolean
   notice: string
@@ -47,7 +49,7 @@ type State = {
 }
 type Evidence = { text?: string; status?: number; image?: string; ms: number }
 type Summary = {
-  files: { name: string; status: string }[]
+  files: { name: string; status: string; review?: boolean }[]
   from?: Evidence
   to?: Evidence
   skipped?: number
@@ -200,6 +202,19 @@ function Output({ a, b, from, to }: { a?: Evidence; b?: Evidence; from: string; 
     </div>
   )
 }
+function ScopeWarning({ files }: { files: Summary['files'] }) {
+  const review = files.filter((f) => f.review)
+  return review.length ? (
+    <details className="caution">
+      <summary>
+        Check {review.length} potentially private {review.length === 1 ? 'file' : 'files'} before
+        saving
+      </summary>
+      <pre>{review.map((f) => f.name).join('\n')}</pre>
+    </details>
+  ) : null
+}
+
 function App() {
   const [state, setState] = useState<State>()
   const [id, select] = useState(0),
@@ -215,10 +230,15 @@ function App() {
   const [review, setReview] = useState<Review>()
   const [undoIds, undoSelection] = useState<number[]>()
   const [modal, setModal] = useState('')
+  const [keepStyles, preserveStyles] = useState(false)
+  const [auto, resume] = useState(false)
+  const [failureId, setFailureId] = useState<number>()
+  const [dismissed, dismiss] = useState<number>()
   const [query, findVersion] = useState('')
   const [matches, setMatches] = useState<{
     results: { id: number; match?: string }[]
     limited: boolean
+    undo?: { id: number; keepStyles: boolean }
   }>()
   const [finding, setFinding] = useState(false)
   const [staged, stage] = useState(false)
@@ -235,6 +255,7 @@ function App() {
   const [scope, setScope] = useState<Summary>()
   useEffect(() => {
     setScope(undefined)
+    resume(false)
     let cancelled = false
     if (['save', 'record', 'scope', 'begin'].includes(modal))
       api<Summary>('compare', { id: 0 })
@@ -289,6 +310,7 @@ function App() {
   const latest = versions[0]?.id
   const active = versions.find((v) => v.id === id)
   const other = versions.find((v) => v.id === target)
+  const matchingFile = useRef<string | undefined>(undefined)
   const [selection, setSelection] = useState('')
   const hasSession = !!state
   const context = [id, target, refresh, latest].join('/')
@@ -300,6 +322,13 @@ function App() {
         if (done) return
         setSummary(s)
         setSelection(context)
+        const preferred = matchingFile.current
+        matchingFile.current = undefined
+        if (preferred && s.files.some((f) => f.name === preferred)) {
+          open(preferred)
+          setAll(true)
+          return
+        }
         open(
           (old) =>
             s.files.find((f) => f.name === old && f.status !== 'Same')?.name ||
@@ -327,6 +356,7 @@ function App() {
     }
   }, [selection, context, name])
   function reset() {
+    matchingFile.current = undefined
     view('Changes')
     search('')
     setAll(false)
@@ -338,6 +368,8 @@ function App() {
   }
   function close() {
     undoSelection(undefined)
+    preserveStyles(false)
+    setFailureId(undefined)
     setModal('')
     setReview(undefined)
     stage(false)
@@ -377,6 +409,9 @@ function App() {
         }
         if (['apply', 'undo'].includes(action)) {
           setPicks([])
+          if (action === 'apply' && failureId) dismiss(failureId)
+          if (action === 'undo') dismiss(undefined)
+          findVersion('')
           reset()
         }
         close()
@@ -483,7 +518,9 @@ function App() {
   )
   const result = summary?.from || summary?.to
   const recovery = state.recovery
-  const stop = () => act(state.recording ? 'pause' : 'start')
+  const stop = () => act(state.recording ? 'pause' : 'start', { auto })
+  const failure = state.failure
+  const regression = failure?.regression
   const enabled = summary && selection === context
   const empty = enabled && !versions.length && !files.length
   const first = !versions.length && !state.recording && !state.background
@@ -498,11 +535,11 @@ function App() {
     <>
       <button
         className={'border ' + (state.recording ? 'rec' : '')}
-        disabled={busy || (!enabled && !state.recording)}
+        disabled={busy || (!state.recording && (!enabled || state.background))}
         onClick={() => (state.recording ? stop() : setModal('record'))}
       >
         {state.recording ? <Pause /> : <i />}
-        {state.recording ? 'Pause' : 'Record'}
+        {state.recording ? 'Pause' : state.background ? 'Background on' : 'Record'}
       </button>
       <button className="solid" disabled={busy || !enabled} onClick={() => setModal('save')}>
         <Plus />
@@ -556,14 +593,16 @@ function App() {
           <aside>
             <h3>
               <History />
-              Timeline <small>{versions.length}</small>
+              History <small>{versions.length}</small>
             </h3>
             {!!versions.length && (
               <label className="finder timelineSearch">
                 <Search />
                 <input
+                  type="search"
                   aria-label="Search history"
-                  placeholder="Search history"
+                  aria-description="Press Enter to search saved code, dates or prompt history."
+                  placeholder="Find code or a change…"
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') searchSource()
                   }}
@@ -571,6 +610,11 @@ function App() {
                   onChange={(e) => findVersion(e.target.value)}
                 />
               </label>
+            )}
+            {!query && (
+              <small className="searchHint">
+                Try “yesterday” or “last passing” and press Enter.
+              </small>
             )}
             {query.trim() && (
               <button className="searchMore" disabled={finding} onClick={searchSource}>
@@ -584,6 +628,21 @@ function App() {
               </button>
             )}
 
+            {matches?.undo && (
+              <button
+                className="border undoMatch"
+                onClick={() => {
+                  undoSelection([matches.undo!.id])
+                  preserveStyles(matches.undo!.keepStyles)
+                  setModal('rewind')
+                }}
+              >
+                Preview undo #{matches.undo.id}
+              </button>
+            )}
+            {matches && !matches.results.length && (
+              <small className="noMatch">Try a file name, “yesterday” or “last passing”.</small>
+            )}
             <div className="timeline">
               {visibleVersions.map((v) => (
                 <button
@@ -591,10 +650,12 @@ function App() {
                   className={v.id === id ? 'active' : ''}
                   aria-pressed={v.id === id}
                   onClick={() => {
-                    if (id !== v.id) {
+                    const matched = matches?.results.find((r) => r.id === v.id)?.match
+                    if (id !== v.id || matched) {
                       select(v.id)
                       if (target === v.id) setTarget(0)
                       reset()
+                      matchingFile.current = matched
                     }
                   }}
                 >
@@ -612,7 +673,7 @@ function App() {
                       {v.passed
                         ? ' · Passed'
                         : v.regression
-                          ? ' · Regression?'
+                          ? ' · Failed'
                           : v.status
                             ? ' · Failed'
                             : ''}
@@ -627,7 +688,7 @@ function App() {
               <span className={state.recording ? 'live' : ''}>
                 <i />
                 {state.recording
-                  ? 'Recording every ' + state.settings.interval + 's'
+                  ? (state.auto ? 'Auto · ' : 'Recording · ') + state.settings.interval + 's'
                   : state.background
                     ? 'Background active'
                     : 'Recording off'}
@@ -661,7 +722,7 @@ function App() {
                 </button>
                 <button onClick={() => setModal('recover')}>
                   <Undo2 />
-                  Recover
+                  Restore
                 </button>
               </nav>
               <div className="shortcuts">
@@ -677,22 +738,50 @@ function App() {
                     Undo prompts
                   </button>
                 )}
-                {versions.some((v) => v.passed) && (
-                  <button onClick={() => setModal('passing')}>
-                    <ShieldCheck />
-                    Last passing
-                  </button>
-                )}
-                {versions.length > 1 && <button onClick={() => setModal('replay')}>Replay</button>}
-                {state.background && <small>Background recording active</small>}
               </div>
             </div>
+          )}
+          {failure && regression && failure.id !== dismissed && (
+            <section className="signal suggestion">
+              <button
+                className="dismiss"
+                aria-label="Dismiss test suggestion"
+                onClick={() => dismiss(failure.id)}
+              >
+                <X />
+              </button>
+              <strong>Test failed after a passing run</strong>
+              <p>
+                #{failure.id} · {failure.label} · {time(failure.created)}.{' '}
+                {regression.changed !== undefined &&
+                  (regression.changed === 1
+                    ? 'One file changed'
+                    : regression.changed + ' files changed') +
+                    ' since #' +
+                    regression.passing +
+                    '.'}
+              </p>
+              <div className="shortcuts">
+                <button
+                  className="solid"
+                  onClick={() => {
+                    setFailureId(failure.id)
+                    setModal('regression')
+                  }}
+                >
+                  Preview recovery
+                </button>
+                <button onClick={() => jump(regression.passing, failure.id)}>
+                  Compare test runs
+                </button>
+              </div>
+            </section>
           )}
           {recovery && (
             <div className="undo">
               <span>
                 {recovery.state === 'Pending' ? 'Interrupted restore' : 'Last restore'} ·{' '}
-                {recovery.names.length} file(s)
+                {recovery.names.length} {recovery.names.length === 1 ? 'file' : 'files'}
               </span>
               <button onClick={() => act('backup')}>Backup</button>
               <button disabled={busy} onClick={() => setModal('undo')}>
@@ -858,22 +947,6 @@ function App() {
                           ? 'Files changed during test'
                           : 'Failed'}
                     </b>
-                  )}
-                </div>
-              )}
-              {active.regression && (
-                <div className="signal">
-                  <strong>Tests failed after a stable pass</strong>
-                  <p>
-                    {active.regression.candidate
-                      ? 'Prompt #' + active.regression.candidate + ' spans the changed files.'
-                      : active.regression.count + ' prompts since the last pass.'}{' '}
-                    To confirm, run <code>repick trace</code> with the same test command.
-                  </p>
-                  {versions.some((v) => v.id === active.regression?.passing) && (
-                    <button className="border" onClick={() => jump(active.regression!.passing, id)}>
-                      Compare with last pass
-                    </button>
                   )}
                 </div>
               )}
@@ -1069,6 +1142,9 @@ function App() {
           close={close}
         >
           {alert}
+          {modal === 'begin' && !state.activePrompt && scope && (
+            <ScopeWarning files={scope.files} />
+          )}
           {modal === 'begin' && !state.activePrompt && (
             <details>
               <summary>
@@ -1082,6 +1158,8 @@ function App() {
             <Studio
               key={modal}
               undoIds={undoIds}
+              keepStyles={keepStyles}
+              failureId={failureId}
               mode={modal}
               versions={versions}
               id={id}
@@ -1115,10 +1193,18 @@ function App() {
                 Full text stays on this computer. Check for private data. Use .repickignore to
                 exclude more paths and refresh before saving.
               </p>
+              {scope && <ScopeWarning files={scope.files} />}
               <details open={modal === 'scope'}>
                 <summary>Included files</summary>
                 <pre>{scope?.files.map((f) => f.name).join('\n') || 'No files yet'}</pre>
               </details>
+              {modal === 'scope' && (
+                <button className="option" onClick={() => setModal('preferences')}>
+                  <ShieldCheck />
+                  Storage and privacy
+                  <ChevronRight />
+                </button>
+              )}
               {modal === 'save' && (
                 <form
                   onSubmit={(e) => {
@@ -1144,7 +1230,18 @@ function App() {
                     Capture changes every {state.settings.interval}s until paused or the server
                     stops. New eligible files are included automatically.
                   </p>
-                  <button className="solid" disabled={busy || !scope} onClick={stop}>
+                  <label className="resume">
+                    <input
+                      type="checkbox"
+                      checked={auto}
+                      onChange={(e) => resume(e.target.checked)}
+                    />
+                    <span>
+                      Resume when I reopen Repick here
+                      <small>Only in this project. Pause turns this off.</small>
+                    </span>
+                  </label>
+                  <button className="solid" disabled={busy || !scope?.files.length} onClick={stop}>
                     Start recording
                   </button>
                 </>
@@ -1158,6 +1255,11 @@ function App() {
                 compare it with working files. Pick changes across versions, review the combined
                 diff, then restore.
               </p>
+              <p>
+                Press Enter in history search to look through saved code. Try “login yesterday”,
+                “last passing” or “undo last prompt but keep styling”. The latter leaves stylesheet
+                files unchecked. Review inline styles yourself.
+              </p>
               <h3>
                 <Monitor />
                 From another terminal in this folder
@@ -1170,6 +1272,7 @@ function App() {
               <pre>
                 {[
                   'checkpoint "Before refactor"',
+                  'verify',
                   'test -- npm test',
                   'run -- python main.py',
                   'probe http://localhost:3000/health',

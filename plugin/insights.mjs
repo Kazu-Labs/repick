@@ -26,6 +26,7 @@ export function testInfo(h, args, snapshot, status) {
       same(h.version(turns[0].id), snapshot)
     result.regression = {
       passing: pass.id,
+      changed: describe(h.version(pass.id).files, snapshot.files).paths.length,
       count: turns.length,
       candidate: candidate ? turns[0].id : null,
     }
@@ -76,16 +77,70 @@ export async function trace(h, args, execute) {
   console.log('All recorded prompts passed. Check edits after the last prompt.')
 }
 
+// Only suggest the newest stable failing run for a command. A newer pass resolves it.
+export function failure(versions) {
+  const seen = new Set()
+  for (const v of versions) {
+    if (v.kind !== 'test' || !v.stable || !v.commandId || seen.has(v.commandId)) continue
+    seen.add(v.commandId)
+    if (
+      v.regression &&
+      v.regression.changed !== 0 &&
+      versions.some((p) => p.id === v.regression.passing && p.passed && p.commandId === v.commandId)
+    )
+      return v
+  }
+}
+
+export function recoveryPlan(h, id) {
+  const failed = failure(h.list())
+  if (!failed || failed.id !== id) throw Error('Test results changed. Refresh the dashboard.')
+  const baseline = failed.regression.passing
+  const pass = h.version(baseline).files
+  const end = h.version(id).files
+  const conflicts = []
+  // Never propose undoing an unrelated edit made since the failing test.
+  const plan = h.suggest(null, baseline, (name, live) => {
+    if (String(pass.get(name)) === String(end.get(name))) return false
+    if (String(end.get(name)) === String(live.get(name))) return true
+    if (String(pass.get(name)) !== String(live.get(name)))
+      conflicts.push({ name, message: 'Edited since the failed test. Compare manually.' })
+    return false
+  })
+  return { ...plan, conflicts: [...conflicts, ...plan.conflicts] }
+}
+
+function searchIntent(q) {
+  // Interpret a small set of explicit phrases locally. No generated commands.
+  const undo = q.match(
+    /^undo (?:the )?last (?:(claude|cursor|codex|gemini) )?(?:change|edit|prompt)(?: but keep (?:the )?(styling|styles|css))?$/,
+  )
+  if (undo) return { agent: undo[1], undo: true, keepStyles: !!undo[2], text: '' }
+  const date = q.match(/(?:^| )(today|yesterday)$/)?.[1]
+  const text = q
+    .replace(/^(?:bring back|show me|find|restore) (?:the )?/, '')
+    .replace(/(?:^| )(?:from )?(today|yesterday)$/, '')
+    .replace(/\b(?:my )?tests? (?:passed|were passing)\b/, 'passed')
+    .replace(/^(?:last )?version where /, 'last ')
+    .replace(/ page$/, '')
+  return { text, date }
+}
+
 export function find(h, query) {
   const q = String(query || '')
     .toLowerCase()
     .trim()
   if (!q || q.length > 240) throw Error('Enter a search up to 240 characters.')
-  const before = q.startsWith('before ')
-  const pass = /\b(passed|passing|worked|working|green)\b/.test(q)
-  const fail = /\b(broken|failed|failing)\b/.test(q)
-  const terms = q
+  const intent = searchIntent(q)
+  const text = intent.text.trim()
+  const date = new Date()
+  if (intent.date === 'yesterday') date.setDate(date.getDate() - 1)
+  const before = text.startsWith('before ')
+  const pass = /\b(passed|passing|worked|working|green)\b/.test(text)
+  const fail = /\b(broken|failed|failing)\b/.test(text)
+  const terms = text
     .split(/\s+/)
+    .filter(Boolean)
     .filter(
       (x) =>
         !/^(the|a|i|my|to|it|was|before|when|after|changed|edited|where|last|version|in|worked|passed|passing|working|green|failed|failing|broken)$/.test(
@@ -103,13 +158,23 @@ export function find(h, query) {
   let bytes = 0,
     limited = all.length > 300
   for (const [i, v] of all.slice(0, 300).entries()) {
+    if (intent.date && new Date(v.created).toDateString() !== date.toDateString()) continue
+    if (
+      intent.undo &&
+      (v.kind !== 'prompt' ||
+        (intent.agent && !String(v.agent).toLowerCase().includes(intent.agent)))
+    )
+      continue
     if ((pass && !v.passed) || (fail && !(v.status > 0 || v.exit > 0))) continue
     const meta = [v.label, v.kind, v.agent, v.session, v.ref, v.summary, ...(v.paths || [])]
       .join(' ')
       .toLowerCase()
     const missing = terms.filter((w) => !meta.includes(w))
-    let match
+    let match = (v.paths || []).find((name) =>
+      terms.some((w) => w && name.toLowerCase().includes(w)),
+    )
     if (missing.length) {
+      match = undefined
       const snapshot = h.version(v.id)
       for (const [name, [hash]] of snapshot.files) {
         const key = hash + '|' + JSON.stringify(missing)
@@ -134,9 +199,15 @@ export function find(h, query) {
     }
     const hit = before ? (v.before ? all.find((a) => a.id === v.before) : all[i + 1]) : v
     if (hit) results.set(hit.id, { id: hit.id, label: hit.label, match, passed: hit.passed })
-    if (q.startsWith('last ') || results.size >= 50) break
+    if (intent.undo || text.startsWith('last ') || results.size >= 50) break
   }
-  return { results: [...results.values()], limited }
+  return {
+    results: [...results.values()],
+    limited,
+    ...(intent.undo && results.size
+      ? { undo: { id: results.keys().next().value, keepStyles: intent.keepStyles } }
+      : {}),
+  }
 }
 
 export function summarize(h, args) {

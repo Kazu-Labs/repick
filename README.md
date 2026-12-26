@@ -57,6 +57,15 @@ The [PyPI package](https://pypi.org/project/repick/) installs its own Node runti
 
 **Local alpha · MIT · Light and dark modes**
 
+### Try the 0.7 preview from source
+
+The registry commands above install the published release. To test the features below, clone this branch, run `npm ci && npm run build:viewer` in the checkout, then run `node /absolute/path/to/repick/plugin/cli.mjs` from a trusted project. Use that command in place of `repick` below.
+
+- **Remember this folder.** Choose **Record**, review the included files and check **Resume when I reopen Repick here**. **Pause** turns off automatic resume. From the CLI, `repick init --auto` saves a starting point and enables resume on the next dashboard launch.
+- **Recover a failed test.** Run `repick test -- python -m unittest` before and after a change. When a matching test goes from passing to failing, choose **Preview recovery**. Review each file before applying and run your tests again.
+- **Find a change.** In history search, try `login yesterday` or `undo the last Claude change but keep the styling` and press Enter. The second query needs a recorded Claude prompt. It keeps stylesheet files unchecked. Check inline styles yourself.
+- **Check your history.** Open **Capture scope → Storage and privacy → Verify history** or run `repick verify`.
+
 ## Quick commands
 
 With uv, replace `npx @kazu-labs/repick@latest` with `uvx repick`. With pip, use `repick`. Automatic agent hooks need npm.
@@ -69,7 +78,7 @@ With uv, replace `npx @kazu-labs/repick@latest` with `uvx repick`. With pip, use
 | Find code in a passing test snapshot | `npx @kazu-labs/repick@latest find "when authentication worked"` |
 | Open the macOS menu bar companion | `npx @kazu-labs/repick@latest menu` with Xcode Command Line Tools |
 
-Use **History** to browse the timeline, **Compare** to inspect a diff and **Recover** to choose a restore. For shorter commands, install once with `npm install -g @kazu-labs/repick@latest` and run `repick`.
+Use **History** to browse the timeline, **Compare** to inspect a diff and **Restore** to choose a restore. For shorter commands, install once with `npm install -g @kazu-labs/repick@latest` and run `repick`.
 
 [Connect Claude Code, Codex or Cursor](https://github.com/Kazu-Labs/repick/blob/main/docs/workflows.md#set-up-your-agent) · [Homebrew, editor and benchmarks](https://github.com/Kazu-Labs/repick/blob/main/docs/distribution.md) · [Encrypted content](https://github.com/Kazu-Labs/repick/blob/main/docs/workflows.md#optional-encrypted-content)
 
@@ -80,7 +89,7 @@ Use **History** to browse the timeline, **Compare** to inspect a diff and **Reco
 3. Open **Undo prompts**, select the turns to reverse, and uncheck files you want to keep. Expand **Choose functions or lines** to restore only part of a file. Repick skips conflicts and preserves later edits where it can.
 4. Review the diff. Optionally run checks on a private copy before applying. **Undo** remains available afterward.
 
-Press **⌘K** or **Ctrl+K** to search actions and local history. Try `before I changed pricing` or `last passing`. In the timeline search box, press Enter to include saved code. **Replay** creates a GIF, an offline review or a two-option blind vote. Inspect every frame for sensitive data.
+Press **⌘K** or **Ctrl+K** to search actions and local history. Try `before I changed pricing` or `last passing`. In the timeline search box, press Enter to include saved code. **Actions → Make a replay or blind vote** creates a GIF, an offline review or a two-option blind vote. Inspect every frame for sensitive data.
 
 [Examples](https://github.com/Kazu-Labs/repick/blob/main/examples/README.md) · [Prompt hooks and experiments](https://github.com/Kazu-Labs/repick/blob/main/docs/prompts.md) · [VS Code and Cursor](https://github.com/Kazu-Labs/repick/blob/main/editor/README.md) · [Roadmap](https://github.com/Kazu-Labs/repick/blob/main/ROADMAP.md)
 
@@ -133,7 +142,7 @@ npx @kazu-labs/repick@latest checkpoint "Before refactor"
 npx @kazu-labs/repick@latest diff 1
 ```
 
-The optional **MCP server** supports listing versions, creating checkpoints and reading diffs. Restores require review in the dashboard. [Set up MCP, agent hooks or terminal-only recording](https://github.com/Kazu-Labs/repick/blob/main/docs/code.md#coding-agents).
+The optional **MCP server** supports listing versions, creating checkpoints and reading diffs. The 0.7 preview also lets agents search history, inspect test failures and preview a restore. Applying changes requires review in the dashboard. [Set up MCP, agent hooks or terminal-only recording](https://github.com/Kazu-Labs/repick/blob/main/docs/code.md#coding-agents).
 
 ## Visual history
 

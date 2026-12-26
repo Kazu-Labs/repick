@@ -940,3 +940,27 @@ video {
     }
   }
 }
+#example {
+  color: var(--ink);
+  background: var(--secondary);
+  border: 1px solid var(--line);
+  font: inherit;
+  padding: 4px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+#example:hover {
+  border-color: var(--muted);
+}
+@media (max-width: 360px) {
+  .bar {
+    padding-inline: 10px;
+  }
+  .bar span:first-child {
+    gap: 4px;
+    font-size: 12px;
+  }
+  #stage {
+    font-size: 11px;
+  }
+}

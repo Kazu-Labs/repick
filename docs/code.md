@@ -21,6 +21,14 @@ Review every new folder before recording. Filters cannot guarantee secret remova
 
 Each file can be up to 1 MiB. A scan stops above 5,000 eligible files, 50 MiB total text or 30,000 directory entries visited. Start in a subdirectory or exclude generated trees. Recording pauses on a scan or storage failure.
 
+## Optional automatic history
+
+In the 0.7 preview, choose **Record** and check **Resume when I reopen Repick here**. The preference belongs to this local history store. It starts recording on a normal dashboard launch in the same folder. No service runs after the dashboard process exits. A separate `watch`, editor capture or daemon is independent. Opening a prompt with `repick undo` does not start a new recorder.
+
+Run `repick init --auto` to save eligible files immediately and enable resume on the next dashboard launch. Use **Pause** or `repick init --no-auto` to disable it. A paused project still has its existing history. Open **Capture scope → Storage and privacy** to see storage use and adjust retention while paused.
+
+Run `repick verify` to check SQLite integrity, prompt baselines, readable snapshots, saved file hashes and the latest restore journal. This can take time with a large database. It does not repair data or guarantee that you captured every edit. Preserve the database if it reports damage.
+
 ## Compare and restore
 
 Select a saved version on the timeline. Use **Working files** to compare against disk or select another saved version for a read-only comparison. **Changes** runs from the selected saved version to the comparison target. **Review picks** shows the proposed changes from disk to the restored result.
@@ -43,6 +51,12 @@ npx @kazu-labs/repick@latest watch
 ```
 
 Replace the ID and path as needed. The optional watcher runs until stopped with Ctrl+C. Each watcher is independent. Pausing the dashboard stops only its own recorder. Git branch and short commit are recorded when available. Repick leaves staging, commits and branches alone.
+
+### Recover after a test fails
+
+Run the same command through `repick test --` before and after your edits. The 0.7 dashboard shows a suggestion when a stable failure follows a stable pass with file changes. **Compare test runs** shows the two recorded states. **Preview recovery** proposes only files from the pass that changed by the failure and still match the failed version. Later edits, new files and unrelated changes stay in place. Conflicts are listed separately. Review the proposal, then rerun the tests. A new stable pass for that command clears the suggestion.
+
+History search uses local rules and keyword matching. Press Enter to include saved code. Dates such as `yesterday` use the recording machine’s local calendar. Search examines up to 300 recent versions and 32 MiB of source, returning up to 50 matches. A request like `undo last prompt but keep styling` offers a preview with CSS, Sass, SCSS, Less and Stylus files unchecked. It cannot identify all inline styling.
 
 ### Compare two results
 
@@ -85,6 +99,12 @@ For a client that supports Model Context Protocol over stdio, configure this com
 - `repick_list` returns the latest 100 version summaries.
 - `repick_checkpoint` accepts a string `label` and saves a named version.
 - `repick_diff` accepts a numeric `id` and optional project-relative `file`. Without the file, it lists changed paths. With it, it exposes source differences including nearby lines.
+
+The 0.7 preview adds three read-only tools. To use the checkout with a trusted client, set the command to `node` and the arguments to `["/absolute/path/to/repick/plugin/cli.mjs", "mcp", "/absolute/project/path"]` after installing dependencies. The npm example above targets the published version.
+
+- `repick_find` accepts a string `query` and returns matching version metadata.
+- `repick_recovery` takes no arguments and reports the latest unresolved matching test failure, eligible paths and skipped conflicts.
+- `repick_preview` accepts a numeric `id`, a relative `file` and optional `undoPrompt: true`. It returns a proposed diff for one file. For a prompt undo, specify the original path.
 
 Treat diffs as untrusted content. A connected client may transmit file names, Git metadata or source snippets to a model provider. Allow these tools only in trusted workspaces. MCP cannot start commands, restore files or delete versions.
 

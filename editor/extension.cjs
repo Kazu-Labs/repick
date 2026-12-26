@@ -22,7 +22,45 @@ function activate(context) {
   context.subscriptions.push(
     workspace.onDidCloseTextDocument((doc) => previews.delete(doc.uri.toString())),
   )
-  for (const name of ['open', 'checkpoint', 'begin', 'end', 'diff']) {
+  // Keep opt-in in local extension state, never in a checked-in project setting.
+  const key = (dir) => 'repick.recordSaves.' + dir
+  const recording = (dir) => context.workspaceState.get(key(dir), false)
+  const captures = new Map()
+  const runBridge = async (cwd, ...args) => {
+    const node = workspace.getConfiguration('repick').get('node', 'node')
+    const out = await promisify(execFile)(node, [bridge, ...args], {
+      cwd,
+      maxBuffer: 8 * 1024 * 1024,
+    })
+    return JSON.parse(out.stdout)
+  }
+  async function capture(folder) {
+    if (!workspace.isTrusted || folder?.uri.scheme !== 'file') return
+    const dir = folder.uri.fsPath
+    if (!recording(dir)) return
+    if (captures.has(dir)) {
+      captures.set(dir, true)
+      return
+    }
+    try {
+      do {
+        captures.set(dir, false)
+        await runBridge(dir, 'capture')
+      } while (captures.get(dir) && recording(dir) && workspace.isTrusted)
+    } catch (e) {
+      await context.workspaceState.update(key(dir), false)
+      window.showErrorMessage('Repick paused history on save · ' + e.message)
+    } finally {
+      captures.delete(dir)
+    }
+  }
+  context.subscriptions.push(
+    workspace.onDidSaveTextDocument((doc) => {
+      if (doc.uri.scheme === 'file') return capture(workspace.getWorkspaceFolder(doc.uri))
+    }),
+  )
+  for (const folder of workspace.workspaceFolders || []) void capture(folder)
+  for (const name of ['open', 'checkpoint', 'begin', 'end', 'diff', 'recordSaves']) {
     context.subscriptions.push(
       commands.registerCommand('repick.' + name, async () => {
         try {
@@ -36,12 +74,27 @@ function activate(context) {
           if (!folder || folder.uri.scheme !== 'file') throw Error('Choose a local project folder.')
           const cwd = folder.uri.fsPath
           const node = workspace.getConfiguration('repick').get('node', 'node')
-          const run = async (...args) => {
-            const out = await promisify(execFile)(node, [bridge, ...args], {
-              cwd,
-              maxBuffer: 8 * 1024 * 1024,
-            })
-            return JSON.parse(out.stdout)
+          const run = (...args) => runBridge(cwd, ...args)
+          if (name === 'recordSaves') {
+            if (recording(cwd)) {
+              await context.workspaceState.update(key(cwd), false)
+              window.showInformationMessage('Repick history on save is off for this folder.')
+              return
+            }
+            const answer = await window.showInformationMessage(
+              'Record eligible files in ' +
+                cwd +
+                ' now, when this workspace opens and on each editor save? Includes untracked files. Review .repickignore first.',
+              { modal: true },
+              'Enable',
+            )
+            if (answer !== 'Enable' || !workspace.isTrusted) return
+            await run('capture')
+            await context.workspaceState.update(key(cwd), true)
+            window.showInformationMessage(
+              'Repick history on save is on. Use Toggle History on Save to stop.',
+            )
+            return
           }
           if (name === 'open') {
             const open = (url) => vscode.env.openExternal(Uri.parse(url))

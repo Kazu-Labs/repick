@@ -214,6 +214,9 @@ test('CLI checkpoints, commands, API response, screenshots and stdio MCP work wi
     ['tools/call', { name: 'repick_checkpoint', arguments: { label: 'Agent' } }],
     ['tools/call', { name: 'repick_diff', arguments: { id: 1, file: 'main.rs' } }],
     ['tools/call', { name: 'apply' }],
+    ['tools/call', { name: 'repick_find', arguments: { query: 'main.rs today' } }],
+    ['tools/call', { name: 'repick_preview', arguments: { id: 1, file: 'main.rs' } }],
+    ['tools/call', { name: 'repick_recovery' }],
   ]
   const messages = requests
     .map(([method, params], id) => JSON.stringify({ jsonrpc: '2.0', id, method, params }))
@@ -225,7 +228,17 @@ test('CLI checkpoints, commands, API response, screenshots and stdio MCP work wi
     .split('\n')
     .map((line) => JSON.parse(line).result)
   assert.equal(replies[0].protocolVersion, '2025-06-18')
-  assert.equal(replies[1].tools.length, 3)
+  assert.deepEqual(replies[1].tools.map((t) => t.name).sort(), [
+    'repick_checkpoint',
+    'repick_diff',
+    'repick_find',
+    'repick_list',
+    'repick_preview',
+    'repick_recovery',
+  ])
+  assert.equal(JSON.parse(replies[5].content[0].text).results.length, 5)
+  assert.match(replies[6].content[0].text, /-.*println/)
+  assert.match(replies[7].content[0].text, /No matching/)
   assert.equal(h.list()[0].label, 'Agent')
   assert.match(replies[3].content[0].text, /println/)
   assert.ok(replies[4].isError)
@@ -300,6 +313,7 @@ test(
     await click('Save checkpoint')
     await page.getByRole('button', { name: 'Check for changes' }).waitFor()
     await click('Record')
+    await page.getByLabel('Resume when I reopen').check()
     await click('Start recording')
     // Let the recorder finish its baseline before the first file change.
     await page.getByRole('button', { name: 'Pause', exact: true }).waitFor()
