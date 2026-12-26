@@ -1298,3 +1298,51 @@ nav {
     display: none;
   }
 }
+
+.fileHistory .finder {
+  margin: 0 0 12px;
+  padding: 6px 12px;
+}
+.fileHistory h3,
+.fileCopy strong {
+  overflow-wrap: anywhere;
+}
+.fileHistory h3 {
+  margin: 14px 0 6px;
+}
+.fileHistory p {
+  margin: 10px 0 16px;
+}
+.fileHistory .option small,
+.fileCopy small {
+  margin-top: 5px;
+}
+.fileHistory .option {
+  padding: 12px;
+}
+.fileCopy {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+.fileCopy .sessionButtons {
+  margin: 0;
+}
+.fileTabs {
+  margin: 0 0 10px;
+}
+.fileTabs button[aria-pressed='true'] {
+  background: var(--active);
+  color: var(--ink);
+}
+.viewer h3 .fileVersions {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  padding: 5px 8px;
+}

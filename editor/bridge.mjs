@@ -2,8 +2,8 @@ import { history } from '../plugin/history.mjs'
 import { dashboard } from '../plugin/code-server.mjs'
 const h = history()
 const [op, arg, name] = process.argv.slice(2)
-if (op === 'open') {
-  await dashboard(h)
+if (op === 'open' || op === 'recover') {
+  await dashboard(h, op === 'recover' ? { recoverFile: '' } : {})
   process.stdin.resume()
   process.stdin.once('end', () => process.exit(0))
 } else {

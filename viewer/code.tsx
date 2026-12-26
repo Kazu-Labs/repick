@@ -1,3 +1,4 @@
+import { FileHistory } from './FileHistory'
 import { Recent, GitEntry, type Session } from './Recent'
 import { Report } from './Report'
 import { Studio, titles, search as lookup, type Version, type Pick, type Settings } from './Studio'
@@ -39,6 +40,7 @@ import './code.css'
 type Journal = { id: number; names: string[]; state: string; depth: number; action: string }
 type State = {
   sessions: Session[]
+  recoverFile?: string
   redo?: Journal
   undoIds?: number[]
   name: string
@@ -241,6 +243,7 @@ function AppliedReport({ id }: { id: number }) {
 }
 
 function App() {
+  const [filePath, focusFile] = useState<string>()
   const [stack, setStack] = useState<Journal>()
   const [overview, overviewMode] = useState(true)
   const [session, chooseSession] = useState<Session>()
@@ -317,6 +320,10 @@ function App() {
       try {
         const next = await api<State>(first ? 'session' : 'state')
         if (done) return
+        if (first && next.recoverFile !== undefined) {
+          focusFile(next.recoverFile)
+          setModal('filehistory')
+        }
         if (first && location.hash === '#undo-session') {
           const recent = next.sessions.find((s) => s.base && s.count)
           if (recent) {
@@ -406,6 +413,7 @@ function App() {
     bump((r) => r + 1)
   }
   function close() {
+    focusFile(undefined)
     chooseSession(undefined)
     undoSelection(undefined)
     preserveStyles(false)
@@ -924,6 +932,14 @@ function App() {
           )}
           {home && (
             <div className="homeActions">
+              <button
+                onClick={() => {
+                  focusFile(undefined)
+                  setModal('filehistory')
+                }}
+              >
+                File history
+              </button>
               <button onClick={() => setModal('begin')}>
                 {state.activePrompt ? 'Finish prompt' : 'Start prompt'}
               </button>
@@ -1186,7 +1202,16 @@ function App() {
                     <>
                       <h3>
                         <CodeXml />
-                        {name}
+                        <span>{name}</span>
+                        <button
+                          className="fileVersions"
+                          onClick={() => {
+                            focusFile(name)
+                            setModal('filehistory')
+                          }}
+                        >
+                          File history
+                        </button>
                       </h3>
                       <small className="direction">
                         #{id} → {target ? '#' + target : 'Working files'} · {status}
@@ -1271,6 +1296,7 @@ function App() {
         <Dialog
           title={
             {
+              filehistory: 'File history',
               save: 'New checkpoint',
               record: 'Start recording',
               scope: 'Capture scope',
@@ -1303,6 +1329,23 @@ function App() {
               <p>Check for private data and exclude it with .repickignore before starting.</p>
               <pre>{scope?.files.map((f) => f.name).join('\n') || 'No files yet'}</pre>
             </details>
+          )}
+          {modal === 'filehistory' && (
+            <FileHistory
+              api={api}
+              initial={filePath}
+              filter={filePath === undefined ? query : ''}
+              busy={busy}
+              hasPicks={!!picks.length}
+              compare={(id, name) => {
+                jump(id)
+                matchingFile.current = name
+              }}
+              review={(next) => {
+                setPicks(next)
+                act('review', { picks: next })
+              }}
+            />
           )}
           {titles[modal] && (
             <Studio

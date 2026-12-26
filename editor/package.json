@@ -43,6 +43,11 @@
         "category": "Repick"
       },
       {
+        "command": "repick.recover",
+        "title": "Recover Deleted File",
+        "category": "Repick"
+      },
+      {
         "command": "repick.checkpoint",
         "title": "Save Checkpoint",
         "category": "Repick"

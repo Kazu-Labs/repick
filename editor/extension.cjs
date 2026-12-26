@@ -60,7 +60,7 @@ function activate(context) {
     }),
   )
   for (const folder of workspace.workspaceFolders || []) void capture(folder)
-  for (const name of ['open', 'checkpoint', 'begin', 'end', 'diff', 'recordSaves']) {
+  for (const name of ['open', 'recover', 'checkpoint', 'begin', 'end', 'diff', 'recordSaves']) {
     context.subscriptions.push(
       commands.registerCommand('repick.' + name, async () => {
         try {
@@ -96,17 +96,18 @@ function activate(context) {
             )
             return
           }
-          if (name === 'open') {
+          if (name === 'open' || name === 'recover') {
+            const serverKey = name + ':' + cwd
             const open = (url) => vscode.env.openExternal(Uri.parse(url))
-            const server = servers.get(cwd)
+            const server = servers.get(serverKey)
             if (server) return open(await server.address)
-            const child = spawn(node, [bridge, 'open'], { cwd, stdio: ['pipe', 'pipe', 'pipe'] })
-            servers.set(cwd, child)
+            const child = spawn(node, [bridge, name], { cwd, stdio: ['pipe', 'pipe', 'pipe'] })
+            servers.set(serverKey, child)
             child.address = new Promise((done, fail) => {
               let output = ''
               child.on('error', fail)
               child.once('close', () => {
-                servers.delete(cwd)
+                servers.delete(serverKey)
                 fail(Error(output || 'Could not start Repick. Check your Node installation.'))
               })
               child.stderr.on('data', (s) => (output += s))

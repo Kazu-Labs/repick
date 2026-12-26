@@ -1,3 +1,4 @@
+import { fileBrowser } from './file-history.mjs'
 import { journal } from './journal.mjs'
 import { vault } from './vault.mjs'
 import { timeline, describe } from './timeline.mjs'
@@ -331,6 +332,7 @@ export function history(folder = process.cwd()) {
   }
   return {
     ...activity,
+    browse: fileBrowser({ query, root, current, get, hash }),
     encrypted: protection.enabled,
     verify,
     settings,

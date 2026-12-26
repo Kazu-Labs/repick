@@ -35,6 +35,17 @@ Open the dashboard in a folder with history. Search for a file, date or prompt, 
 
 Automatic saves on the same Git revision form a session until a gap exceeds 15 minutes, an hour passes, or another kind of checkpoint intervenes. Agent prompts use their own before and after snapshots. Repick suggests a short name from paths or a recognized function locally. **Review changes** compares the saved endpoints. **Undo session** proposes reversing that interval against the files on disk, keeping independent later edits. Overlaps are skipped for manual review. Without a previous checkpoint, recovery begins at the first retained snapshot.
 
+### Recover a file from local history
+
+Run `repick recover` to start with missing paths, or `repick recover src/cart.py` to open one file. These commands open a review without starting a new recorder, even when automatic resume is enabled. In a running dashboard, choose **File history** from Recent work, the file comparison or Quick actions.
+
+1. Search by file or folder name. Switch between **All files** and **Missing**. A missing path can mean a rename or move. Check for another copy before restoring.
+2. Select a path. Each distinct combination of content and permissions appears once with its most recent saved label and time. Use **Search older snapshots** to go further back. Files now excluded by your local rules are skipped.
+3. Choose **Compare** for a diff and individual picks or **Review restore** for the whole file. The latter replaces the current selection. A matching file needs no restore.
+4. Check the path and contents before clicking **Apply restore**. Changes to the file after your selection block the restore. Use **Undo** to reverse it if the file still matches.
+
+The list includes saved Repick versions, including Git comparisons and experiments. It cannot recover a file that was never captured. If you have no local copy, check Git history.
+
 ### Recover from Git
 
 The dashboard checks local Git status and recent commits before your first recording. **Recover** next to a deleted file offers the index for an unstaged deletion or a recent commit for a staged deletion. **Save and review** creates a local comparison and previews the missing file. **Apply restore** is the step that writes to disk. For older versions choose **Recent commits**, then **Pick file** or **Pick parts**. Refresh Git after editing or staging.

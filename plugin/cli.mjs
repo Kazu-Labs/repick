@@ -12,6 +12,7 @@ Start here
   repick demo          Try a restore with sample code
   repick doctor        Check eligible files, privacy and storage
   repick checkpoint    Save the state before an edit
+  repick recover       Find deleted files or review a path with repick recover src/cart.py
   repick list          Find the saved checkpoint number
   repick diff 1        Compare checkpoint 1 with disk
 
@@ -79,6 +80,7 @@ async function main() {
       'init',
       'doctor',
       'verify',
+      'recover',
       'menu',
       'undo',
       'find',
@@ -115,6 +117,18 @@ async function main() {
       cmd === 'mcp' ? rest[0] : cmd === 'menu' && rest[0] === '--at-login' ? rest[1] : undefined,
     )
     if (cmd === 'menu') return (await import('./menu.mjs')).menu(h)
+    if (cmd === 'recover') {
+      const name = (rest[0] || '').replaceAll('\\', '/').replace(/^\.\//, '')
+      if (
+        rest.length > 1 ||
+        (name &&
+          name
+            .split('/')
+            .some((part) => !part || part === '..' || part === '.' || part.includes(':')))
+      )
+        throw Error('Run repick recover with one project-relative file path or no arguments.')
+      return (await import('./code-server.mjs')).dashboard(h, { recoverFile: name })
+    }
     if (cmd === 'undo') {
       const count = Number(rest[0] ?? 1)
       const ids = h
@@ -126,7 +140,7 @@ async function main() {
         throw Error('Use undo with 1–10 prompts.')
       if (ids.length !== count)
         throw Error('Not enough completed prompts. Record one with begin and end first.')
-      return (await import('./code-server.mjs')).dashboard(h, ids)
+      return (await import('./code-server.mjs')).dashboard(h, { undoIds: ids })
     }
     if (cmd === 'daemon') {
       const { background } = await import('./workspaces.mjs')

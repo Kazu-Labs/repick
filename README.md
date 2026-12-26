@@ -61,7 +61,8 @@ The [PyPI package](https://pypi.org/project/repick/) installs its own Node runti
 
 The registry commands above install the published release. To test the features below, clone this branch, run `npm ci && npm run build:viewer` in the checkout, then run `node /absolute/path/to/repick/plugin/cli.mjs` from a trusted project. Use that command in place of `repick` below.
 
-- **Already lost a file?** Open **Git history** and choose **Recover** beside a deleted file. You can review a copy from the index or a recent commit even if you just installed Repick. Git staging and branches stay untouched.
+- **Lost a file?** Run `repick recover` to find missing files in local history, even without Git. Already know the path? Use `repick recover src/cart.py` to compare distinct saved copies. You choose what to restore.
+- **Just installed Repick?** Open **Git history** and choose **Recover** beside a deleted file. You can review a copy from the index or a recent commit. Git staging and branches stay untouched.
 - **Undo a session.** Open **Recent work** to see nearby saves grouped by time and named after the edits. Choose **Undo session**, keep the parts you want and review the diff. You decide when to apply.
 - **Change your mind.** Use **Undo** and **Redo** across restarts. **Details → Undo all** returns affected files to their state before the retained restores when safe. Repick keeps up to 20 restores within a 64 MiB budget.
 - **Explain a fix.** Choose **Export recovery report** during review or **Details → Prepare recovery report** after applying. HTML and Markdown stay local. File paths and code are opt-in.

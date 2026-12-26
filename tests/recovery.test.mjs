@@ -322,3 +322,85 @@ test('the dashboard previews every path before undoing a chain and supports orde
   assert.equal(read(), 'a')
   assert.equal(read('shipping.py'), 'second')
 })
+
+test('file history groups identical copies, follows changes on disk and respects new exclusions', (t) => {
+  const { h, root, write } = setup(t)
+  const name = 'cart.js'
+  write('v1')
+  const one = h.save('First')
+  write('v2')
+  h.save('Second')
+  const latest = h.save('Before removal')
+  const current = h.browse({ name })
+  assert.deepEqual(
+    current.copies.map((c) => [c.id, c.matches]),
+    [
+      [latest, true],
+      [one, false],
+    ],
+  )
+  rmSync(resolve(root, name))
+  h.save('After removal')
+  assert.deepEqual(
+    h.browse().paths.map((p) => [p.name, p.missing]),
+    [[name, true]],
+  )
+  const { stamp, copies } = h.browse({ name })
+  assert.equal(copies[0].id, latest)
+  assert.equal(copies[0].matches, false)
+  assert.equal(h.browse({ name, before: one }).copies.length, 0)
+  const picks = [{ id: latest, name, stamp, key: 'file' }]
+  const review = h.review(picks)
+  write('new work')
+  assert.throws(() => h.apply(picks, review.stamp), /changed/)
+  rmSync(resolve(root, name))
+  write('cart.js\n', '.repickignore')
+  assert.deepEqual(h.browse().paths, [])
+  assert.throws(() => h.browse({ name }), /excluded/)
+  assert.throws(() => h.browse({ name: '../lost.js' }), /excluded/)
+  assert.throws(() => h.review(picks), /ignored/)
+})
+test('recover opens missing files without Git, with review before writing and undo after', async (t) => {
+  const { h, root, write, read } = setup(t)
+  write('before')
+  write('unrelated', 'other.py')
+  h.save('Before editing')
+  rmSync(resolve(root, 'cart.js'))
+  write('after', 'other.py')
+  h.save('After removal')
+  h.set('autoResume', true)
+  const server = await dashboard(h, { recoverFile: '' })
+  t.after(() => server.close())
+  const browser = await chromium.launch({
+    executablePath:
+      process.env.CHROMIUM_PATH ||
+      (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
+  })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 360, height: 800 }, colorScheme: 'dark' })
+  page.setDefaultTimeout(7000)
+  const click = (name) => page.getByRole('button', { name, exact: true }).click()
+  await page.goto('http://127.0.0.1:' + server.address().port + '/__repick/')
+  const dialog = page.getByRole('dialog', { name: 'File history' })
+  await dialog.getByRole('button', { name: /cart\.js/ }).click()
+  assert.equal(await dialog.getByText('other.py').count(), 0)
+  await click('Review restore')
+  await page.getByText('Create cart.js').waitFor()
+  assert.ok(!existsSync(resolve(root, 'cart.js')))
+  await click('Apply restore')
+  await page.getByText(/Last restore/).waitFor()
+  assert.equal(read(), 'before')
+  assert.equal(read('other.py'), 'after')
+  await click('Undo')
+  await click('Confirm undo')
+  await page.getByText('Restore undone').waitFor()
+  assert.ok(!existsSync(resolve(root, 'cart.js')))
+  assert.equal(h.list().length, 2)
+  await click('File history')
+  await page.getByLabel('Search saved paths').fill('other')
+  await dialog.getByRole('button', { name: /other\.py/ }).click()
+  await dialog.getByText('Matches disk').waitFor()
+  await dialog.getByRole('button', { name: 'Compare', exact: true }).last().click()
+  await page.locator('.viewer h3').getByText('other.py').waitFor()
+  assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
+})

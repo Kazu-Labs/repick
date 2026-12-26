@@ -59,7 +59,7 @@ export function recorder(h, headless = false) {
   }
   return { start, pause, resume, status: () => ({ recording: !!timer, notice }) }
 }
-export async function dashboard(h, undoIds, clock = recorder(h)) {
+export async function dashboard(h, { undoIds, clock = recorder(h), recoverFile } = {}) {
   remember(h)
   const token = randomUUID()
   const sessions = recentWork(h)
@@ -82,7 +82,9 @@ export async function dashboard(h, undoIds, clock = recorder(h)) {
   function api(action, data) {
     switch (action) {
       case 'session':
-        return { token, undoIds, ...state() }
+        return { token, undoIds, recoverFile, ...state() }
+      case 'files':
+        return h.browse(data)
       case 'state':
         return state()
       case 'begin':
@@ -248,7 +250,7 @@ export async function dashboard(h, undoIds, clock = recorder(h)) {
     h.close()
   })
   const port = await listen(server)
-  if (!undoIds) clock.resume()
+  if (!undoIds && recoverFile === undefined) clock.resume()
   if (clock.status().recording)
     console.log('  Recording saved edits. Pause disables automatic resume.')
   if (clock.status().notice) console.warn('  Recording paused. ' + clock.status().notice)
@@ -257,7 +259,11 @@ export async function dashboard(h, undoIds, clock = recorder(h)) {
       h.name +
       ' · Code history\n  Repick → http://127.0.0.1:' +
       port +
-      '/__repick/\n  Open the link to review files and save a checkpoint. Ctrl+C stops the dashboard.',
+      '/__repick/\n  ' +
+      (recoverFile === undefined
+        ? 'Open the link to review files and save a checkpoint.'
+        : 'Open the link to review saved files. Nothing is restored automatically.') +
+      ' Ctrl+C stops the dashboard.',
   )
   return server
 }

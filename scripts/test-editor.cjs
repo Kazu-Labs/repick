@@ -110,9 +110,21 @@ async function main() {
     assert.match(url, /127\.0\.0\.1:/)
     const html = await fetch(url).then((r) => r.text())
     assert.match(html, /Code history/)
+    await commands['repick.recover']()
+    const session = await fetch(new URL('/api/session', url), {
+      method: 'POST',
+      headers: {
+        origin: new URL(url).origin,
+        'sec-fetch-site': 'same-origin',
+        'x-repick': 'viewer',
+      },
+      body: '{}',
+    }).then((r) => r.json())
+    assert.equal(session.recoverFile, '')
+    assert.equal(session.recording, false)
     assert.deepEqual(errors, [])
     console.log(
-      'Packaged VSIX passed six commands with simulated editor APIs and a real local server',
+      'Packaged VSIX passed seven commands with simulated editor APIs and a real local server',
     )
   } finally {
     for (const s of context.subscriptions) s?.dispose()

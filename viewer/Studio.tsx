@@ -200,6 +200,7 @@ export function Studio({
       .finally(() => load(false))
   }
   const actions = [
+    ['filehistory', 'File history and deleted files', History],
     ['history', 'Explore project history', History],
     ['recover', 'Restore work', Undo2],
     ['sessions', 'Browse agent sessions', Clock3],
@@ -261,6 +262,10 @@ export function Studio({
     return (
       <>
         <p>Choose a starting point. Nothing changes until you review and apply.</p>
+        <button className="option" onClick={() => setMode('filehistory')}>
+          <History />
+          File history and deleted files
+        </button>
         <button className="option" disabled={!prompts.length} onClick={() => setMode('rewind')}>
           <Undo2 />
           Undo prompts<small>{prompts.length} recorded</small>

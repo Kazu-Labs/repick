@@ -169,7 +169,7 @@ export async function menu(h) {
     error = '',
     login = loginEnabled()
   try {
-    const server = await dashboard(h, undefined, clock)
+    const server = await dashboard(h, { clock })
     servers.set(h.root, server)
     child = launch(dir)
     child.on('error', (e) => {

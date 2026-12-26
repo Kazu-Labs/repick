@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Find missing files and compare distinct saved copies with `repick recover [path]`, File history or the editor command.
+
 - Group automatic saves into named sessions with a search-first dashboard and selective undo.
 - Review eligible deleted files, staged content and recent commits from Git before recording.
 - Keep undo and redo across restarts with safety checks, bounded retention and an undo-all review.
