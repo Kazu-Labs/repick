@@ -53,6 +53,8 @@ export type Client = <T>(action: string, data?: unknown) => Promise<T>
 type StudioProps = {
   undoIds?: number[]
   sessionPlan?: { id: number; base?: number; label: string }
+  intent?: { id: number; term: string; keep: string }
+  keep?: string
   keepStyles?: boolean
   failureId?: number
   api: Client
@@ -69,6 +71,7 @@ type StudioProps = {
   busy: boolean
 }
 export const titles: Record<string, string> = {
+  restoreintent: 'Review matched files',
   quick: 'Undo last change',
   history: 'Project history',
   recover: 'Restore work',
@@ -126,12 +129,16 @@ type Proposal = {
   empty?: boolean
   title?: string
   notices?: string[]
-  picks: (Pick & { parts: Part[] })[]
+  keptPaths?: string[]
+  origins?: { id: number; agent: string; label: string; shared?: boolean }[]
+  picks: (Pick & { parts: Part[]; reported?: string[] })[]
   conflicts: { name: string; message: string }[]
 }
 export function Studio({
   undoIds,
   sessionPlan,
+  intent,
+  keep,
   keepStyles,
   failureId,
   api,
@@ -164,6 +171,16 @@ export function Studio({
   const moment = versions.find((v) => v.id === point) || versions[0]
   const passing = versions.filter((v) => v.passed)
   useEffect(() => {
+    if (mode === 'restoreintent' && intent) {
+      load(true)
+      api<Proposal>('restoreintent', intent)
+        .then((plan) => {
+          skip(plan.picks.map((p) => p.name))
+          offer(plan)
+        })
+        .catch((e) => warn(e.message))
+        .finally(() => load(false))
+    }
     if (mode === 'rewind' && undoIds?.length) propose()
     if ((mode === 'sessionplan' && sessionPlan) || mode === 'quick') {
       load(true)
@@ -199,9 +216,10 @@ export function Studio({
     warn('')
     skip([])
     selectParts(new Map())
-    api<Proposal>('suggest', { ids, restore })
+    api<Proposal>('suggest', { ids, restore, keep: keepStyles ? 'css' : keep })
       .then((plan) => {
         if (plan.notices?.length) skip(plan.picks.map((p) => p.name))
+        else if (plan.keptPaths?.length) skip(plan.keptPaths)
         else if (keepStyles)
           skip(
             plan.picks
@@ -215,6 +233,7 @@ export function Studio({
   }
   const actions = [
     ['quick', 'Undo last change · Ctrl + Alt + R', Undo2],
+    ['protection', 'Protection and integrations', Settings2],
     ['updates', 'Check for updates', Settings2],
     ['filehistory', 'File history and deleted files', History],
     ['history', 'Explore project history', History],
@@ -230,7 +249,13 @@ export function Studio({
     ['preferences', 'Storage and privacy', Settings2],
     ['save', 'Save checkpoint', History],
   ] as const
-  if ((mode === 'regression' || mode === 'sessionplan' || mode === 'quick') && !proposal)
+  if (
+    (mode === 'restoreintent' ||
+      mode === 'regression' ||
+      mode === 'sessionplan' ||
+      mode === 'quick') &&
+    !proposal
+  )
     return (
       <p>{loading ? 'Checking working files…' : 'Close and retry if the history has changed.'}</p>
     )
@@ -515,12 +540,29 @@ export function Studio({
             'Restore changed files from the matching pass. New files and later edits stay on disk. Run tests again after restoring. '}
           {keepStyles &&
             'Stylesheet files start unchecked. Review inline styles in other files yourself. '}
-          Select a whole file or just the parts to restore. Everything else stays as it is. Review
-          replaces your previous selection.
+          Choose files, functions or lines. Review replaces your previous selection.
         </p>
+        {!!proposal.origins?.length && (
+          <details className="origins" open={proposal.origins.length < 4}>
+            <summary>Recorded intervals · {proposal.origins.length}</summary>
+            {proposal.origins.map((v) => (
+              <div key={v.id}>
+                #{v.id} · {v.agent} · {v.label}
+                {v.shared ? ' · Shared' : ''}
+              </div>
+            ))}
+            <small>Each interval can include edits by other writers.</small>
+          </details>
+        )}
+        {keep && (
+          <p>
+            Keep “{keep}” · {proposal.keptPaths?.length || 0} matching{' '}
+            {proposal.keptPaths?.length === 1 ? 'file' : 'files'}. Review inline changes separately.
+          </p>
+        )}
         {!!proposal.notices?.length && (
           <p className="promptNotice">
-            {proposal.notices.join(' ')} Choose the files to undo. All start unchecked.
+            {proposal.notices.join(' ')} Select the files to restore. All start unchecked.
           </p>
         )}
         {proposal.conflicts.map((c) => (
@@ -554,6 +596,7 @@ export function Studio({
                 {p.deletes ? 'Delete · ' : ''}
                 {p.source ? p.source + ' → ' : ''}
                 {p.name}
+                {!!p.reported?.length && <small>Reported edits · {p.reported.join(', ')}</small>}
                 <small>
                   {!enabled
                     ? 'Keep'
@@ -595,10 +638,13 @@ export function Studio({
           {count} to review · {proposal.picks.length - count} kept · {proposal.conflicts.length}{' '}
           skipped
         </p>
-        <div className="actions">
+        <div className="actions planActions">
           <button
             onClick={() =>
-              mode === 'regression' || mode === 'sessionplan' || mode === 'quick'
+              mode === 'restoreintent' ||
+              mode === 'regression' ||
+              mode === 'sessionplan' ||
+              mode === 'quick'
                 ? setMode('recover')
                 : offer(undefined)
             }

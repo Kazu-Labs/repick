@@ -2,7 +2,7 @@ import { detectChecks } from './assist.mjs'
 import { execFileSync, spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
-import { resolve, dirname, basename } from 'node:path'
+import { resolve, dirname, basename, relative, sep } from 'node:path'
 import {
   existsSync,
   mkdirSync,
@@ -133,13 +133,28 @@ export async function validate(h, execute, args) {
       program: auto ? 'Detected tests' : basename(args[0] || 'check'),
     })
     let status = 0
+    const runs = []
     for (const command of checks) {
       if (auto) console.log('Checking copy · ' + command.join(' '))
-      status = (await execute(command, dir)).status
+      const result = await execute(command, dir)
+      status = result.status
+      const summary = result.text?.match(
+        /(?:^|\n)(?:Ran |ℹ tests |# tests )(\d+)\b|\b(\d+) passed\b/,
+      )
+      runs.push({
+        program: basename(command[0]),
+        status,
+        count: summary ? Number(summary[1] ?? summary[2]) : undefined,
+      })
       if (status !== 0) break
     }
     if (h.review(picks).stamp !== stamp) throw Error('Project changed during checks.')
-    h.set('validation', { stamp, status, program: auto ? 'Detected tests' : basename(args[0]) })
+    h.set('validation', {
+      stamp,
+      status,
+      runs,
+      program: auto ? 'Detected tests' : basename(args[0]),
+    })
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -277,7 +292,7 @@ export function recoverableFiles(h, data) {
 
 // Build an overlay with eligible historical text only. Preserve untracked
 // additions. Missing files must pass the same scope checks as a restore.
-function overlay(h, snapshot, oid, requested) {
+function overlay(h, snapshot, oid, requested, strict = true) {
   const index = oid === 'index'
   const rows = snapshot.rows
   let changes = 0
@@ -343,6 +358,7 @@ function overlay(h, snapshot, oid, requested) {
             : preserved & 0o666,
     })
   }
+  if (!strict) return
   for (const name of requested || []) {
     if (!rows.has(name))
       throw Error(
@@ -526,4 +542,91 @@ export async function event(h, agent) {
         : agent + ' prompt'
     h.hookStart(label, agent, session)
   } else if (data.hook_event_name === 'Stop') h.hookStop(session)
+  else if (
+    data.hook_event_name === 'afterFileEdit' ||
+    (data.hook_event_name === 'PostToolUse' &&
+      ['Edit', 'Write', 'MultiEdit'].includes(data.tool_name))
+  ) {
+    const file = data.file_path ?? data.tool_input?.file_path
+    if (typeof file === 'string' && file)
+      h.hookEdit(session, agent, relative(h.root, resolve(h.root, file)).split(sep).join('/'))
+  }
+}
+
+// Explicit CLI operation only. Fetch objects without checking out a branch,
+// updating remote-tracking refs or executing code from the proposed tree.
+export function pullRequest(h, number, remote = 'origin') {
+  if (!/^[1-9]\d{0,8}$/.test(number) || remote !== 'origin')
+    throw Error('Use repick pr NUMBER with the target branch checked out.')
+  const ref = 'refs/pull/' + number + '/head'
+  function fetch(args) {
+    return execFileSync('git', ['--no-optional-locks', '-c', 'core.fsmonitor=false', ...args], {
+      cwd: h.root,
+      timeout: 60000,
+      stdio: ['ignore', 'pipe', 'ignore'],
+      encoding: 'utf8',
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+    })
+  }
+  let oid, base
+  try {
+    oid = fetch(['ls-remote', '--exit-code', remote, ref]).split('\t')[0]
+    if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(oid)) throw Error()
+    fetch([
+      'fetch',
+      '--no-tags',
+      '--no-write-fetch-head',
+      '--no-recurse-submodules',
+      '--refmap=',
+      remote,
+      ref,
+    ])
+    base = git(h, ['merge-base', 'HEAD', oid]).toString().trim()
+  } catch {
+    throw Error(
+      'Cannot read this pull request from origin. Check access, the PR number and shared Git history.',
+    )
+  }
+  const paths = git(h, [
+    'diff',
+    '--relative',
+    '--no-renames',
+    '--no-ext-diff',
+    '--no-textconv',
+    '--name-only',
+    '--diff-filter=AM',
+    '-z',
+    base,
+    oid,
+    '--',
+    '.',
+  ])
+    .toString()
+    .split('\0')
+    .filter(Boolean)
+  if (paths.length > 500) throw Error('More than 500 paths changed. Open a smaller project folder.')
+  const snapshot = baseOverlay(h)
+  const eligible = new Set()
+  for (const name of paths) {
+    if (!name.includes('\uFFFD') && !/(^|\/)\.(gitignore|repickignore)$/.test(name)) {
+      try {
+        check(h.root, name, h.get(snapshot, name))
+        eligible.add(name)
+      } catch {
+        /* skip excluded paths */
+      }
+    }
+  }
+  if (!eligible.size) throw Error('No eligible additions or edits in this pull request.')
+  // Retain disk copies for skipped blobs. Deleted files are never proposed here.
+  overlay(h, snapshot, oid, eligible, false)
+  const label = 'PR #' + number + ' · ' + oid.slice(0, 8)
+  const id = saveOverlay(h, snapshot, label, { oid })
+  console.log(
+    label +
+      ' saved as #' +
+      id +
+      '. Eligible additions and edits only. Check the diff against your working files.',
+  )
+  return id
 }

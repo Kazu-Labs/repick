@@ -19,7 +19,7 @@ The proposed route is `https://kazulabs.com/repick/`. Nothing in this kit deploy
 - Copy `public/repick/` into the site's static directory. Serve the HTML unchanged, including the local fonts and notices. Redirect `/repick` to `/repick/`. If the route changes, regenerate the canonical and social metadata.
 - Use `project.json` for the project directory. The social image is `public/repick/social.png` at 1200 × 630. Screenshots in `review/` are for editorial review. The page supports both themes and remembers a manual choice on this origin.
 - Serve the video as `video/mp4` with byte ranges and the fonts as `font/woff2`. The practice page uses only same-origin resources. It never reads project files, opens a local history server, or submits data to an API.
-- Keep the local dashboard and history database off the website. The demo simulates one edit. The video shows the actual dashboard. The npm button copies a terminal command and never installs anything from the browser.
+- Keep the local dashboard and history database off the website. The demo simulates one edit. The video shows the actual dashboard. The command button copies `uvx repick` and never installs anything from the browser.
 
 ## Review before launch
 

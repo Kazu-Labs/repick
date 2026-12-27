@@ -2,7 +2,7 @@
 
 The quickest option in a trusted project is `npx @kazu-labs/repick@latest`. Use Node.js 24.11+ and npm. To keep a global CLI, run `npm install --global @kazu-labs/repick@latest`, then `repick doctor`.
 
-For the [0.9 Python alpha](https://pypi.org/project/repick/0.9.0a1/), run `uvx repick@0.9.0a1 demo` or follow the [quick start](quickstart.md). The 0.9 npm and editor builds are available from source.
+For the [0.9 Python alpha](https://pypi.org/project/repick/0.9.0a1/), run `uvx repick@0.9.0a1 demo` or follow the [quick start](quickstart.md). For the current checkout, see the [0.10 preview and installer builds](preview.md).
 
 ## Downloads
 

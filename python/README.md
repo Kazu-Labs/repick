@@ -2,6 +2,8 @@
 
 Undo one part of an AI edit and keep the rest. Repick saves local checkpoints, compares working files with earlier versions, and previews a restore before writing changes. Works with or without Git.
 
+The 0.10 source preview adds a desktop launcher, protection settings and multi-prompt recovery plans. [Preview guide](https://github.com/Kazu-Labs/repick/blob/main/docs/preview.md). The install commands below use the public Python release.
+
 ## Try it without touching your files
 
 With [uv](https://docs.astral.sh/uv/), run the interactive exercise in a sample project.

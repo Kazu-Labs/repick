@@ -37,9 +37,13 @@ const context = {
   asAbsolutePath: (f) => path.resolve(base, f),
   subscriptions: [],
 }
+const badge = { show() {}, hide() {}, dispose() {} }
 const api = {
   workspace: {
     isTrusted: true,
+    workspaceFolders: [{ uri: { scheme: 'file', fsPath: root }, name: 'sample' }],
+    onDidChangeWorkspaceFolders: () => ({ dispose() {} }),
+    onDidGrantWorkspaceTrust: () => ({ dispose() {} }),
     textDocuments: [],
     getWorkspaceFolder: () => ({ uri: { scheme: 'file', fsPath: root } }),
     getConfiguration: () => ({ get: () => process.execPath }),
@@ -52,6 +56,7 @@ const api = {
     },
   },
   window: {
+    createStatusBarItem: () => badge,
     activeTextEditor: { document: { uri: file } },
     showInputBox: async () => 'Before',
     showQuickPick: async (options) => options.at(-1),
@@ -97,10 +102,12 @@ async function main() {
     assert.equal(preview, 'old')
     await commands['repick.recordSaves']()
     assert.equal([...state.values()][0], true)
+    assert.match(badge.text, /On save/)
     fs.writeFileSync(file.fsPath, 'saved')
     await onSave({ uri: file })
     await commands['repick.recordSaves']()
     assert.equal([...state.values()][0], false)
+    assert.doesNotMatch(badge.text, /On save/)
     const list = () =>
       JSON.parse(
         execFileSync(process.execPath, [path.join(base, 'plugin/bridge.mjs'), 'list'], {

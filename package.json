@@ -11,7 +11,9 @@
     "format": "prettier --check \"+(plugin|viewer|tests|trip)/*.{mjs,mts,tsx,ts,css}\" *.js *.mjs",
     "build:kazulabs": "node scripts/kazulabs.mjs",
     "build:python": "npm run build:viewer && node scripts/python.mjs",
+    "build:desktop": "npm run build:viewer && node scripts/desktop.mjs",
     "build:editor": "npm run build:viewer && node scripts/editor.mjs",
+    "stress": "node scripts/stress.mjs",
     "benchmark": "node scripts/benchmark.mjs",
     "demo": "node plugin/cli.mjs demo"
   },
@@ -47,7 +49,7 @@
     "vite": "^8.4.4"
   },
   "license": "MIT",
-  "version": "0.9.0-alpha.1",
+  "version": "0.10.0-alpha.1",
   "description": "Undo coding prompts, compare experiments and restore selected changes from local history. Works with or without Git.",
   "repository": {
     "type": "git",
@@ -64,6 +66,7 @@
     "docs/plugin.md",
     "docs/code.md",
     "docs/quickstart.md",
+    "docs/preview.md",
     "site",
     "docs/prompts.md",
     "docs/workflows.md",

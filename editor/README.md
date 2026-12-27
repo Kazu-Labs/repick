@@ -6,7 +6,7 @@ Save a checkpoint before an agent edits your project. Compare the result in your
 
 ## Install
 
-Download [repick-0.6.0.vsix](https://github.com/Kazu-Labs/repick/releases/download/v0.6.0-alpha.1/repick-0.6.0.vsix) for the published alpha. To try all the features below, run `npm ci && npm run build:editor` in the [Repick checkout](https://github.com/Kazu-Labs/repick) and use `dist/editor/repick-0.9.0.vsix`.
+Download [repick-0.6.0.vsix](https://github.com/Kazu-Labs/repick/releases/download/v0.6.0-alpha.1/repick-0.6.0.vsix) for the published alpha. To try all the features below, run `npm ci && npm run build:editor` in the [Repick checkout](https://github.com/Kazu-Labs/repick) and use `dist/editor/repick-0.10.0.vsix`.
 
 In VS Code or Cursor, run **Extensions: Install from VSIX** and choose the file.
 
@@ -21,7 +21,9 @@ Open a trusted local folder with Node.js 24.11+ installed. The extension include
 
 To track a prompt, run **Repick: Start Prompt** before the agent works and **Repick: Finish Prompt** after it saves. History is shared with the local Repick CLI by default. The dashboard stops when the extension host exits.
 
-## More ways to recover work in the 0.9 preview
+## More ways to recover work in the source preview
+
+The Repick status bar shortcut opens local history. **On save** indicates that automatic capture is enabled in at least one workspace folder. Hover for folder names.
 
 If an agent stops early, use **Repick: Open History** and select **Review or close**. Inspect the changed files and choose **Finish prompt** to save the result or **Close without saving** to keep the existing snapshots. Both leave your files untouched.
 

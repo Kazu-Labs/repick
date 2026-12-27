@@ -1,7 +1,8 @@
+import { explain } from './plans.mjs'
 import { installed, updates, detectChecks } from './assist.mjs'
 import { recentWork } from './sessions.mjs'
 import { practice } from './demo.mjs'
-import { diagnose, needsReview } from './setup.mjs'
+import { diagnose, needsReview, configureAgent } from './setup.mjs'
 import { failure, recoveryPlan, find } from './insights.mjs'
 import {
   remember,
@@ -10,6 +11,7 @@ import {
   gitStatus,
   importCommit,
   service,
+  background,
   recoverableFiles,
   reviewMissing,
 } from './workspaces.mjs'
@@ -71,9 +73,21 @@ export function recorder(h, headless = false) {
 }
 export async function dashboard(
   h,
-  { undoIds, clock = recorder(h), recoverFile, quick = false } = {},
+  {
+    undoIds,
+    compareId,
+    query,
+    desktop = false,
+    clock = recorder(h),
+    recoverFile,
+    quick = false,
+  } = {},
 ) {
   remember(h)
+  h.locked(() => {
+    h.set('previousVisit', h.setting('lastVisit'))
+    h.set('lastVisit', Date.now())
+  })
   const token = randomUUID()
   const sessions = recentWork(h)
   const feed = 'release/' + installed.channel
@@ -90,12 +104,14 @@ export async function dashboard(
     const versions = h.list()
     return {
       name: h.name,
+      desktop,
       installed,
       autoUpdates: h.setting(autoFeed) === true,
       release: h.setting(feed)?.version === installed.version ? h.setting(feed) : undefined,
       activePrompt: h.promptInfo(),
       settings: h.settings(),
-      background: !!service(h),
+      background: !!service(h)?.ready,
+      backgroundError: h.setting('daemonError'),
       versions,
       auto: h.setting('autoResume') === true,
       failure: failure(versions),
@@ -108,7 +124,11 @@ export async function dashboard(
   function api(action, data) {
     switch (action) {
       case 'session':
-        return { token, undoIds, recoverFile, quick, ...state() }
+        return { token, undoIds, recoverFile, quick, compareId, query, ...state() }
+      case 'quit':
+        if (!desktop) throw Error('Use Ctrl+C in the terminal.')
+        setImmediate(() => server.close())
+        return { closed: true }
       case 'updates':
         return checkUpdates()
       case 'notify':
@@ -172,6 +192,37 @@ export async function dashboard(
           h.end(undefined, undefined, { before: data.before, stamp: data.stamp })
         }
         break
+      case 'protection': {
+        const snapshot = h.current()
+        const profile = diagnose(h, snapshot)
+        const { exclusions } = snapshot
+        return { ...profile, exclusions, canDetach: !import.meta.repickEditor }
+      }
+      case 'integration':
+        configureAgent(h, data)
+        break
+      case 'background': {
+        if (typeof data.enabled !== 'boolean') throw Error('Choose a recording mode.')
+        if (!data.enabled) {
+          h.set('autoResume', false)
+          return background(h, 'stop').then(state)
+        }
+        if (import.meta.repickEditor) throw Error('Use the installed CLI for background recording.')
+        if (h.recovery()?.state === 'Pending' || !h.current().files.size)
+          throw Error('Check recovery and capture scope before recording.')
+        if (service(h)) throw Error('Already recording in the background.')
+        const previous = clock.status().recording
+        clock.pause()
+        return background(h, 'start')
+          .then(() => {
+            h.set('autoResume', false)
+            return state()
+          })
+          .catch((error) => {
+            if (previous && !service(h)) clock.start(h.setting('autoResume') === true)
+            throw error
+          })
+      }
       case 'health':
         return diagnose(h)
       case 'verify':
@@ -190,8 +241,22 @@ export async function dashboard(
       }
       case 'gitstatus':
         return gitStatus(h)
-      case 'suggest':
-        return h.suggest(data.ids, data.restore)
+      case 'restoreintent': {
+        if (typeof data.term !== 'string' || !data.term || !Number.isSafeInteger(data.id))
+          throw Error('Review the matching history entry.')
+        const plan = h.suggest(null, data.id, (n) => n.toLowerCase().includes(data.term))
+        plan.notices = ['These are path matches. Review changes inside each file.']
+        return explain(plan, [], data.keep)
+      }
+      case 'suggest': {
+        const result = h.suggest(data.ids, data.restore)
+        if (data.restore) return result
+        return explain(
+          result,
+          h.list().filter((v) => data.ids.includes(v.id)),
+          data.keep,
+        )
+      }
       case 'projects':
         return recents(h)
       case 'commits':
@@ -328,7 +393,7 @@ export async function dashboard(
     h.close()
   })
   const port = await listen(server)
-  if (!quick && !undoIds && recoverFile === undefined) clock.resume()
+  if (!quick && !undoIds && !query && !compareId && recoverFile === undefined) clock.resume()
   if (clock.status().recording)
     console.log('  Recording saved edits. Pause disables automatic resume.')
   if (clock.status().notice) console.warn('  Recording paused. ' + clock.status().notice)

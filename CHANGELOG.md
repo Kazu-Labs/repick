@@ -2,7 +2,14 @@
 
 ## Unreleased
 
-### 0.9 preview
+### 0.10 source preview
+
+- Manage background capture and approved hook changes from the dashboard. Inspect exclusions and see editor capture status.
+- Plan multi-prompt restores with exceptions, inspect recorded intervals and review possible broken imports.
+- Compare eligible pull request files, open a project from the desktop and export a counts-only recovery card.
+- Add desktop package builds, a JetBrains launcher and concurrent recorder stress tests.
+
+## 0.9.0a1 · Python
 
 - Add one-step project protection, local tool detection, a shorter home screen and keyboard review of the latest change.
 - Search for a function by name or the passing version before a failure. Optionally rephrase a question through an explicit model command.

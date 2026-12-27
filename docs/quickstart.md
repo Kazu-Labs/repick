@@ -1,4 +1,6 @@
-# Get started with the 0.9 preview
+# Get started with Repick 0.9
+
+Using the latest checkout? See [0.10 setup and recovery plans](preview.md).
 
 In a Python 3.10+ virtual environment, run `python -m pip install repick==0.9.0a1`. With uv, you can replace `repick` below with `uvx repick@0.9.0a1` and skip the installation step.
 

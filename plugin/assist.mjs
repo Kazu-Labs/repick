@@ -83,12 +83,19 @@ export function rephrase(query, command) {
 }
 
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
-const channel = import.meta.repickEditor ? 'editor' : import.meta.repickPython ? 'python' : 'npm'
+const channel = import.meta.repickDesktop
+  ? 'desktop'
+  : import.meta.repickEditor
+    ? 'editor'
+    : import.meta.repickPython
+      ? 'python'
+      : 'npm'
 export const installed = {
   channel,
   version: channel === 'python' ? pkg.pythonVersion : pkg.version,
 }
 const feeds = {
+  desktop: 'https://api.github.com/repos/Kazu-Labs/repick/releases',
   npm: 'https://registry.npmjs.org/@kazu-labs%2frepick/latest',
   python: 'https://pypi.org/pypi/repick/json',
   editor: 'https://open-vsx.org/api/kazu-labs/repick/latest',
@@ -109,7 +116,11 @@ function listing(url) {
   return new Promise((resolve, reject) => {
     get(
       url,
-      { agent: new Agent({ proxyEnv: process.env }), signal: AbortSignal.timeout(7000) },
+      {
+        agent: new Agent({ proxyEnv: process.env }),
+        headers: { 'User-Agent': 'Repick' },
+        signal: AbortSignal.timeout(7000),
+      },
       (res) => {
         res.on('error', reject)
         if (res.statusCode !== 200) {
@@ -138,13 +149,25 @@ export async function updates(client = listing, source = installed) {
   const { version, channel } = source
   try {
     const body = await client(feeds[channel])
-    const latest = channel === 'python' ? body.info.version : body.version
+    const latest =
+      channel === 'desktop'
+        ? body
+            .find(
+              (r) =>
+                !r.draft &&
+                r.assets?.some((a) => a.name.includes(process.platform + '-' + process.arch)),
+            )
+            ?.tag_name.slice(1)
+        : channel === 'python'
+          ? body.info.version
+          : body.version
     return {
       ...source,
       latest,
       available: newer(version, latest),
       checked: Date.now(),
       command: {
+        desktop: 'Download the installer for your system from the Repick GitHub releases.',
         npm: 'npx --yes @kazu-labs/repick@latest',
         python: 'uvx --refresh repick@latest',
         editor: 'Use Extensions → Check for Extension Updates, or install the latest Repick VSIX.',

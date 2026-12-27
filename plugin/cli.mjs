@@ -10,6 +10,9 @@ const usage = `Usage: repick [command]
 Start here
   repick               Open local history in this project
   repick demo          Try a restore with sample code
+  repick desktop       Choose a project and open it in your browser
+  repick plan "query"  Review a recovery search, optionally add -- program [args]
+  repick pr NUMBER     Compare eligible GitHub pull request files from origin
   repick doctor        Check eligible files, privacy and storage
   repick checkpoint    Save the state before an edit
   repick recover       Find missing files in local history and Git
@@ -92,6 +95,9 @@ async function main() {
     !cmd ||
     [
       'quick',
+      'plan',
+      'pr',
+      'desktop',
       'init',
       'doctor',
       'verify',
@@ -128,11 +134,25 @@ async function main() {
       'mcp',
     ].includes(cmd)
   ) {
+    if (cmd === 'desktop') return (await import('./desktop.mjs')).desktop(rest)
     if (cmd === 'demo') return (await import('./demo.mjs')).demo()
     const { history } = await import('./history.mjs')
     let h = history(
       cmd === 'mcp' ? rest[0] : cmd === 'menu' && rest[0] === '--at-login' ? rest[1] : undefined,
     )
+    if (cmd === 'pr') {
+      if (rest.length !== 1) throw Error('Use repick pr NUMBER.')
+      const { pullRequest } = await import('./workspaces.mjs')
+      const compareId = pullRequest(h, rest[0])
+      return (await import('./code-server.mjs')).dashboard(h, { compareId })
+    }
+    if (cmd === 'plan') {
+      if (!rest[0]?.trim() || rest[0].length > 240 || (rest.length > 1 && rest[1] !== '--'))
+        throw Error('Use repick plan "query" [-- program args].')
+      const query =
+        rest.length > 1 ? (await import('./assist.mjs')).rephrase(rest[0], rest.slice(2)) : rest[0]
+      return (await import('./code-server.mjs')).dashboard(h, { query })
+    }
     if (cmd === 'menu') return (await import('./menu.mjs')).menu(h)
     if (cmd === 'quick') return (await import('./code-server.mjs')).dashboard(h, { quick: true })
     if (cmd === 'recover') {

@@ -2,6 +2,13 @@
 
 Repick helps developers recover selected work after an experiment. It should remain useful offline without a model account.
 
+## In the 0.10 source preview
+
+- Capture settings, guarded agent setup and visible recording status
+- Multi-prompt plans, path exceptions, reported edits and caller warnings
+- Pull request comparisons, anonymous story cards and desktop package builds
+- JetBrains launcher source and a parallel recording stress test
+
 ## In the 0.9 preview
 
 - Guided protection and keyboard review from the dashboard and editor
@@ -31,7 +38,7 @@ Repick helps developers recover selected work after an experiment. It should rem
 
 ## Next improvements
 
-- Finer attribution when clients supply per-edit events and reliable turn identifiers
+- Validate optional per-edit event attribution across real agent versions and turn identifiers
 - More language-specific merge fixtures and dependency checks across additional language servers
 - More fixtures for monorepos, non-ASCII source and unusual toolchains
 - Longer-running benchmarks with concurrent agent edits and retention pressure

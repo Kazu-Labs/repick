@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Repick
+Comment=Recover changes in a local coding project
+Exec=/usr/bin/repick desktop
+Icon=repick
+Terminal=false
+Categories=Development;

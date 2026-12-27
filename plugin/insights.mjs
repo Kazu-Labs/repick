@@ -1,3 +1,4 @@
+import { plannedUndo, restoreIntent } from './plans.mjs'
 import { digest, worktree } from './worktree.mjs'
 import { materialize, fork } from './workspaces.mjs'
 import { rmSync } from 'node:fs'
@@ -112,10 +113,6 @@ export function recoveryPlan(h, id) {
 
 function searchIntent(q) {
   // Interpret a small set of explicit phrases locally. No generated commands.
-  const undo = q.match(
-    /^undo (?:the )?last (?:(claude|cursor|codex|gemini) )?(?:change|edit|prompt)(?: but keep (?:the )?(styling|styles|css))?$/,
-  )
-  if (undo) return { agent: undo[1], undo: true, keepStyles: !!undo[2], text: '' }
   if (
     /^(?:find |show me |restore |bring back )?(?:the )?(?:last )?(?:version )?before (?:my |the )?tests? (?:started failing|failed|broke)$/.test(
       q,
@@ -147,7 +144,26 @@ export function find(h, query) {
     .replace(/[?!.]+$/, '')
     .replace(/\s+/g, ' ')
   if (!q || q.length > 240) throw Error('Enter a search up to 240 characters.')
-  const intent = searchIntent(q)
+  const all = h.list()
+  const proposal = plannedUndo(q, all) || restoreIntent(q, h, all)
+  if (proposal) return proposal
+  if (/^(?:show me )?what changed (?:while i was away|since (?:my )?last visit)$/.test(q)) {
+    const since = h.setting('previousVisit')
+    const visits = since ? h.list().filter((v) => v.created > since) : []
+    return {
+      results: visits.slice(0, 50).map(({ id, label }) => ({ id, label })),
+      limited: visits.length > 50,
+      explanation: since
+        ? 'Saved activity since ' + new Date(since).toLocaleString() + '.'
+        : 'Open this project again to compare visits.',
+    }
+  }
+  const intent = searchIntent(
+    q.replace(
+      /^(?:find |show me )?what (?:change )?broke (?:my |the )?tests?$/,
+      'before tests failed',
+    ),
+  )
   const text = intent.text.trim()
   const date = new Date()
   if (intent.date === 'yesterday') date.setDate(date.getDate() - 1)
@@ -168,7 +184,6 @@ export function find(h, query) {
         ({ authentication: 'auth', authorization: 'auth', login: 'login', pricing: 'pric' })[w] ||
         w,
     )
-  const all = h.list()
   if (intent.regression) {
     const broken = failure(all)
     if (broken) {
@@ -188,12 +203,6 @@ export function find(h, query) {
     limited = all.length > 300
   for (const [i, v] of all.slice(0, 300).entries()) {
     if (intent.date && new Date(v.created).toDateString() !== date.toDateString()) continue
-    if (
-      intent.undo &&
-      (v.kind !== 'prompt' ||
-        (intent.agent && !String(v.agent).toLowerCase().includes(intent.agent)))
-    )
-      continue
     if ((pass && !v.passed) || (fail && !(v.status > 0 || v.exit > 0))) continue
     const meta = [v.label, v.kind, v.agent, v.session, v.ref, v.summary, ...(v.paths || [])]
       .join(' ')
@@ -229,7 +238,7 @@ export function find(h, query) {
     }
     const hit = before ? (v.before ? all.find((a) => a.id === v.before) : all[i + 1]) : v
     if (hit) results.set(hit.id, { id: hit.id, label: hit.label, match, passed: hit.passed })
-    if (intent.undo || text.startsWith('last ') || results.size >= 50) break
+    if (text.startsWith('last ') || results.size >= 50) break
   }
   const hits = [...results.values()]
   let part
@@ -253,9 +262,6 @@ export function find(h, query) {
     results: hits,
     ...(part ? { part } : {}),
     limited,
-    ...(intent.undo && results.size
-      ? { undo: { id: results.keys().next().value, keepStyles: intent.keepStyles } }
-      : {}),
   }
 }
 

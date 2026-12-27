@@ -2,7 +2,7 @@ import { fileBrowser } from './file-history.mjs'
 import { journal } from './journal.mjs'
 import { vault } from './vault.mjs'
 import { timeline, describe } from './timeline.mjs'
-import { warnings } from './adapters.mjs'
+import { consumers, warnings } from './adapters.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { basename } from 'node:path'
 import { realpathSync } from 'node:fs'
@@ -260,6 +260,7 @@ export function history(folder = process.cwd()) {
           .map((p) => 'Check the move from ' + p.source + ' to ' + p.name + '.'),
         ...activity.notices(picks.flatMap((pick) => pick.ids || [])),
         ...warnings(changes, snapshot.files),
+        ...consumers(changes, snapshot.rows),
       ],
       kept: [...snapshot.files.keys()].filter((n) => !changes.some((c) => c.name === n)).length,
       validation: validation?.stamp === stamp ? validation : null,

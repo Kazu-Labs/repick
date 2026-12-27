@@ -9,7 +9,13 @@ const style = `body{font:16px/1.6 system-ui;color:#212220;background:#fafaf8;pad
 function download(name: string, body: string) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(
-    new Blob([body], { type: name.endsWith('.html') ? 'text/html' : 'text/markdown' }),
+    new Blob([body], {
+      type: name.endsWith('.svg')
+        ? 'image/svg+xml'
+        : name.endsWith('.html')
+          ? 'text/html'
+          : 'text/markdown',
+    }),
   )
   a.download = name
   a.click()
@@ -34,6 +40,19 @@ export function Report({
     (changes.length === 1 ? 'file' : 'files') +
     ' affected' +
     (kept === undefined ? '' : ' · ' + kept + ' unchanged')
+  function story() {
+    // Generate a self-contained card using counts only. Never interpolate user content.
+    const count = changes.length
+    const text = applied ? 'Restored' : 'Reviewed'
+    const card = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="480" viewBox="0 0 960 480">
+    <rect width="960" height="480" rx="32" fill="#1e201f"/>
+    <g font-family="system-ui,sans-serif" fill="#fafaf7"><path d="M65 80l26-18v36zm27 0l26-18v36z" fill="#ff8067"/>
+    <text x="136" y="91" font-size="32" font-weight="600">Repick</text>
+    <text x="64" y="238" font-size="66" font-weight="600">${text} ${count} file${count === 1 ? '' : 's'}.</text>
+    <text x="64" y="302" font-size="35" fill="#bfc4c1">${kept === undefined ? 'Local recovery history' : kept + ' other files unchanged'}</text>
+    <text x="64" y="413" font-size="24" fill="#ff9d84">github.com/Kazu-Labs/repick</text></g></svg>`
+    download('repick-story.svg', card)
+  }
   function save(markdown: boolean) {
     let content = ''
     for (const [i, c] of changes.entries()) {
@@ -93,6 +112,9 @@ export function Report({
           Check the download for secrets and private information before sharing.
         </p>
       )}
+      <button className="border" onClick={story}>
+        Save story card · counts only
+      </button>
       <div className="sessionButtons">
         <button className="border" onClick={() => save(false)}>
           <Download />

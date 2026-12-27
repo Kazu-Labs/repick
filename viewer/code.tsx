@@ -1,4 +1,4 @@
-import { Protect, Updates, type Release } from './Setup'
+import { Protection, Protect, Updates, type Release } from './Setup'
 import type { OpenPrompt } from './PromptReview'
 import { FileHistory, type RecoveryFile } from './FileHistory'
 import { Recent, GitEntry, type Session } from './Recent'
@@ -42,6 +42,9 @@ import './code.css'
 type Journal = { id: number; names: string[]; state: string; depth: number; action: string }
 type State = {
   quick: boolean
+  desktop?: boolean
+  compareId?: number
+  query?: string
   installed: Release
   release?: Release
   autoUpdates: boolean
@@ -52,6 +55,7 @@ type State = {
   name: string
   versions: Version[]
   activePrompt?: OpenPrompt
+  backgroundError?: string
   background: boolean
   auto: boolean
   failure?: Version
@@ -79,7 +83,11 @@ type Detail = {
 type Review = {
   kept: number
   warnings: string[]
-  validation?: { status: number; program: string }
+  validation?: {
+    status: number
+    program: string
+    runs?: { program: string; status: number; count?: number }[]
+  }
   stamp: string
   changes: { name: string; before: Source; after: Source; diff: string }[]
 }
@@ -129,7 +137,8 @@ function Dialog({
   const el = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     el.current?.showModal()
-  }, [])
+    el.current?.scrollTo(0, 0)
+  }, [title])
   return (
     <dialog ref={el} aria-label={title} onCancel={close}>
       <header>
@@ -269,6 +278,7 @@ function App() {
   const [review, setReview] = useState<Review>()
   const [undoIds, undoSelection] = useState<number[]>()
   const [modal, setModal] = useState('')
+  const [keep, preserve] = useState<string>()
   const [keepStyles, preserveStyles] = useState(false)
   const [auto, resume] = useState(false)
   const [failureId, setFailureId] = useState<number>()
@@ -279,7 +289,9 @@ function App() {
     recovery?: number
     part?: Pick
     limited: boolean
-    undo?: { id: number; keepStyles: boolean }
+    restore?: { id: number; term: string; keep: string }
+    explanation?: string
+    undo?: { id: number; ids?: number[]; keep?: string; keepStyles: boolean }
   }>()
   const [finding, setFinding] = useState(false)
   const [staged, stage] = useState(false)
@@ -333,6 +345,16 @@ function App() {
       try {
         const next = await api<State>(first ? 'session' : 'state')
         if (done) return
+        if (first && next.compareId) {
+          overviewMode(false)
+          select(next.compareId)
+          setTarget(0)
+        }
+        if (first && next.query) {
+          findVersion(next.query)
+          overviewMode(true)
+          initialSearch.current = true
+        }
         if (first && next.recoverFile !== undefined) {
           focusFile(next.recoverFile)
           setModal('filehistory')
@@ -424,6 +446,7 @@ function App() {
     focusFile(undefined)
     chooseSession(undefined)
     undoSelection(undefined)
+    preserve(undefined)
     preserveStyles(false)
     setFailureId(undefined)
     setModal('')
@@ -470,14 +493,21 @@ function App() {
         const next = await api<State>(action, data)
         setState(next)
         if (
-          ['checkpoint', 'start', 'remove', 'import', 'begin', 'end', 'closeprompt'].includes(
-            action,
-          )
+          [
+            'checkpoint',
+            'background',
+            'start',
+            'remove',
+            'import',
+            'begin',
+            'end',
+            'closeprompt',
+          ].includes(action)
         ) {
           overviewMode(
             action === 'end' ||
               action === 'closeprompt' ||
-              (action === 'start' && !versions.length),
+              (['start', 'background'].includes(action) && !versions.length),
           )
           if (action === 'end' || action === 'closeprompt') findVersion('')
           select(next.versions[0]?.id || 0)
@@ -544,11 +574,16 @@ function App() {
     const lang = languages[f.name.split('.').pop()!.toLowerCase()]
     if (typeof lang === 'string') stacks.add(lang)
   }
+  const initialSearch = useRef(false)
   const searchRef = useRef(0)
   useEffect(() => {
     setMatches(undefined)
     setFinding(false)
     searchRef.current++
+    if (initialSearch.current && query) {
+      initialSearch.current = false
+      void searchSource()
+    }
   }, [query, latest])
   async function searchSource() {
     if (!query.trim() || finding) return
@@ -636,7 +671,7 @@ function App() {
             type="search"
             aria-label="Search history"
             aria-description="Press Enter to search saved code, dates or prompt history."
-            placeholder="Describe a change or search saved code…"
+            placeholder="Search your code history…"
             onKeyDown={(e) => {
               if (e.key === 'Enter') searchSource()
             }}
@@ -646,7 +681,9 @@ function App() {
         </label>
       )}
       {!query && (
-        <small className="searchHint">Try “undo last prompt but keep CSS” or “last passing”.</small>
+        <small className="searchHint">
+          Try “undo last 2 prompts except tests” or “last passing”.
+        </small>
       )}
       {query.trim() && (
         <button className="searchMore" disabled={finding} onClick={searchSource}>
@@ -681,19 +718,33 @@ function App() {
           Review changes since tests passed
         </button>
       )}
+      {matches?.restore && (
+        <button
+          className="border undoMatch"
+          onClick={() => {
+            preserve(matches.restore!.keep)
+            setModal('restoreintent')
+          }}
+        >
+          Review matching files from #{matches.restore.id}
+        </button>
+      )}
       {matches?.undo && (
         <button
           className="border undoMatch"
           onClick={() => {
-            undoSelection([matches.undo!.id])
+            undoSelection(matches.undo!.ids || [matches.undo!.id])
+            preserve(matches.undo!.keep)
             preserveStyles(matches.undo!.keepStyles)
             setModal('rewind')
           }}
         >
-          Preview undo #{matches.undo.id}
+          Preview undo{' '}
+          {matches.undo.ids ? matches.undo.ids.length + ' prompts' : '#' + matches.undo.id}
         </button>
       )}
-      {matches && !matches.results.length && (
+      {matches?.explanation && <p className="noMatch">{matches.explanation}</p>}
+      {matches && !matches.explanation && !matches.results.length && (
         <small className="noMatch">Try a file name, “yesterday” or “last passing”.</small>
       )}
       {(!home || query.trim()) && (
@@ -746,16 +797,25 @@ function App() {
   const actions = (
     <>
       <button
+        aria-label={state.recording ? 'Pause' : state.background ? 'Background on' : 'Record'}
         className={'border ' + (state.recording ? 'rec' : '')}
         disabled={busy || (!state.recording && (!enabled || state.background))}
         onClick={() => (state.recording ? stop() : setModal('record'))}
       >
         {state.recording ? <Pause /> : <i />}
-        {state.recording ? 'Pause' : state.background ? 'Background on' : 'Record'}
+        <span className="recordLabel">
+          {state.recording ? 'Pause' : state.background ? 'Background on' : 'Record'}
+        </span>
       </button>
-      <button className="solid" disabled={busy || !enabled} onClick={() => setModal('save')}>
+      <button
+        className="solid"
+        aria-label="Checkpoint"
+        title="Save checkpoint"
+        disabled={busy || !enabled}
+        onClick={() => setModal('save')}
+      >
         <Plus />
-        Checkpoint
+        <span>Checkpoint</span>
       </button>
     </>
   )
@@ -771,6 +831,17 @@ function App() {
           <strong>{state.name}</strong>
           <small>{[...stacks].slice(0, 3).join(' · ')}</small>
         </div>
+        <button
+          className={'protectionBadge ' + (state.background || state.recording ? 'live' : '')}
+          aria-label="Protection settings"
+          title="Protection and integrations"
+          onClick={() => setModal('protection')}
+        >
+          <ShieldCheck />
+          <span>
+            {state.background ? 'Background' : state.recording ? 'Recording' : 'Protection'}
+          </span>
+        </button>
         <button
           aria-label="Advanced"
           title="Quick actions (Ctrl or ⌘ K)"
@@ -798,8 +869,33 @@ function App() {
           {dark ? <Sun /> : <Moon />}
         </button>
         {!first && actions}
+        {state.desktop && (
+          <button
+            aria-label="Quit Repick"
+            title="Stop this dashboard"
+            onClick={async () => {
+              if (
+                !confirm('Stop this dashboard? A separate background recorder will keep running.')
+              )
+                return
+              try {
+                await api('quit')
+                document.body.textContent = 'Repick closed. You can close this tab.'
+              } catch (e) {
+                failed(e as Error)
+              }
+            }}
+          >
+            <X />
+          </button>
+        )}
       </header>
       {!modal && alert}
+      {!modal && state.backgroundError && !state.recording && !state.background && (
+        <button className="updateNotice" onClick={() => setModal('protection')}>
+          Recorder stopped · Review settings
+        </button>
+      )}
       {state.release?.available && (
         <button className="updateNotice" onClick={() => setModal('updates')}>
           Repick {state.release.latest} available <ArrowRight />
@@ -1374,6 +1470,7 @@ function App() {
           title={
             {
               begin: state.activePrompt ? 'Review open prompt' : 'Start a prompt',
+              protection: 'Protection and integrations',
               updates: 'Updates',
               filehistory: 'File history',
               save: 'New checkpoint',
@@ -1436,12 +1533,24 @@ function App() {
               }}
             />
           )}
+          {modal === 'protection' && (
+            <Protection
+              api={api}
+              act={act}
+              busy={busy}
+              recording={state.recording}
+              background={state.background}
+              scope={() => setModal('scope')}
+            />
+          )}
           {titles[modal] && (
             <Studio
               key={modal}
               undoIds={undoIds}
               sessionPlan={session}
+              intent={matches?.restore}
               keepStyles={keepStyles}
+              keep={keep}
               failureId={failureId}
               mode={modal}
               versions={versions}
@@ -1792,6 +1901,35 @@ function App() {
                 <br />
                 Repick saves an undo copy before writing.
               </p>
+              <div className="impact">
+                <div>
+                  {review.changes.filter((c) => c.before && c.after).length} updated ·{' '}
+                  {review.changes.filter((c) => !c.before).length} created ·{' '}
+                  {review.changes.filter((c) => !c.after).length} deleted
+                </div>
+                <div>
+                  {review.warnings.length
+                    ? 'Review ' +
+                      review.warnings.length +
+                      ' warning' +
+                      (review.warnings.length === 1 ? '' : 's')
+                    : 'No warnings from local checks'}
+                </div>
+                <div>
+                  {!review.validation
+                    ? 'Tests not run'
+                    : review.validation.status
+                      ? 'Validation failed'
+                      : 'Validation command passed'}
+                  {review.validation?.runs?.map((r, i) => (
+                    <small key={i}>
+                      {' '}
+                      · {r.program}{' '}
+                      {r.count === undefined ? '(count unknown)' : r.count + ' tests reported'}
+                    </small>
+                  ))}
+                </div>
+              </div>
               <Report changes={review.changes} kept={review.kept} />
               {review.warnings.map((msg) => (
                 <p key={msg} className="danger">

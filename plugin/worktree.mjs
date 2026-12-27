@@ -90,6 +90,11 @@ export function storage(root) {
 export function worktree(root) {
   let cache = new Map()
   function scan() {
+    const exclusions = []
+    const skip = (name, reason) => {
+      skipped++
+      if (exclusions.length < 250) exclusions.push({ name, reason })
+    }
     if (realpathSync(root) !== root) throw Error('Project folder moved. Restart Repick.')
     const rows = new Map()
     let bytes = 0,
@@ -109,7 +114,7 @@ export function worktree(root) {
             l.matcher.ignores(name.slice(l.prefix.length) + (entry.isDirectory() ? '/' : '')),
           )
         ) {
-          skipped++
+          skip(name, !allowed(entry.name) ? 'Excluded by default' : 'Ignore rule')
           continue
         }
         const path = resolve(root, name)
@@ -118,12 +123,12 @@ export function worktree(root) {
           continue
         }
         if (!entry.isFile()) {
-          skipped++
+          skip(name, 'Link or special entry')
           continue
         }
         const info = stat(path)
         if (!regular(path, info)) {
-          skipped++
+          skip(name, 'Size, links or permissions')
           continue
         }
         const key = [info.dev, info.ino, info.size, info.mtimeMs, info.ctimeMs, info.mode].join('/')
@@ -132,7 +137,7 @@ export function worktree(root) {
           const raw = readFileSync(path)
           const text = raw.toString('utf8')
           if (!raw.equals(Buffer.from(text)) || text.includes('\0') || sensitive.test(text)) {
-            skipped++
+            skip(name, 'Binary, encoding or sensitive contents')
             continue
           }
           row = { key, text, hash: digest(raw), mode: info.mode & 0o777 }
@@ -148,6 +153,7 @@ export function worktree(root) {
     return {
       rows,
       skipped,
+      exclusions,
       bytes,
       files: new Map([...rows].map(([name, r]) => [name, [r.hash, r.mode]])),
     }

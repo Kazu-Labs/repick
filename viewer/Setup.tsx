@@ -116,7 +116,13 @@ export function Updates({
     }
   }
   const feed =
-    installed.channel === 'python' ? 'PyPI' : installed.channel === 'editor' ? 'Open VSX' : 'npm'
+    installed.channel === 'desktop'
+      ? 'GitHub'
+      : installed.channel === 'python'
+        ? 'PyPI'
+        : installed.channel === 'editor'
+          ? 'Open VSX'
+          : 'npm'
   return (
     <>
       <h3>
@@ -155,5 +161,206 @@ export function Updates({
         </>
       )}
     </>
+  )
+}
+
+type Integration = {
+  agent: string
+  file: string
+  command: string
+  revision: string
+  connected: boolean
+  partial: boolean
+  detected: boolean
+  error?: string
+}
+type ProtectionInfo = Omit<Profile, 'agents'> & {
+  agents: Integration[]
+  files: number
+  skipped: number
+  exclusions: { name: string; reason: string }[]
+  canDetach: boolean
+  lastError?: string
+  storage: number
+  auto: boolean
+}
+export function Protection({
+  api,
+  act,
+  recording,
+  background,
+  busy,
+  scope,
+}: {
+  api: Client
+  act: (action: string, data?: unknown) => Promise<void>
+  recording: boolean
+  background: boolean
+  busy: boolean
+  scope: () => void
+}) {
+  const [info, set] = useState<ProtectionInfo>()
+  const [error, warn] = useState('')
+  const [agent, choose] = useState<Integration>()
+  const [confirm, ask] = useState(false)
+  useEffect(() => {
+    api<ProtectionInfo>('protection')
+      .then(set)
+      .catch((e) => warn(e.message))
+  }, [api])
+  if (!info) return <p>{error || 'Checking your project…'}</p>
+  if (agent)
+    return (
+      <>
+        <h3>
+          {agent.connected ? 'Disconnect' : 'Connect'} {agent.agent}
+        </h3>
+        <p>
+          This updates <code>{agent.file}</code> in this project. Other hook entries stay in place.
+          Review this file before committing.
+        </p>
+        {agent.connected ? (
+          <p>Remove Repick’s prompt hooks. Existing checkpoints stay on this device.</p>
+        ) : (
+          <>
+            <p>
+              At prompt start and stop, the client will use npm to run this command in your project.
+              It can download the published adapter. Connect only trusted projects.
+            </p>
+            <pre>{agent.command}</pre>
+            <p>
+              Eligible files, including untracked text, are saved locally. Restart the agent after
+              setup.
+            </p>
+          </>
+        )}
+        <button className="border" onClick={() => choose(undefined)}>
+          Back
+        </button>
+        <button
+          className="solid"
+          disabled={busy}
+          onClick={() =>
+            act('integration', {
+              agent: agent.agent,
+              revision: agent.revision,
+              remove: agent.connected,
+            })
+          }
+        >
+          {agent.connected ? 'Remove hooks' : 'Install hooks'}
+        </button>
+      </>
+    )
+  return (
+    <div className="protectionPanel">
+      <h3>
+        <ShieldCheck />
+        {background
+          ? 'Recording in the background'
+          : recording
+            ? 'Recording while open'
+            : 'Recording off'}
+      </h3>
+      <small>
+        {info.files} eligible files · {info.skipped} skipped ·{' '}
+        {info.encrypted ? 'Encrypted contents' : 'Local plain text'} ·{' '}
+        {info.storage < 1048576
+          ? Math.ceil(info.storage / 1024) + ' KiB'
+          : (info.storage / 1048576).toFixed(1) + ' MiB'}
+      </small>
+      {info.lastError && !background && (
+        <p className="danger">Last recorder error · {info.lastError}</p>
+      )}
+      <button className="border" onClick={scope}>
+        Review capture scope
+      </button>
+      {!!info.skipped && (
+        <details>
+          <summary>Excluded files and folders</summary>
+          <p>
+            Only saved text in scope is recorded. Add private paths to .repickignore. Excluded
+            folders are counted once.
+          </p>
+          <div className="excluded">
+            {info.exclusions.map((e) => (
+              <div key={e.name}>
+                <code>{e.name}</code>
+                <small>{e.reason}</small>
+              </div>
+            ))}
+          </div>
+          {info.skipped > info.exclusions.length && (
+            <small>Showing the first {info.exclusions.length} entries.</small>
+          )}
+        </details>
+      )}
+      {background ? (
+        <button
+          className="border"
+          disabled={busy}
+          onClick={() => act('background', { enabled: false })}
+        >
+          Stop background recording
+        </button>
+      ) : (
+        <>
+          {info.canDetach ? (
+            <>
+              <button
+                className="border"
+                disabled={!info.files || busy}
+                onClick={() => ask(!confirm)}
+              >
+                Keep recording after closing
+              </button>
+              {confirm && (
+                <>
+                  <p>
+                    Save eligible text including untracked files now, then record in a separate
+                    process until stopped or the computer restarts. This replaces dashboard
+                    recording and turns off automatic resume.
+                  </p>
+                  <button
+                    className="solid"
+                    disabled={busy}
+                    onClick={() => act('background', { enabled: true })}
+                  >
+                    Start background recording
+                  </button>
+                </>
+              )}
+            </>
+          ) : (
+            <p>Use Repick’s editor command to enable history on save.</p>
+          )}
+        </>
+      )}
+      <h3>Agent hooks</h3>
+      <p>Mark each prompt’s start and finish. Hooks work independently of recording.</p>
+      {info.agents.map((a) => (
+        <button
+          className="option"
+          key={a.agent}
+          disabled={busy || !!a.error}
+          onClick={() => choose(a)}
+        >
+          <strong>
+            {{ claude: 'Claude Code', codex: 'Codex', cursor: 'Cursor' }[a.agent] || a.agent}
+          </strong>
+          <small>
+            {a.error ||
+              (a.connected
+                ? 'Connected'
+                : a.partial
+                  ? 'Repair hooks'
+                  : a.detected
+                    ? 'Detected · Connect'
+                    : 'Connect')}
+          </small>
+          <ChevronRight />
+        </button>
+      ))}
+    </div>
   )
 }

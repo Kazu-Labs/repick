@@ -141,6 +141,8 @@ export function timeline({ query, locked, version, get, current, save, hash, che
         throw Error('Prompt or files changed. Refresh the preview before finishing.')
       const info = describe(version(turn.before).files, snapshot.files)
       const { pending, hook, ...details } = turn
+      if (details.reports)
+        details.reports = details.reports.filter((r) => info.paths.includes(r.name))
       if (details.shared) details.session = 'shared'
       if (pending?.length) details.interrupted = true
       const id = save(turn.title, 'prompt', null, snapshot, { ...details, ...info, exit })
@@ -180,6 +182,16 @@ export function timeline({ query, locked, version, get, current, save, hash, che
     })
   }
 
+  // A client-reported edit is evidence of activity, never exclusive authorship.
+  function hookEdit(session, agent, name) {
+    locked(() => {
+      const turn = setting('open')
+      if (!turn?.pending?.includes(session) || !current().files.has(name)) return
+      const reports = turn.reports || []
+      if (reports.length >= 100 || reports.some((r) => r.agent === agent && r.name === name)) return
+      set('open', { ...turn, reports: [...reports, { agent, name }] })
+    })
+  }
   function hookStop(session) {
     return locked(() => {
       const turn = setting('open')
@@ -332,6 +344,7 @@ export function timeline({ query, locked, version, get, current, save, hash, che
     closePrompt,
     hookStart,
     hookStop,
+    hookEdit,
     notices,
     suggest,
     rewind,

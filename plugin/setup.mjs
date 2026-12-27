@@ -14,9 +14,11 @@ import { resolve, delimiter, dirname } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { createInterface } from 'node:readline/promises'
 import { environment } from './assist.mjs'
-import { storage } from './worktree.mjs'
+import { storage, digest } from './worktree.mjs'
 import { service } from './workspaces.mjs'
 
+// The hook subprocess must resolve on npm even when the dashboard is a local preview.
+const adapter = '@kazu-labs/repick@0.6.0-alpha.1'
 const specs = {
   claude: ['.claude/settings.local.json', 'UserPromptSubmit', 'Stop'],
   codex: ['.codex/hooks.json', 'UserPromptSubmit', 'Stop'],
@@ -63,17 +65,16 @@ function config(root, agent) {
   }
   for (const event of events)
     if (event in hooks && !Array.isArray(hooks[event])) throw Error('Invalid event list in ' + file)
+  const command = `npx --yes ${adapter} event ${agent}`
   const count = events.filter((e) => hooks[e]?.some(owned)).length
   return {
     file,
+    command,
+    revision: digest(JSON.stringify([agent, raw])),
     connected: count === 2,
     partial: count === 1,
     update(remove) {
       if (remove && !count) return
-      // The hook subprocess must resolve on npm even when the dashboard is a local preview.
-      // Pin the published event adapter independently of the development build.
-      const version = '0.6.0-alpha.1'
-      const command = 'npx --yes @kazu-labs/repick@' + version + ' event ' + agent
       if (cursor) data.version = 1
       for (const e of events) {
         hooks[e] = (hooks[e] || []).filter((entry) => !owned(entry))
@@ -99,10 +100,19 @@ function config(root, agent) {
     },
   }
 }
+// Only permit the built-in integrations. Never accept a command or a path from a page.
+export function configureAgent(h, { agent, revision, remove }) {
+  if (typeof agent !== 'string' || typeof remove !== 'boolean')
+    throw Error('Select an integration.')
+  const target = config(h.root, agent)
+  if (target.revision !== revision)
+    throw Error('Hook settings changed. Reopen protection settings.')
+  if (h.activity()) throw Error('Finish the open prompt before changing hooks.')
+  target.update(remove)
+}
 export const needsReview = (n) =>
   /(^|\/)(?:data|private|backups?|exports?|dumps?)(\/|$)|\.(?:csv|sql|ndjson)$/i.test(n)
-export function diagnose(h) {
-  const snapshot = h.current()
+export function diagnose(h, snapshot = h.current()) {
   const names = [...snapshot.files.keys()]
   const agents = Object.keys(specs).map((agent) => {
     const detected =
@@ -113,8 +123,8 @@ export function diagnose(h) {
           [agent, agent + '.cmd', agent + '.exe'].some((file) => existsSync(resolve(dir, file))),
         )
     try {
-      const { file, connected, partial } = config(h.root, agent)
-      return { agent, file, detected, connected, partial }
+      const { file, connected, partial, revision, command } = config(h.root, agent)
+      return { agent, file, detected, connected, partial, revision, command }
     } catch (e) {
       return { agent, detected, error: e.message }
     }

@@ -25,6 +25,27 @@ function activate(context) {
   // Keep opt-in in local extension state, never in a checked-in project setting.
   const key = (dir) => 'repick.recordSaves.' + dir
   const recording = (dir) => context.workspaceState.get(key(dir), false)
+  const status = window.createStatusBarItem?.(vscode.StatusBarAlignment?.Left, 5)
+  function refreshStatus() {
+    if (!status) return
+    const folders = workspace.workspaceFolders || []
+    if (!workspace.isTrusted || !folders.length) return status.hide()
+    const active = folders.filter((f) => f.uri.scheme === 'file' && recording(f.uri.fsPath))
+    status.text = active.length ? '$(history) Repick · On save' : '$(history) Repick'
+    status.tooltip = active.length
+      ? 'Recording on save in ' + active.map((f) => f.name).join(', ') + '. Open project history.'
+      : 'Open local history. Use Toggle History on Save for automatic checkpoints.'
+    status.command = 'repick.open'
+    status.show()
+  }
+  if (status) {
+    context.subscriptions.push(
+      status,
+      workspace.onDidChangeWorkspaceFolders(refreshStatus),
+      workspace.onDidGrantWorkspaceTrust(refreshStatus),
+    )
+    refreshStatus()
+  }
   const captures = new Map()
   const runBridge = async (cwd, ...args) => {
     const node = workspace.getConfiguration('repick').get('node', 'node')
@@ -49,6 +70,7 @@ function activate(context) {
       } while (captures.get(dir) && recording(dir) && workspace.isTrusted)
     } catch (e) {
       await context.workspaceState.update(key(dir), false)
+      refreshStatus()
       window.showErrorMessage('Repick paused history on save · ' + e.message)
     } finally {
       captures.delete(dir)
@@ -90,6 +112,7 @@ function activate(context) {
           if (name === 'recordSaves') {
             if (recording(cwd)) {
               await context.workspaceState.update(key(cwd), false)
+              refreshStatus()
               window.showInformationMessage('Repick history on save is off for this folder.')
               return
             }
@@ -103,6 +126,7 @@ function activate(context) {
             if (answer !== 'Enable' || !workspace.isTrusted) return
             await run('capture')
             await context.workspaceState.update(key(cwd), true)
+            refreshStatus()
             window.showInformationMessage(
               'Repick history on save is on. Use Toggle History on Save to stop.',
             )

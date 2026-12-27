@@ -47,6 +47,8 @@ jobs:
           JS
             exit 1
           fi
+      - name: Stress concurrent recording and retention
+        run: npm run stress -- 50
       - name: Check production isolation
         run: |
           test -s dist/index.html

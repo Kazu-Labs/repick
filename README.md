@@ -59,12 +59,24 @@ The [PyPI package](https://pypi.org/project/repick/) installs its own Node runti
 
 **Local alpha · MIT · Light and dark modes**
 
+### New in the 0.10 source preview
+
+Open a trusted project with the desktop folder chooser. From this checkout with Node.js 24.11+, run the following.
+
+```sh
+npm ci && npm run build:viewer && node plugin/cli.mjs desktop
+```
+
+Choose the shield to see skipped paths, connect an agent or keep recording after closing. Try “undo last 2 prompts except tests” to review a plan. Repick shows the files it would change and checks for callers that may lose an import.
+
+[Preview guide](https://github.com/Kazu-Labs/repick/blob/main/docs/preview.md) · [Desktop and editor builds](https://github.com/Kazu-Labs/repick/blob/main/docs/preview.md#build-downloads) · [Compare a GitHub PR](https://github.com/Kazu-Labs/repick/blob/main/docs/preview.md#compare-a-github-pull-request)
+
 ### Try Repick 0.9
 
 The [Python alpha](https://pypi.org/project/repick/0.9.0a1/) includes the recovery features below. Run `uvx repick@0.9.0a1` in your project or use `repick` after installing with pip. The npm and editor downloads above are still on the 0.6 alpha.
 
 <details>
-<summary>Run 0.9 from source with Node.js 24.11+</summary>
+<summary>Run the current preview from source with Node.js 24.11+</summary>
 
 Run these commands in a new directory.
 

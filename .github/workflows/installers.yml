@@ -1,0 +1,96 @@
+name: Build desktop and JetBrains previews
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm run build:desktop -- linux-x64 linux-arm64 win-x64 darwin-x64 darwin-arm64
+      - name: Verify Linux bundle without system Node
+        run: |
+          dpkg-deb -x dist/desktop/*linux-x64.deb "$RUNNER_TEMP/app"
+          app="$RUNNER_TEMP/app/opt/repick"
+          mkdir "$RUNNER_TEMP/project"
+          cd "$RUNNER_TEMP/project"
+          echo "print(1)" > main.py
+          PATH=/nonexistent "$app/node" "$app/plugin/cli.mjs" checkpoint First
+          echo "print(2)" > main.py
+          PATH=/nonexistent "$app/node" "$app/plugin/cli.mjs" diff 1 main.py | grep -F '+print(2)'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: desktop
+          path: |
+            dist/desktop/*.zip
+            dist/desktop/*.deb
+          if-no-files-found: error
+  windows:
+    needs: desktop
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: desktop
+          path: dist/desktop
+      - shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          Expand-Archive dist/desktop/*win-x64.zip dist/desktop
+          Rename-Item dist/desktop/Repick windows
+          $actual = & ./dist/desktop/windows/node.exe dist/desktop/windows/plugin/cli.mjs --version
+          if ($actual -ne $version) { throw 'Unexpected runtime' }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersion=$version" desktop/setup.iss
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: windows-installer
+          path: dist/desktop/*.exe
+          if-no-files-found: error
+  mac:
+    needs: desktop
+    runs-on: macos-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: desktop
+      - run: |
+          for archive in *darwin-*.zip; do
+            folder="${archive%.zip}"
+            unzip -q "$archive" -d "$folder"
+            plutil -lint "$folder/Repick.app/Contents/Info.plist"
+            if [[ "$archive" == *arm64.zip ]]; then
+              app="$folder/Repick.app/Contents/Resources"
+              "$app/node" "$app/plugin/cli.mjs" --version
+            fi
+            pkgbuild --component "$folder/Repick.app" --install-location /Applications "$folder.pkg"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: mac-installers
+          path: '*.pkg'
+          if-no-files-found: error
+  jetbrains:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          gradle -p jetbrains buildPlugin --no-daemon
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: jetbrains
+          path: jetbrains/build/distributions/*.zip
+          if-no-files-found: error
