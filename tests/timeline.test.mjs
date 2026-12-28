@@ -481,6 +481,13 @@ test('mobile prompt review checks stale changes, supports close and starts share
   assert.equal(await dialog.getByRole('checkbox').first().isChecked(), false)
   await dialog.getByRole('checkbox').first().check()
   await click('Review 1 file')
-  await dialog.getByText(/multiple writers/).waitFor()
+  // The hidden selection stays mounted so Edit selection can restore its state.
+  const review = p.getByRole('dialog', { name: 'Review restore' })
+  await review
+    .getByRole('paragraph')
+    .filter({ hasText: /multiple writers/ })
+    .waitFor()
+  await click('Edit selection')
+  assert.equal(await dialog.getByRole('checkbox').first().isChecked(), true)
   assert.equal(read(), 'three')
 })
