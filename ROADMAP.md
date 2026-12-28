@@ -2,7 +2,7 @@
 
 Repick helps developers recover selected work after an experiment. It should remain useful offline without a model account.
 
-## In the 0.10 source preview
+## In 0.10
 
 - Capture settings, guarded agent setup and visible recording status
 - Multi-prompt plans, path exceptions, reported edits and caller warnings

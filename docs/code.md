@@ -1,6 +1,6 @@
 # Code history
 
-Use the [0.9 preview setup](quickstart.md) for commands shown as `repick`. Commands using `npx @kazu-labs/repick@latest` run the published release. All examples use that folder as the project root. Keep it consistent between the dashboard, agents and terminal commands. The dashboard never starts your app. The web viewer is available separately with `--web`.
+Use the [Python setup](quickstart.md) for commands shown as `repick`. Commands using `npx @kazu-labs/repick@latest` run the published release. All examples use that folder as the project root. Keep it consistent between the dashboard, agents and terminal commands. The dashboard never starts your app. The web viewer is available separately with `--web`.
 
 For prompt undo, experiments, editor integration, keyboard search and optional pre-apply checks, see [prompt history](prompts.md).
 
@@ -29,7 +29,7 @@ Run `repick init --auto` to save eligible files immediately and enable resume on
 
 Run `repick verify` to check SQLite integrity, prompt baselines, readable snapshots, saved file hashes and all retained restore journals. This can take time with a large database. It does not repair data or guarantee that you captured every edit. Preserve the database if it reports damage.
 
-[The 0.9 quick start](quickstart.md) covers one-step protection, keyboard undo, moved files, natural search and updates.
+[The 0.10 quick start](quickstart.md) covers one-step protection, keyboard undo, moved files, natural search and updates.
 
 ## Recent work
 

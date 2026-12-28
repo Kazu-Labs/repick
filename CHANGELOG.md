@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.10.0a1 · Python
 
-### 0.10 source preview
+- Search the capture scope, copy ignore rules and recheck the included paths before saving.
+- Edit a restore without losing selected parts. Keep new files during quick undo without suggesting an unrelated earlier session.
+- Show check results automatically. Keep failed checks tied to their restore and reject recognized zero-test runs.
 
 - Manage background capture and approved hook changes from the dashboard. Inspect exclusions and see editor capture status.
 - Plan multi-prompt restores with exceptions, inspect recorded intervals and review possible broken imports.

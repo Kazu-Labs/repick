@@ -2,36 +2,49 @@
 
 Undo one part of an AI edit and keep the rest. Repick saves local checkpoints, compares working files with earlier versions, and previews a restore before writing changes. Works with or without Git.
 
-The 0.10 source preview adds a desktop launcher, protection settings and multi-prompt recovery plans. [Preview guide](https://github.com/Kazu-Labs/repick/blob/main/docs/preview.md). The install commands below use the public Python release.
+**New in 0.10.0a1** · Search included and skipped paths, try “undo last 2 prompts except tests”, and edit your selection without losing individual function choices. [Recovery guide](https://github.com/Kazu-Labs/repick/blob/v0.10.0-alpha.1/docs/preview.md)
+
+## Install and launch
+
+With [uv](https://docs.astral.sh/uv/), run one command from a trusted project folder.
+
+```sh
+uvx repick
+```
+
+Open the local link in your terminal. For a folder picker, use `uvx repick desktop`. To select this exact release, use `uvx repick@0.10.0a1`. Press **Ctrl+C** to stop the dashboard.
+
+For a persistent install in a Python 3.10+ virtual environment, run the following.
+
+```sh
+python -m pip install --upgrade --pre repick && repick
+```
 
 ## Try it without touching your files
 
-With [uv](https://docs.astral.sh/uv/), run the interactive exercise in a sample project.
+Run the interactive exercise with sample data.
 
 ```sh
 uvx repick demo
 ```
 
-Or install in a Python 3.10+ virtual environment.
-
-```sh
-python -m pip install --upgrade --pre repick
-repick demo
-```
+If you installed with pip, use `repick demo`.
 
 Open the link from the terminal and choose **Restore 1 change**. Free shipping should start at $75 again while three $20 items still total $60. Press **Ctrl+C** to stop.
 
 ## Start a project history
 
-Run `repick` in a trusted project folder, or use `uvx repick` without a permanent install. If another tool owns the command, use `python -m repick` in the environment where you installed it.
+With uv, replace `repick` with `uvx repick` in the commands below. If another tool owns the command, use `python -m repick` in the environment where you installed it.
 
-1. Check **Capture scope** and exclude private paths with `.repickignore`. Only saved files on disk are captured, including eligible untracked files.
+1. Check **Capture scope**. Copy rules for private files into `.repickignore`, then choose **Rescan**. Only saved files on disk are captured, including eligible untracked files.
 2. Save a checkpoint before editing, or use **Start prompt** and **Finish prompt** around an agent edit.
 3. Choose a version, inspect changes and select **Pick parts** or **Undo prompts**. Review the proposed changes before applying them.
 
 ## Recover a change
 
 Choose **Protect this project** for automatic local history while the dashboard runs. **Pause** disables automatic resume. Use `repick quick` or press **Ctrl+Alt+R** in the dashboard to review your last change. You can check for a new release with `repick updates`. [See the quick start](https://github.com/Kazu-Labs/repick/blob/main/docs/quickstart.md).
+
+Before applying, use **Edit selection** to adjust your choices. For an optional check, choose **Prepare check** and run `repick validate --auto` in another terminal in the same trusted project. The dashboard shows results automatically. Tests run in a disposable copy with your privileges. Failed checks and recognized zero-test runs block that restore.
 
 Use **Undo** and **Redo** to step through up to 20 retained restores.
 

@@ -1,10 +1,10 @@
-# Get started with Repick 0.9
+# Get started with Repick 0.10
 
-Using the latest checkout? See [0.10 setup and recovery plans](preview.md).
+Run `uvx repick` in a trusted project or try `uvx repick demo` with sample files. See [desktop setup and recovery plans](preview.md).
 
-In a Python 3.10+ virtual environment, run `python -m pip install repick==0.9.0a1`. With uv, you can replace `repick` below with `uvx repick@0.9.0a1` and skip the installation step.
+In a Python 3.10+ virtual environment, run `python -m pip install repick==0.10.0a1`. With uv, you can replace `repick` below with `uvx repick@0.10.0a1` and skip the installation step.
 
-For a checkout, install Node.js 24.11 or later and run `npm ci && npm run build:viewer` in Repick. From your own trusted project, replace `repick` with `node /absolute/path/to/repick/plugin/cli.mjs`. For a downloaded wheel, use `uvx --from /absolute/path/to/repick-0.9.0a1-py3-none-any.whl repick`.
+For a checkout, install Node.js 24.11 or later and run `npm ci && npm run build:viewer` in Repick. From your own trusted project, replace `repick` with `node /absolute/path/to/repick/plugin/cli.mjs`. For a downloaded wheel, use `uvx --from /absolute/path/to/repick-0.10.0a1-py3-none-any.whl repick`.
 
 ## Save a starting point
 
@@ -45,7 +45,7 @@ In the review, open **Run checks before applying → Prepare check**. Inspect th
 repick validate --auto
 ```
 
-Repick detects npm test scripts, Node tests, Python unittest or pytest, Go, Cargo, Maven and Swift conventions. Detection is best effort. Tests run in a disposable copy with your permissions, environment and network access. The copy omits ignored files and installed dependencies. It does not install dependencies for you. Build tools can download dependencies. For other projects use `repick validate -- program [arguments]`. Return to the review and choose **Refresh check** in 0.9. The [0.10 preview](preview.md#check-the-proposed-changes) updates automatically. A failed check blocks applying that proposal. Check the actual test count and output before relying on a pass.
+Repick detects npm test scripts, Node tests, Python unittest or pytest, Go, Cargo, Maven and Swift conventions. Detection is best effort. Tests run in a disposable copy with your permissions, environment and network access. The copy omits ignored files and installed dependencies. It does not install dependencies for you. Build tools can download dependencies. For other projects use `repick validate -- program [arguments]`. The [review](preview.md#check-the-proposed-changes) updates automatically. A failed check blocks applying that proposal. Check the actual test count and output before relying on a pass.
 
 ## Updates
 

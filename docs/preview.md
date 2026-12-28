@@ -1,8 +1,8 @@
-# Repick 0.10 preview
+# Repick 0.10 for Python
 
-Use this checkout for the new features. The published Python, npm and editor builds have separate release schedules.
+Run `uvx repick@0.10.0a1` in your project or `uvx repick@0.10.0a1 desktop` for the folder picker. Follow the [quick start](quickstart.md) for pip and upgrade instructions.
 
-## First run
+## Start from source
 
 Install Node.js 24.11+ for development. From the Repick repository, run one command to build the dashboard and choose a trusted folder.
 

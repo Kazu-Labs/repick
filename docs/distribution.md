@@ -2,11 +2,11 @@
 
 The quickest option in a trusted project is `npx @kazu-labs/repick@latest`. Use Node.js 24.11+ and npm. To keep a global CLI, run `npm install --global @kazu-labs/repick@latest`, then `repick doctor`.
 
-For the [0.9 Python alpha](https://pypi.org/project/repick/0.9.0a1/), run `uvx repick@0.9.0a1 demo` or follow the [quick start](quickstart.md). For the current checkout, see the [0.10 preview and installer builds](preview.md).
+For the [0.10 Python alpha](https://pypi.org/project/repick/0.10.0a1/), run `uvx repick@0.10.0a1 demo` or follow the [quick start](quickstart.md). For the current checkout, see the [0.10 guide and installer builds](preview.md).
 
 ## Downloads
 
-The [0.9 Python release](https://github.com/Kazu-Labs/repick/releases/tag/v0.9.0-alpha.1) includes the wheel and source archive.
+The [0.10 Python release](https://github.com/Kazu-Labs/repick/releases/tag/v0.10.0-alpha.1) includes the wheel and source archive.
 
 The [0.6 alpha release](https://github.com/Kazu-Labs/repick/releases/tag/v0.6.0-alpha.1) includes an npm archive, Python wheel and source archive, editor VSIX, Homebrew formula, offline practice page, walkthrough and SHA256SUMS. For an offline demo, download `repick-demo.html` and open it in a browser. It contains sample data and an embedded video. For VS Code or Cursor, choose [repick-0.6.0.vsix](https://github.com/Kazu-Labs/repick/releases/download/v0.6.0-alpha.1/repick-0.6.0.vsix) and run **Extensions: Install from VSIX**. This pre-release has a separate `repick-0.6.0.vsix.sha256` checksum. See the [editor guide](../editor/README.md).
 

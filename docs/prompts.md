@@ -1,6 +1,6 @@
 # Working with coding agents
 
-[Set up the 0.9 preview](quickstart.md) · [Connect an agent and trace regressions](workflows.md)
+[Set up Repick 0.10](quickstart.md) · [Connect an agent and trace regressions](workflows.md)
 
 ## Undo a prompt
 
@@ -87,7 +87,7 @@ Expand **Run checks before applying**, choose **Prepare check** and run a truste
 repick validate -- python -m unittest
 ```
 
-Repick creates a temporary folder with the eligible project files and proposed changes. The process runs there with your privileges. It can still access your machine and network. Dependencies and ignored assets are absent unless available separately. In the 0.10 preview, results update automatically. In 0.9, choose **Refresh check**. A failed check blocks applying that proposal until you rerun successfully or change the proposal. If the inputs changed, prepare again. Tests are optional. The browser never accepts executable commands.
+Repick creates a temporary folder with the eligible project files and proposed changes. The process runs there with your privileges. It can still access your machine and network. Dependencies and ignored assets are absent unless available separately. The review updates automatically. A failed check blocks applying that proposal until you rerun successfully or change the proposal. If the inputs changed, prepare again. Tests are optional. The browser never accepts executable commands.
 
 ## Parallel experiments
 
