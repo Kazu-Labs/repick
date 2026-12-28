@@ -1,5 +1,14 @@
 name: Build desktop and JetBrains previews
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      mac_image:
+        description: Apple Silicon image for packaging and the native runtime check
+        type: choice
+        options:
+          - macos-latest
+          - macos-15
+        default: macos-latest
 permissions:
   contents: read
 jobs:
@@ -69,7 +78,7 @@ jobs:
           if-no-files-found: error
   mac:
     needs: desktop
-    runs-on: macos-latest
+    runs-on: ${{ inputs.mac_image == 'macos-15' && 'macos-15' || 'macos-latest' }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
