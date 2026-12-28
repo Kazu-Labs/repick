@@ -1,3 +1,4 @@
+import { noTests } from './checks.mjs'
 import { plannedUndo, restoreIntent } from './plans.mjs'
 import { digest, worktree } from './worktree.mjs'
 import { materialize, fork } from './workspaces.mjs'
@@ -15,11 +16,17 @@ function range(h, args) {
   const turns = pass ? all.filter((v) => v.id > pass.id && v.kind === 'prompt').reverse() : []
   return { key, pass, turns }
 }
-export function testInfo(h, args, snapshot, status) {
+export function testInfo(h, args, snapshot, status, count) {
   const { key, pass, turns } = range(h, args)
   const stable = same(snapshot, h.current())
-  const result = { status, commandId: key, passed: status === 0 && stable, stable }
-  if (status !== 0 && stable && pass) {
+  const result = {
+    status,
+    commandId: key,
+    passed: status === 0 && stable && count !== 0,
+    stable,
+    count,
+  }
+  if (status !== 0 && stable && pass && count !== 0) {
     const candidate =
       turns.length === 1 &&
       !same(h.version(pass.id), snapshot) &&
@@ -48,6 +55,7 @@ export async function trace(h, args, execute) {
     try {
       console.log('Checking #' + id)
       const result = await execute(args, dir)
+      if (result.count === 0) throw Error(noTests)
       return result.status === 0
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -82,7 +90,8 @@ export async function trace(h, args, execute) {
 export function failure(versions) {
   const seen = new Set()
   for (const v of versions) {
-    if (v.kind !== 'test' || !v.stable || !v.commandId || seen.has(v.commandId)) continue
+    if (v.kind !== 'test' || v.count === 0 || !v.stable || !v.commandId || seen.has(v.commandId))
+      continue
     seen.add(v.commandId)
     if (
       v.regression &&
@@ -342,7 +351,12 @@ export async function race(h, [task, ...options], execute) {
       const snapshot = worktree(copy.path)()
       const info = describe(h.version(base).files, snapshot.files)
       const check = test && run.status === 0 ? await execute(test, copy.path, true) : null
-      const metrics = { ms, exit: run.status, testExit: check?.status, usd }
+      const metrics = {
+        ms,
+        exit: run.status,
+        testExit: check?.count === 0 ? check.status || 1 : check?.status,
+        usd,
+      }
       const id = h.save(
         name,
         'experiment',

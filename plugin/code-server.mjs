@@ -36,12 +36,12 @@ export function recorder(h, headless = false) {
     clearInterval(timer)
     timer = null
   }
-  function start(auto = false) {
+  function start(auto = false, snapshot) {
     if (timer) return
     if (!headless && service(h)) throw Error('A background recorder is already active.')
     if (h.recovery()?.state === 'Pending')
       throw Error('Recover the interrupted restore before recording.')
-    const baseline = h.current()
+    const baseline = snapshot ?? h.current()
     if (!baseline.files.size) throw Error('No eligible files to record.')
     h.save('Recording started', 'auto', null, baseline)
     persistent = auto
@@ -142,9 +142,8 @@ export async function dashboard(
           ['checkpoint', 'prompt', 'auto', 'safety'].includes(v.kind),
         )
         if (point) {
-          const changed = h
-            .compare(point.id)
-            .files.filter((f) => f.status !== 'Same' && f.status !== 'Added')
+          const files = h.compare(point.id).files
+          const changed = files.filter((f) => f.status !== 'Same' && f.status !== 'Added')
           if (changed.length) {
             const paths = new Set(changed.map((f) => f.name))
             return {
@@ -152,6 +151,14 @@ export async function dashboard(
               title: 'Changes since ' + point.label,
             }
           }
+          // New files have no previous contents. Never substitute an older undo.
+          if (files.some((f) => f.status === 'Added'))
+            return {
+              picks: [],
+              conflicts: [],
+              empty: true,
+              title: 'Only new files since ' + point.label,
+            }
         }
         if (point?.kind === 'checkpoint' && (!recent || recent.id < point.id)) {
           const prior = versions.find(
@@ -168,16 +175,35 @@ export async function dashboard(
             if (plan.picks.length || plan.conflicts.length)
               return { ...plan, title: 'Changes between ' + prior.label + ' and ' + point.label }
           }
+          return {
+            picks: [],
+            conflicts: [],
+            empty: true,
+            title: 'No restorable changes in the latest checkpoint',
+          }
         }
+        if (point && recent && recent.id < point.id)
+          return {
+            picks: [],
+            conflicts: [],
+            empty: true,
+            title: 'No changes in the latest recording',
+          }
         if (!recent) return { picks: [], conflicts: [], empty: true }
         return { ...api('sessionplan', recent), title: recent.label }
       }
       case 'files':
         return recoverableFiles(h, data)
       case 'state':
-        return state()
+        return {
+          ...state(),
+          validation:
+            typeof data.review === 'string' && /^[a-f0-9]{64}$/.test(data.review)
+              ? h.validation(data.review)
+              : undefined,
+        }
       case 'begin':
-        h.begin(data.label)
+        h.begin(data.label, undefined, undefined, h.capture(data.scopeId))
         break
       case 'promptstatus':
       case 'closeprompt':
@@ -309,14 +335,14 @@ export async function dashboard(
       case 'restorepaths':
         return h.restorePaths(data.id, data.depth)
       case 'checkpoint':
-        h.save(data.label)
+        h.save(data.label, 'checkpoint', null, h.capture(data.scopeId))
         break
       case 'remove':
         h.remove(data.id)
         break
       case 'start':
         h.locked(() => {
-          clock.start(data.auto === true)
+          clock.start(data.auto === true, h.capture(data.scopeId))
           h.set('autoResume', data.auto === true)
         })
         break

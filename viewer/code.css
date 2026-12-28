@@ -1572,3 +1572,76 @@ dialog:has(.planActions) {
     display: none;
   }
 }
+.scopeHeading,
+.scopeList > div,
+.scopeFilters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.scopeHeading,
+.scopeList > div {
+  justify-content: space-between;
+  font-size: 13px;
+}
+.scopeBody {
+  padding: 0 14px 14px;
+}
+.scopeFilters {
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+}
+.scopeFilters button {
+  flex: 1;
+  padding: 7px 0;
+  color: var(--muted);
+}
+.scopeFilters button[aria-pressed='true'] {
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 1px 4px #0002;
+}
+.scopeBody p {
+  font-size: 13px;
+  margin: 10px 0;
+}
+.scopeList {
+  max-height: 30dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin-bottom: 10px;
+}
+.scopeList > div {
+  min-height: 40px;
+  border-top: 1px solid var(--line);
+}
+.scopeList code {
+  flex: 1;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.scopeList small {
+  max-width: 45%;
+  margin: 5px 0;
+  text-align: right;
+}
+.scopeBody small {
+  overflow-wrap: anywhere;
+}
+dialog section h3,
+dialog section small {
+  overflow-wrap: anywhere;
+}
+dialog .impact .caution {
+  margin: 0;
+}
+dialog .selectFiles {
+  margin-bottom: 0;
+}
+.kept {
+  font-size: 13px;
+  margin: 12px 0;
+}

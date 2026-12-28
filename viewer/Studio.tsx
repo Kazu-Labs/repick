@@ -31,6 +31,7 @@ export type Version = {
   before?: number
   summary?: string
   passed?: boolean
+  count?: number
   paths?: string[]
   status?: number
   exit?: number
@@ -67,7 +68,7 @@ type StudioProps = {
   jump: (id: number, target?: number) => void
   warn: (message: string) => void
   act: (action: string, data?: unknown) => Promise<void>
-  review: (p: Pick[]) => void
+  review: (p: Pick[], kept: string[]) => void
   busy: boolean
 }
 export const titles: Record<string, string> = {
@@ -509,11 +510,17 @@ export function Studio({
   if (proposal?.empty)
     return (
       <>
-        <h3>No changes to undo yet</h3>
+        <h3>{proposal.title || 'No changes to undo yet'}</h3>
         <p>
-          Save a starting point before editing. If you lost a file, look for earlier copies in local
-          history or Git.
+          {proposal.title
+            ? 'New files stay on disk. Choose an earlier version in Project history to review older edits.'
+            : 'Save a starting point before editing. If you lost a file, look for earlier copies in local history or Git.'}
         </p>
+        {proposal.title && (
+          <button className="border" onClick={() => setMode('history')}>
+            Project history
+          </button>
+        )}
         <div className="sessionButtons">
           <button className="border" onClick={() => setMode('filehistory')}>
             File history
@@ -530,7 +537,9 @@ export function Studio({
       .flatMap(({ parts, ...p }) =>
         partial.has(p.name) ? partial.get(p.name)!.map((part) => ({ ...p, ...part })) : [p],
       )
-    const count = new Set(picks.map((p) => p.name)).size
+    const selectedPaths = new Set(picks.map((p) => p.name))
+    const count = selectedPaths.size
+    const kept = proposal.picks.map((p) => p.name).filter((name) => !selectedPaths.has(name))
     return (
       <>
         <p>
@@ -540,7 +549,7 @@ export function Studio({
             'Restore changed files from the matching pass. New files and later edits stay on disk. Run tests again after restoring. '}
           {keepStyles &&
             'Stylesheet files start unchecked. Review inline styles in other files yourself. '}
-          Choose files, functions or lines. Review replaces your previous selection.
+          Select files or individual changes. Unchecked files stay as they are.
         </p>
         {!!proposal.origins?.length && (
           <details className="origins" open={proposal.origins.length < 4}>
@@ -571,6 +580,22 @@ export function Studio({
           </p>
         ))}
         {!proposal.picks.length && <p>No eligible changes to restore.</p>}
+        {proposal.picks.length > 1 && (
+          <div className="actions selectFiles">
+            <button
+              onClick={() => {
+                skip([])
+                selectParts((old) => new Map([...old].filter(([, parts]) => parts.length)))
+              }}
+              disabled={count === proposal.picks.length}
+            >
+              Select all files
+            </button>
+            <button onClick={() => skip(proposal.picks.map((p) => p.name))} disabled={!count}>
+              Keep all files
+            </button>
+          </div>
+        )}
         {proposal.picks.map((p) => {
           const selected = partial.get(p.name) || []
           const enabled = !exclude.includes(p.name)
@@ -585,12 +610,12 @@ export function Studio({
               <label className="option">
                 <input
                   type="checkbox"
-                  checked={enabled}
+                  checked={enabled && (!partial.has(p.name) || selected.length > 0)}
                   onChange={(e) => {
+                    if (e.target.checked && !selected.length) update()
                     skip(
                       e.target.checked ? exclude.filter((n) => n !== p.name) : [...exclude, p.name],
                     )
-                    update()
                   }}
                 />
                 {p.deletes ? 'Delete · ' : ''}
@@ -638,6 +663,9 @@ export function Studio({
           {count} to review · {proposal.picks.length - count} kept · {proposal.conflicts.length}{' '}
           skipped
         </p>
+        {picks.length > 100 && (
+          <p role="alert">Choose up to 100 changes at a time. You selected {picks.length}.</p>
+        )}
         <div className="actions planActions">
           <button
             onClick={() =>
@@ -651,7 +679,11 @@ export function Studio({
           >
             Back
           </button>
-          <button className="solid" disabled={!picks.length || busy} onClick={() => review(picks)}>
+          <button
+            className="solid"
+            disabled={!picks.length || picks.length > 100 || busy}
+            onClick={() => review(picks, kept)}
+          >
             Review {count} {count === 1 ? 'file' : 'files'}
           </button>
         </div>

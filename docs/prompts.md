@@ -87,7 +87,7 @@ Expand **Run checks before applying**, choose **Prepare check** and run a truste
 repick validate -- python -m unittest
 ```
 
-Repick creates a temporary folder with the eligible project files and proposed changes. The process runs there with your privileges. It can still access your machine and network. Dependencies and ignored assets are absent unless available separately. Choose **Refresh check**. A failed check blocks applying that proposal until you rerun successfully or change the proposal. If the inputs changed, prepare again. Tests are optional. The browser never accepts executable commands.
+Repick creates a temporary folder with the eligible project files and proposed changes. The process runs there with your privileges. It can still access your machine and network. Dependencies and ignored assets are absent unless available separately. In the 0.10 preview, results update automatically. In 0.9, choose **Refresh check**. A failed check blocks applying that proposal until you rerun successfully or change the proposal. If the inputs changed, prepare again. Tests are optional. The browser never accepts executable commands.
 
 ## Parallel experiments
 

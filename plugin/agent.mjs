@@ -1,3 +1,4 @@
+import { noTests, testCount } from './checks.mjs'
 import { rephrase } from './assist.mjs'
 import { failure, recoveryPlan, trace, find, testInfo, summarize, race } from './insights.mjs'
 import { createInterface } from 'node:readline'
@@ -197,6 +198,7 @@ async function execute(args, cwd, quiet = false) {
     stdio: [quiet ? 'ignore' : 'inherit', 'pipe', 'pipe'],
   })
   const chunks = []
+  let tail = Buffer.alloc(0)
   let size = 0
   for (const [stream, dest] of [
     [child.stdout, process.stdout],
@@ -205,6 +207,11 @@ async function execute(args, cwd, quiet = false) {
     stream.on('data', (chunk) => {
       if (!quiet) dest.write(chunk)
       if (size < limit) chunks.push(chunk.subarray(0, limit - size))
+      // Include the final summary even if it straddles the stored output limit.
+      if (size <= limit && size + chunk.length > limit)
+        tail = Buffer.concat(chunks).subarray(-16384)
+      if (size + chunk.length > limit)
+        tail = Buffer.concat([tail, chunk.subarray(-16384)]).subarray(-16384)
       size += chunk.length
     })
   }
@@ -213,9 +220,11 @@ async function execute(args, cwd, quiet = false) {
     child.once('close', (code, signal) => ok(code ?? (signal ? 1 : 0)))
   })
   if (!quiet) process.exitCode = status
+  const text = Buffer.concat(chunks).toString('utf8')
   return {
+    count: testCount(size > limit ? tail.toString('utf8') : text),
     status,
-    text: Buffer.concat(chunks).toString('utf8') + (size > limit ? '\n[truncated]' : ''),
+    text: text + (size > limit ? '\n[truncated]' : ''),
   }
 }
 async function probe(address) {
@@ -353,7 +362,11 @@ export async function command(h, cmd, args) {
   result.ms = Math.round(performance.now() - start)
   const label =
     cmd === 'probe' ? 'GET ' + new URL(args[0]).pathname : cmd + ' · ' + basename(args[0])
-  const meta = cmd === 'test' ? testInfo(h, args, before, result.status) : {}
+  const meta = cmd === 'test' ? testInfo(h, args, before, result.status, result.count) : {}
+  if (cmd === 'test' && result.count === 0 && !result.status) {
+    console.error(noTests)
+    process.exitCode = 1
+  }
   if (meta.regression)
     console.error(
       'Last pass #' +

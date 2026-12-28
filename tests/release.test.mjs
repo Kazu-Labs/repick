@@ -590,3 +590,41 @@ test('one-click protection, keyboard undo and function search work on a narrow s
     await new Promise((r) => server.close(r))
   }
 })
+
+test('an empty suite cannot establish a pass or unblock a different proposal', async (t) => {
+  const { h, write, run } = fixture(t)
+  const { testCount } = await import('../plugin/checks.mjs')
+  assert.equal(testCount('Ran 0 tests in 0.000s\nOK'), 0)
+  assert.equal(testCount('ℹ tests 0\nℹ suites 0'), 0)
+  assert.equal(testCount('test result: ok. 3 passed;\ntest result: ok. 0 passed;'), 3)
+  assert.equal(testCount('0 passed around the room today'), undefined)
+  assert.equal(testCount('no tests ran in 0.03s'), 0)
+  assert.equal(testCount('?   example/cart   [no test files]'), 0)
+  assert.equal(
+    testCount('?   example/cart   [no test files]\nok  example/store   0.200s'),
+    undefined,
+  )
+  assert.equal(testCount('Tests run: 1, Failures: 0\nTests run: 2, Failures: 0'), 2)
+  write('cart.js', '1')
+  write('style.css', 'old')
+  const original = h.save('original')
+  write('cart.js', '2')
+  write('style.css', 'new')
+  const empty = ['--', process.execPath, '--test']
+  const result = run(['test', ...empty])
+  assert.notEqual(result.status, 0)
+  assert.match(result.stderr, /No tests ran/)
+  assert.equal(h.list()[0].passed, false)
+  assert.equal(h.list()[0].count, 0)
+  const { picks } = h.suggest(null, original)
+  const first = [picks[0]]
+  const second = [picks[1]]
+  const { stamp } = h.review(first)
+  h.set('staged', { stamp, picks: first })
+  assert.notEqual(run(['validate', ...empty]).status, 0)
+  assert.equal(h.review(first).validation.runs[0].count, 0)
+  h.set('staged', { stamp: h.review(second).stamp, picks: second })
+  assert.equal(run(['validate', '--', process.execPath, '-e', 'process.exit(0)']).status, 0)
+  assert.equal(h.review(second).validation.status, 0)
+  assert.throws(() => h.apply(first, stamp), /Validation failed/)
+})

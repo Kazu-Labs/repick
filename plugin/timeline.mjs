@@ -61,7 +61,7 @@ export function timeline({ query, locked, version, get, current, save, hash, che
   }
   const set = (name, data) =>
     query('INSERT OR REPLACE INTO preferences VALUES(?,?)').run(name, JSON.stringify(data))
-  function begin(label = 'Agent edit', agent = 'Manual', session = 'local') {
+  function begin(label = 'Agent edit', agent = 'Manual', session = 'local', snapshot) {
     return locked(() => {
       if (setting('open'))
         throw Error(
@@ -74,7 +74,7 @@ export function timeline({ query, locked, version, get, current, save, hash, che
           .trim()
           .slice(0, 120),
       }
-      const before = save('Before · ' + turn.title, 'safety', null, current(), turn)
+      const before = save('Before · ' + turn.title, 'safety', null, snapshot ?? current(), turn)
       set('open', { ...turn, before })
       return before
     })

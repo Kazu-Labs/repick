@@ -154,6 +154,13 @@ export function history(folder = process.cwd()) {
       return id
     })
   }
+  const scopeId = (snapshot) => hash([...snapshot.files.keys()])
+  function capture(scope) {
+    const snapshot = current()
+    if (scopeId(snapshot) !== scope)
+      throw Error('Capture scope changed. Rescan and review the paths before saving.')
+    return snapshot
+  }
   function compare(id, target = 0, name) {
     const to = target ? version(target) : current()
     const from = id ? version(id) : to
@@ -169,6 +176,8 @@ export function history(folder = process.cwd()) {
     if (name === undefined)
       return {
         files: names.map((name) => ({ name, status: status(name) })),
+        scopeId: id === 0 ? scopeId(to) : undefined,
+        exclusions: id === 0 ? to.exclusions : undefined,
         skipped: to.skipped,
         bytes: to.bytes,
         from: from.result,
@@ -247,11 +256,14 @@ export function history(folder = process.cwd()) {
   }
   const restores = journal({ query, locked, root, open, seal })
   const recovery = () => restores.info()
+  function validation(stamp) {
+    const result = activity.setting('validation/' + stamp) || activity.setting('validation')
+    return result?.stamp === stamp ? result : null
+  }
   function review(picks) {
     const changes = plan(picks)
     const snapshot = current()
     const stamp = hash([changes, restores.revision(), [...snapshot.files]])
-    const validation = activity.setting('validation')
     return {
       stamp,
       warnings: [
@@ -263,7 +275,7 @@ export function history(folder = process.cwd()) {
         ...consumers(changes, snapshot.rows),
       ],
       kept: [...snapshot.files.keys()].filter((n) => !changes.some((c) => c.name === n)).length,
-      validation: validation?.stamp === stamp ? validation : null,
+      validation: validation(stamp),
       changes: changes.map((c) => ({
         ...c,
         diff: patch(c.name, c.before?.text || '', c.after?.text || ''),
@@ -277,8 +289,8 @@ export function history(folder = process.cwd()) {
       if (recovery()?.state === 'Pending') throw Error('Recover the interrupted restore first.')
       const changes = plan(picks)
       if (hash([changes, restores.revision(), [...current().files]]) !== stamp) throw Error(stale)
-      const validation = activity.setting('validation')
-      if (validation?.stamp === stamp && validation.status !== 0)
+      const check = validation(stamp)
+      if (check && check.status !== 0)
         throw Error('Validation failed. Rerun the checks or change the selection.')
       return restores.begin(changes)
     })
@@ -350,10 +362,12 @@ export function history(folder = process.cwd()) {
     root,
     list,
     current,
+    capture,
     compare,
     save,
     remove,
     review,
+    validation,
     apply,
     undo: (id) => restores.move(id),
     redo: (id) => restores.move(id, true),

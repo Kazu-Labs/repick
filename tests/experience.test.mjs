@@ -220,3 +220,148 @@ test('natural-language preview requires selection, preserves test files and expo
     await new Promise((r) => server.close(r))
   }
 })
+
+async function openDashboard(t, root, options = {}) {
+  const server = await dashboard(history(root), options)
+  const browser = await chromium.launch({
+    executablePath:
+      process.env.CHROMIUM_PATH ||
+      (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
+  })
+  t.after(async () => {
+    await browser.close()
+    await new Promise((r) => server.close(r))
+  })
+  const page = await browser.newPage({ viewport: { width: 360, height: 790 }, colorScheme: 'dark' })
+  page.setDefaultTimeout(8000)
+  await page.goto('http://127.0.0.1:' + server.address().port + '/__repick/')
+  const dialog = page.getByRole('dialog')
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  const click = (name) => button(name).click()
+  return { page, dialog, button, click }
+}
+
+test('scope flags private paths, explains skips and refuses unseen additions before saving', async (t) => {
+  const { root, h, write } = project(t)
+  write('app.py', 'print(1)')
+  write('data/orders.csv', 'private')
+  write('.env', 'hidden')
+  const { page, dialog, click } = await openDashboard(t, root)
+  await click('Protect this project')
+  await dialog.getByText('data/orders.csv', { exact: true }).waitFor()
+  assert.equal(h.list().length, 0)
+  assert.ok(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth))
+  await click('Skipped')
+  const filter = dialog.getByLabel('Filter capture scope')
+  await filter.fill('default')
+  await dialog.getByText('.env', { exact: true }).waitFor()
+  await filter.clear()
+  await click('Check')
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await click('Copy ignore rule for data/orders.csv')
+  await dialog.getByText(/Copied \/data/).waitFor()
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), '/data/orders.csv')
+  write('.repickignore', '/data/orders.csv\n')
+  write('extra.py', 'x=1')
+  await click('Start recording')
+  await dialog
+    .getByRole('alert')
+    .getByText(/Capture scope changed/)
+    .waitFor()
+  assert.equal(h.list().length, 0)
+  await click('Rescan')
+  await dialog.getByText(/No paths flagged/).waitFor()
+  await click('Included')
+  await dialog.getByText('extra.py', { exact: true }).waitFor()
+  await click('Start recording')
+  await click('Pause')
+  const v = h.version(h.list()[0].id)
+  assert.equal(v.files.has('data/orders.csv'), false)
+  assert.equal(v.files.has('extra.py'), true)
+})
+
+test('editing a review keeps individual functions, updates checks and protects newer edits', async (t) => {
+  const { root, h, write, read, run } = project(t)
+  write('cart.py', 'def total(): return 1\n\ndef tax(): return 2\n')
+  write('notes.md', 'before')
+  h.save('First draft')
+  write('cart.py', 'def total(): return 5\n\ndef tax(): return 6\n')
+  write('notes.md', 'after')
+  const { dialog, button, click } = await openDashboard(t, root, { quick: true })
+  await click('Keep all files')
+  await dialog.getByRole('checkbox', { name: /cart.py/ }).check()
+  await dialog.getByText('Choose functions or lines').click()
+  const part = dialog.getByRole('checkbox', { name: /total/ })
+  await part.check()
+  await click('Review 1 file')
+  await dialog.getByText(/Keeping/).waitFor()
+  await click('Edit selection')
+  assert.equal(await part.isChecked(), true)
+  assert.equal(await dialog.getByRole('checkbox', { name: /notes.md/ }).isChecked(), false)
+  await click('Review 1 file')
+  await dialog.getByText('Run checks before applying').click()
+  await click('Prepare check')
+  await dialog.getByText(/Results update here/).waitFor()
+  assert.throws(
+    () => run('validate', '--', process.execPath, '-e', 'console.log("# tests 0")'),
+    /No tests ran/,
+  )
+  await dialog.getByText(/No tests ran/).waitFor()
+  assert.ok(await button('Apply restore').isDisabled())
+  run(
+    'validate',
+    '--',
+    process.execPath,
+    '-e',
+    `require('node:assert').match(require('node:fs').readFileSync('cart.py','utf8'),/return 1[^]*return 6/);console.log("# tests 1")`,
+  )
+  await dialog.getByText('1 test reported', { exact: false }).waitFor()
+  assert.ok(await button('Apply restore').isEnabled())
+  write('cart.py', 'newer edits')
+  await click('Apply restore')
+  await button('Compare again').waitFor()
+  assert.ok(await button('Apply restore').isDisabled())
+  assert.equal(read('cart.py'), 'newer edits')
+  assert.equal(read('notes.md'), 'after')
+  await click('Compare again')
+  await dialog.waitFor({ state: 'hidden' })
+})
+
+test('quick undo keeps unsaved additions without offering an unrelated older change', async (t) => {
+  const { root, h, write } = project(t)
+  write('total.py', '1')
+  h.begin('Update total')
+  write('total.py', '2')
+  h.end()
+  write('notes.md', 'new')
+  const { dialog, button } = await openDashboard(t, root, { quick: true })
+  await dialog.getByText(/Only new files since/).waitFor()
+  assert.equal(await button('Review 1 file').count(), 0)
+})
+
+test('a late validation result cannot override a newer failure', async (t) => {
+  const { h, write } = project(t)
+  const { validate } = await import('../plugin/workspaces.mjs')
+  write('value.txt', 'original')
+  const id = h.save('Start')
+  write('value.txt', 'working')
+  const { picks } = h.suggest(null, id)
+  const { stamp } = h.review(picks)
+  h.set('staged', { picks, stamp })
+  let finish
+  const first = validate(
+    h,
+    () =>
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+    ['check'],
+  )
+  assert.ok(h.review(picks).validation.pending)
+  assert.throws(() => h.apply(picks, stamp), /Validation failed/)
+  await validate(h, async () => ({ status: 2 }), ['check'])
+  finish({ status: 0 })
+  await assert.rejects(first, /newer check/)
+  assert.equal(h.review(picks).validation.status, 2)
+  assert.throws(() => h.apply(picks, stamp), /Validation failed/)
+})

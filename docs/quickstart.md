@@ -45,7 +45,7 @@ In the review, open **Run checks before applying → Prepare check**. Inspect th
 repick validate --auto
 ```
 
-Repick detects npm test scripts, Node tests, Python unittest or pytest, Go, Cargo, Maven and Swift conventions. Detection is best effort. Tests run in a disposable copy with your permissions, environment and network access. The copy omits ignored files and installed dependencies. It does not install dependencies for you. Build tools can download dependencies. For other projects use `repick validate -- program [arguments]`. Return to the review and choose **Refresh check**. A failed check blocks applying that proposal. Check the actual test count and output before relying on a pass.
+Repick detects npm test scripts, Node tests, Python unittest or pytest, Go, Cargo, Maven and Swift conventions. Detection is best effort. Tests run in a disposable copy with your permissions, environment and network access. The copy omits ignored files and installed dependencies. It does not install dependencies for you. Build tools can download dependencies. For other projects use `repick validate -- program [arguments]`. Return to the review and choose **Refresh check** in 0.9. The [0.10 preview](preview.md#check-the-proposed-changes) updates automatically. A failed check blocks applying that proposal. Check the actual test count and output before relying on a pass.
 
 ## Updates
 

@@ -67,7 +67,11 @@ Open a trusted project with the desktop folder chooser. From this checkout with 
 npm ci && npm run build:viewer && node plugin/cli.mjs desktop
 ```
 
-Choose the shield to see skipped paths, connect an agent or keep recording after closing. Try “undo last 2 prompts except tests” to review a plan. Repick shows the files it would change and checks for callers that may lose an import.
+1. Open **Capture scope** to search paths, inspect skipped files and copy rules for `.repickignore`. Choose **Rescan** after updating the file.
+2. Try “undo last 2 prompts except tests”. Review the diff and the files you’re keeping. **Edit selection** returns to your file and function choices.
+3. Optionally run tests on a disposable copy. Results appear in the review. Failed checks and recognized zero-test runs block that restore.
+
+The shield opens agent connections and background recording settings.
 
 [Preview guide](https://github.com/Kazu-Labs/repick/blob/main/docs/preview.md) · [Desktop and editor builds](https://github.com/Kazu-Labs/repick/blob/main/docs/preview.md#build-downloads) · [Compare a GitHub PR](https://github.com/Kazu-Labs/repick/blob/main/docs/preview.md#compare-a-github-pull-request)
 

@@ -1,3 +1,4 @@
+import { noTests, testCount } from './checks.mjs'
 import { detectChecks } from './assist.mjs'
 import { execFileSync, spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
@@ -126,35 +127,33 @@ export async function validate(h, execute, args) {
     const checks = auto ? detectChecks(worktree(dir)().rows) : [args]
     if (!checks.length)
       throw Error('No test command detected. Use repick validate -- program [args].')
-    // A missing executable or aborted run must never reuse a previous pass.
-    h.set('validation', {
-      stamp,
-      status: 1,
-      program: auto ? 'Detected tests' : basename(args[0] || 'check'),
-    })
-    let status = 0
+    // A check for another selection must never erase this proposal's failure.
+    const key = 'validation/' + stamp
+    const run = randomUUID()
+    const program = auto ? 'Detected tests' : basename(args[0] || 'check')
     const runs = []
-    for (const command of checks) {
-      if (auto) console.log('Checking copy · ' + command.join(' '))
-      const result = await execute(command, dir)
-      status = result.status
-      const summary = result.text?.match(
-        /(?:^|\n)(?:Ran |ℹ tests |# tests )(\d+)\b|\b(\d+) passed\b/,
-      )
-      runs.push({
-        program: basename(command[0]),
-        status,
-        count: summary ? Number(summary[1] ?? summary[2]) : undefined,
+    let status = 1
+    h.set(key, { stamp, run, program, status, pending: true })
+    try {
+      for (const command of checks) {
+        if (auto) console.log('Checking copy · ' + command.join(' '))
+        const result = await execute(command, dir)
+        const count = result.count ?? testCount(result.text)
+        status = result.status || (count === 0 ? 1 : 0)
+        runs.push({ program: basename(command[0]), status, count })
+        if (count === 0 && !result.status) throw Error(noTests)
+        if (status !== 0) break
+      }
+      if (h.review(picks).stamp !== stamp) throw Error('Project changed during checks.')
+    } catch (e) {
+      status = status || 1
+      throw e
+    } finally {
+      h.locked(() => {
+        if (h.setting(key)?.run !== run) throw Error('A newer check replaced this run.')
+        h.set(key, { stamp, status, runs, program })
       })
-      if (status !== 0) break
     }
-    if (h.review(picks).stamp !== stamp) throw Error('Project changed during checks.')
-    h.set('validation', {
-      stamp,
-      status,
-      runs,
-      program: auto ? 'Detected tests' : basename(args[0]),
-    })
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

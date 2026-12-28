@@ -1,3 +1,4 @@
+import { CaptureScope, type Scope } from './CaptureScope'
 import { Protection, Protect, Updates, type Release } from './Setup'
 import type { OpenPrompt } from './PromptReview'
 import { FileHistory, type RecoveryFile } from './FileHistory'
@@ -65,13 +66,7 @@ type State = {
   recovery?: Journal
 }
 type Evidence = { text?: string; status?: number; image?: string; ms: number }
-type Summary = {
-  files: { name: string; status: string; review?: boolean }[]
-  from?: Evidence
-  to?: Evidence
-  skipped?: number
-  bytes?: number
-}
+type Summary = Scope & { from?: Evidence; to?: Evidence }
 type Source = { text: string; mode: number } | null
 type Detail = {
   old: Source
@@ -81,9 +76,14 @@ type Detail = {
   choices: { key: string; label: string; line: number }[]
 }
 type Review = {
+  mode?: string
+  keptPaths?: string[]
+  stale?: boolean
   kept: number
   warnings: string[]
   validation?: {
+    stamp: string
+    pending?: boolean
     status: number
     program: string
     runs?: { program: string; status: number; count?: number }[]
@@ -128,22 +128,31 @@ const Icon = ({ kind }: { kind: string }) =>
 function Dialog({
   children,
   title,
+  busy,
   close,
 }: {
   children: ReactNode
   title: string
+  busy: boolean
   close: () => void
 }) {
   const el = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     el.current?.showModal()
+    if (el.current && !el.current.contains(document.activeElement))
+      el.current.querySelector('button')?.focus()
     el.current?.scrollTo(0, 0)
   }, [title])
   return (
-    <dialog ref={el} aria-label={title} onCancel={close}>
+    <dialog
+      ref={el}
+      aria-label={title}
+      aria-busy={busy}
+      onCancel={(e) => (busy ? e.preventDefault() : close())}
+    >
       <header>
         <h2>{title}</h2>
-        <button onClick={close} aria-label="Close">
+        <button disabled={busy} onClick={close} aria-label="Close">
           <X />
         </button>
       </header>
@@ -224,17 +233,45 @@ function Output({ a, b, from, to }: { a?: Evidence; b?: Evidence; from: string; 
     </div>
   )
 }
-function ScopeWarning({ files }: { files: Summary['files'] }) {
-  const review = files.filter((f) => f.review)
-  return review.length ? (
-    <details className="caution">
-      <summary>
-        Check {review.length} potentially private {review.length === 1 ? 'file' : 'files'} before
-        saving
-      </summary>
-      <pre>{review.map((f) => f.name).join('\n')}</pre>
-    </details>
-  ) : null
+function RestoreSummary({ review }: { review: Review }) {
+  const { changes, warnings, validation } = review
+  const counts = [
+    [changes.filter((c) => c.before && c.after).length, 'updated'],
+    [changes.filter((c) => !c.before).length, 'created'],
+    [changes.filter((c) => !c.after).length, 'deleted'],
+  ]
+    .filter(([n]) => n)
+    .map((pair) => pair.join(' '))
+  counts.push(
+    warnings.length
+      ? warnings.length + (warnings.length === 1 ? ' warning' : ' warnings')
+      : 'No local warnings',
+  )
+  function outcome() {
+    if (!validation) return 'Tests not run'
+    if (validation.pending) return 'Waiting for results. Rerun interrupted checks.'
+    if (validation.runs?.some((r) => r.count === 0 && r.status))
+      return 'No tests ran. Choose another test command.'
+    if (validation.status) return 'Check failed. Rerun it or edit the selection.'
+    return 'Check passed'
+  }
+  const tone = !validation || validation.pending ? '' : validation.status ? 'caution' : 'Added'
+  return (
+    <div className="impact">
+      <div>{counts.join(' · ')}</div>
+      <div role="status" className={tone}>
+        {outcome()}
+        {validation?.runs?.map((r, i) => (
+          <small key={i}>
+            {r.program} ·{' '}
+            {r.count === undefined
+              ? 'Count unknown'
+              : r.count + (r.count === 1 ? ' test reported' : ' tests reported')}
+          </small>
+        ))}
+      </div>
+    </div>
+  )
 }
 
 function AppliedReport({ id }: { id: number }) {
@@ -276,6 +313,10 @@ function App() {
   const [tab, view] = useState('Changes')
   const [picks, setPicks] = useState<Pick[]>([])
   const [review, setReview] = useState<Review>()
+  const reviewing = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    reviewing.current = review?.stamp
+  }, [review?.stamp])
   const [undoIds, undoSelection] = useState<number[]>()
   const [modal, setModal] = useState('')
   const [keep, preserve] = useState<string>()
@@ -313,20 +354,36 @@ function App() {
   const [scope, setScope] = useState<Summary>()
   useEffect(() => {
     setScope(undefined)
-    resume(false)
+    resume(modal === 'protect')
+  }, [modal])
+  const [scan, scanAgain] = useState(0)
+  const [scanning, setScanning] = useState(false)
+  useEffect(() => {
     let cancelled = false
-    if (['save', 'record', 'scope'].includes(modal) || (modal === 'begin' && !state?.activePrompt))
+    if (
+      ['save', 'record', 'protect', 'scope'].includes(modal) ||
+      (modal === 'begin' && !state?.activePrompt)
+    ) {
+      setScanning(true)
       api<Summary>('compare', { id: 0 })
         .then((value) => {
-          if (!cancelled) setScope(value)
+          if (cancelled) return
+          setScope(value)
+          if (!id) setSummary(value)
+          setScanning(false)
         })
         .catch((e) => {
-          if (!cancelled) failed(e)
+          if (!cancelled) {
+            setScope(undefined)
+            setScanning(false)
+            failed(e)
+          }
         })
+    }
     return () => {
       cancelled = true
     }
-  }, [modal, state?.activePrompt?.before])
+  }, [modal, state?.activePrompt?.before, scan])
   const [error, warn] = useState('')
   const [busy, setBusy] = useState(false)
   const [dark, theme] = useState(() =>
@@ -341,10 +398,19 @@ function App() {
   useEffect(() => {
     let done = false
     let first = true
+    let loading = false
     async function poll() {
+      if (loading) return
+      loading = true
       try {
-        const next = await api<State>(first ? 'session' : 'state')
+        const next = await api<State & { validation?: Review['validation'] }>(
+          first ? 'session' : 'state',
+          { review: reviewing.current },
+        )
         if (done) return
+        const validation = next.validation
+        if (validation)
+          setReview((old) => (old?.stamp === validation.stamp ? { ...old, validation } : old))
         if (first && next.compareId) {
           overviewMode(false)
           select(next.compareId)
@@ -372,7 +438,9 @@ function App() {
         select((i) => (next.versions.some((v) => v.id === i) ? i : next.versions[0]?.id || 0))
         setTarget((t) => (next.versions.some((v) => v.id === t) ? t : 0))
       } catch (e) {
-        failed(e as Error)
+        if (!done) failed(e as Error)
+      } finally {
+        loading = false
       }
     }
     poll()
@@ -469,12 +537,11 @@ function App() {
         setReview(result.review)
         setModal('review')
       } else if (action === 'review') {
-        setReview(
-          await api<Review>(
-            'review',
-            typeof data === 'object' && data && 'picks' in data ? data : { picks },
-          ),
-        )
+        const selection = data as { picks: Pick[]; kept?: string[] }
+        const result = await api<Review>('review', { picks: selection.picks })
+        setPicks(selection.picks)
+        setReview({ ...result, mode: titles[modal] ? modal : undefined, keptPaths: selection.kept })
+        stage(false)
         setModal('review')
       } else if (action === 'stage') {
         detect((await api<{ checks: string[][] }>('stage', { picks, stamp: review?.stamp })).checks)
@@ -490,7 +557,12 @@ function App() {
         a.click()
         setTimeout(() => URL.revokeObjectURL(a.href), 1000)
       } else {
-        const next = await api<State>(action, data)
+        const next = await api<State>(
+          action,
+          ['start', 'begin', 'checkpoint'].includes(action)
+            ? { ...(data as object), scopeId: (modal ? scope : summary)?.scopeId }
+            : data,
+        )
         setState(next)
         if (
           [
@@ -524,6 +596,12 @@ function App() {
         close()
       }
     } catch (e) {
+      if (
+        ['apply', 'stage'].includes(action) &&
+        /changed|excluded|ignored|unavailable/i.test((e as Error).message)
+      )
+        setReview((old) => old && { ...old, stale: true })
+      if ((e as Error).message.startsWith('Capture scope changed') && !modal) setModal('protect')
       failed(e as Error)
     } finally {
       setBusy(false)
@@ -606,8 +684,12 @@ function App() {
     ? versions.filter((v) => matches.results.some((r) => r.id === v.id))
     : lookup(versions, query)
   const issue = error || state?.notice
+  const alertRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (modal && error) alertRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [error, modal])
   const alert = issue && (
-    <div role="alert">
+    <div role="alert" ref={alertRef}>
       {issue}
       {error && (
         <button aria-label="Dismiss" onClick={() => warn('')}>
@@ -617,6 +699,7 @@ function App() {
     </div>
   )
   if (!state) return <div className="waiting">{alert || 'Opening Repick…'}</div>
+  const studioMode = modal === 'review' ? review?.mode || '' : modal
   const files = summary?.files || []
   const changed = files.filter((f) => f.status !== 'Same')
   const visible = (!changed.length || all || filter ? files : changed).filter((f) =>
@@ -700,7 +783,6 @@ function App() {
           className="border undoMatch"
           onClick={() => {
             const next = [matches.part!]
-            setPicks(next)
             act('review', { picks: next })
           }}
         >
@@ -777,13 +859,15 @@ function App() {
                 <small>
                   {v.agent ? v.agent + ' · ' : ''}
                   {time(v.created)}
-                  {v.passed
-                    ? ' · Passed'
-                    : v.regression
-                      ? ' · Failed'
-                      : v.status
+                  {v.kind === 'test' && v.count === 0
+                    ? ' · No tests ran'
+                    : v.passed
+                      ? ' · Passed'
+                      : v.regression
                         ? ' · Failed'
-                        : ''}
+                        : v.status
+                          ? ' · Failed'
+                          : ''}
                   {matches?.results.find((r) => r.id === v.id)?.match &&
                     ' · ' + matches.results.find((r) => r.id === v.id)?.match}
                 </small>
@@ -1054,7 +1138,7 @@ function App() {
             </section>
           )}
           {(recovery || state.redo) && (
-            <div className="undo">
+            <div className="undo" role="status">
               <span>
                 {recovery
                   ? (recovery.state === 'Pending' ? 'Interrupted restore' : 'Last restore') +
@@ -1168,10 +1252,15 @@ function App() {
                     <ChevronRight />
                   </button>
                   <Protect
+                    key={summary?.scopeId}
                     api={api}
                     disabled={!enabled || busy}
                     count={files.length}
-                    start={() => act('start', { auto: true })}
+                    start={() =>
+                      files.some((f) => f.review)
+                        ? setModal('protect')
+                        : act('start', { auto: true })
+                    }
                   />
                   <div className="manualSetup">
                     <button
@@ -1275,11 +1364,13 @@ function App() {
                   )}
                   {active.kind === 'test' && (
                     <b>
-                      {active.passed
-                        ? 'Passed'
-                        : active.status === 0
-                          ? 'Files changed during test'
-                          : 'Failed'}
+                      {active.count === 0
+                        ? 'No tests ran'
+                        : active.passed
+                          ? 'Passed'
+                          : active.status === 0
+                            ? 'Files changed during test'
+                            : 'Failed'}
                     </b>
                   )}
                 </div>
@@ -1475,6 +1566,7 @@ function App() {
               filehistory: 'File history',
               save: 'New checkpoint',
               record: 'Start recording',
+              protect: 'Review before recording',
               scope: 'Capture scope',
               guide: 'Quick guide',
               basket: 'Selected changes',
@@ -1495,21 +1587,36 @@ function App() {
             titles[modal] ||
             'Repick'
           }
+          busy={busy}
           close={close}
         >
           {alert}
-          {modal === 'begin' && !state.activePrompt && scope && (
-            <ScopeWarning files={scope.files} />
-          )}
-          {modal === 'begin' && !state.activePrompt && (
-            <details>
-              <summary>
-                Capture scope · {scope ? scope.files.length + ' eligible files' : 'Scanning…'}
-              </summary>
-              <p>Check for private data and exclude it with .repickignore before starting.</p>
-              <pre>{scope?.files.map((f) => f.name).join('\n') || 'No files yet'}</pre>
-            </details>
-          )}
+          {(['save', 'record', 'protect', 'scope'].includes(modal) ||
+            (modal === 'begin' && !state.activePrompt)) &&
+            (scope ? (
+              <CaptureScope
+                key={modal}
+                scope={scope}
+                expanded={modal === 'scope' || modal === 'protect'}
+                rescan={() => {
+                  warn('')
+                  scanAgain((i) => i + 1)
+                }}
+                scanning={scanning}
+              />
+            ) : scanning ? (
+              <p>Checking files…</p>
+            ) : (
+              <button
+                className="border"
+                onClick={() => {
+                  warn('')
+                  scanAgain((i) => i + 1)
+                }}
+              >
+                Retry scan
+              </button>
+            ))}
           {modal === 'filehistory' && (
             <FileHistory
               api={api}
@@ -1528,7 +1635,6 @@ function App() {
                 matchingFile.current = name
               }}
               review={(next) => {
-                setPicks(next)
                 act('review', { picks: next })
               }}
             />
@@ -1543,53 +1649,36 @@ function App() {
               scope={() => setModal('scope')}
             />
           )}
-          {titles[modal] && (
-            <Studio
-              key={modal}
-              undoIds={undoIds}
-              sessionPlan={session}
-              intent={matches?.restore}
-              keepStyles={keepStyles}
-              keep={keep}
-              failureId={failureId}
-              mode={modal}
-              versions={versions}
-              id={id}
-              settings={state.settings}
-              activePrompt={state.activePrompt}
-              setMode={setModal}
-              busy={busy || (modal === 'begin' && !state.activePrompt && !scope?.files.length)}
-              api={api}
-              jump={jump}
-              warn={warn}
-              act={act}
-              review={(next) => {
-                setPicks(next)
-                act('review', { picks: next })
-              }}
-            />
+          {titles[studioMode] && (
+            <div hidden={modal === 'review'}>
+              <Studio
+                key={studioMode}
+                undoIds={undoIds}
+                sessionPlan={session}
+                intent={matches?.restore}
+                keepStyles={keepStyles}
+                keep={keep}
+                failureId={failureId}
+                mode={studioMode}
+                versions={versions}
+                id={id}
+                settings={state.settings}
+                activePrompt={state.activePrompt}
+                setMode={setModal}
+                busy={
+                  busy ||
+                  (modal === 'begin' && !state.activePrompt && (scanning || !scope?.files.length))
+                }
+                api={api}
+                jump={jump}
+                warn={warn}
+                act={act}
+                review={(next, kept) => act('review', { picks: next, kept })}
+              />
+            </div>
           )}
-          {['save', 'record', 'scope'].includes(modal) && (
+          {['save', 'record', 'protect', 'scope'].includes(modal) && (
             <>
-              <p>
-                {scope
-                  ? scope.files.length +
-                    ' eligible text files · ' +
-                    Math.round((scope.bytes || 0) / 1024) +
-                    ' KiB · ' +
-                    scope.skipped +
-                    ' entries skipped'
-                  : 'Checking files…'}
-              </p>
-              <p>
-                Full text stays on this computer. Check for private data. Use .repickignore to
-                exclude more paths and refresh before saving.
-              </p>
-              {scope && <ScopeWarning files={scope.files} />}
-              <details open={modal === 'scope'}>
-                <summary>Included files</summary>
-                <pre>{scope?.files.map((f) => f.name).join('\n') || 'No files yet'}</pre>
-              </details>
               {modal === 'scope' && (
                 <button className="option" onClick={() => setModal('preferences')}>
                   <ShieldCheck />
@@ -1611,12 +1700,12 @@ function App() {
                     maxLength={100}
                     placeholder="Before refactor"
                   />
-                  <button disabled={busy || !scope?.files.length} className="solid">
+                  <button disabled={busy || scanning || !scope?.files.length} className="solid">
                     Save checkpoint
                   </button>
                 </form>
               )}
-              {modal === 'record' && (
+              {(modal === 'record' || modal === 'protect') && (
                 <>
                   <p>
                     Capture changes every {state.settings.interval}s until paused or the server
@@ -1633,7 +1722,11 @@ function App() {
                       <small>Only in this project. Pause turns this off.</small>
                     </span>
                   </label>
-                  <button className="solid" disabled={busy || !scope?.files.length} onClick={stop}>
+                  <button
+                    className="solid"
+                    disabled={busy || scanning || !scope?.files.length}
+                    onClick={stop}
+                  >
                     Start recording
                   </button>
                 </>
@@ -1880,6 +1973,11 @@ function App() {
                   <X />
                 </button>
               ))}
+              {!!picks.length && (
+                <button className="solid" disabled={busy} onClick={() => act('review', { picks })}>
+                  Review selection
+                </button>
+              )}
               <button
                 className="border"
                 onClick={() => {
@@ -1896,41 +1994,23 @@ function App() {
               <p>
                 <strong>
                   {review.changes.length} {review.changes.length === 1 ? 'file' : 'files'} affected
-                  · {review.kept} other files unchanged
+                  · {review.kept} {review.kept === 1 ? 'other file' : 'other files'} unchanged
                 </strong>
                 <br />
                 Repick saves an undo copy before writing.
               </p>
-              <div className="impact">
-                <div>
-                  {review.changes.filter((c) => c.before && c.after).length} updated ·{' '}
-                  {review.changes.filter((c) => !c.before).length} created ·{' '}
-                  {review.changes.filter((c) => !c.after).length} deleted
-                </div>
-                <div>
-                  {review.warnings.length
-                    ? 'Review ' +
-                      review.warnings.length +
-                      ' warning' +
-                      (review.warnings.length === 1 ? '' : 's')
-                    : 'No warnings from local checks'}
-                </div>
-                <div>
-                  {!review.validation
-                    ? 'Tests not run'
-                    : review.validation.status
-                      ? 'Validation failed'
-                      : 'Validation command passed'}
-                  {review.validation?.runs?.map((r, i) => (
-                    <small key={i}>
-                      {' '}
-                      · {r.program}{' '}
-                      {r.count === undefined ? '(count unknown)' : r.count + ' tests reported'}
-                    </small>
-                  ))}
-                </div>
-              </div>
-              <Report changes={review.changes} kept={review.kept} />
+              <RestoreSummary review={review} />
+              {!!review.keptPaths?.length &&
+                (review.keptPaths.length < 4 ? (
+                  <p className="kept">
+                    Keeping <code>{review.keptPaths.join(', ')}</code>
+                  </p>
+                ) : (
+                  <details>
+                    <summary>Keeping {review.keptPaths.length} files</summary>
+                    <pre>{review.keptPaths.join('\n')}</pre>
+                  </details>
+                ))}
               {review.warnings.map((msg) => (
                 <p key={msg} className="danger">
                   {msg}
@@ -1943,7 +2023,11 @@ function App() {
                   a terminal in your project. The copy has no installed dependencies. This is not a
                   security sandbox.
                 </p>
-                <button className="border" onClick={() => act('stage')}>
+                <button
+                  disabled={busy || review.stale}
+                  className="border"
+                  onClick={() => act('stage')}
+                >
                   Prepare check
                 </button>
                 {staged && (
@@ -1962,40 +2046,77 @@ function App() {
                         <pre>repick validate -- python -m unittest</pre>
                       </>
                     )}
-                    <button onClick={() => act('review')}>Refresh check</button>
+                    <p>Results update here automatically. Keep this review open.</p>
                   </>
                 )}
               </details>
-              {review.validation && (
-                <p className={review.validation.status ? 'danger' : 'Added'}>
-                  {review.validation.program} ·{' '}
-                  {review.validation.status ? 'Check failed' : 'Check passed'}
-                </p>
-              )}
               {review.changes.map((c) => (
                 <section key={c.name}>
                   <h3>
                     {!c.after ? 'Delete' : !c.before ? 'Create' : 'Update'} {c.name}
                   </h3>
                   <small>
-                    {c.before?.mode.toString(8) || 'Absent'} →{' '}
-                    {c.after?.mode.toString(8) || 'Absent'}
+                    {c.before?.mode !== c.after?.mode &&
+                      (c.before?.mode.toString(8) || 'Absent') +
+                        ' → ' +
+                        (c.after?.mode.toString(8) || 'Absent') +
+                        ' · '}
+                    {picks
+                      .filter((p) => p.name === c.name)
+                      .map((p) => p.label)
+                      .join(', ')}
                   </small>
                   <Diff text={c.diff} />
                   <details>
                     <summary>Full contents</summary>
+                    <h3>Current</h3>
                     <SourceView file={c.before} />
+                    <h3>After restore</h3>
                     <SourceView file={c.after} />
                   </details>
                 </section>
               ))}
-              <button
-                className="solid"
-                disabled={busy || !!review.validation?.status}
-                onClick={() => act('apply', { picks, stamp: review.stamp })}
-              >
-                Apply restore
-              </button>
+              <Report changes={review.changes} kept={review.kept} />
+              {review.stale && (
+                <p className="caution">
+                  The project changed. Reopen the comparison before applying this restore.
+                </p>
+              )}
+              <div className="actions planActions">
+                {review.stale ? (
+                  <button
+                    onClick={() => {
+                      const pick = picks[0]
+                      const source = versions.find((v) => v.id === pick.id)
+                      setPicks([])
+                      jump(source?.before ?? source?.id ?? versions[0]?.id ?? 0)
+                      matchingFile.current = pick.name
+                    }}
+                  >
+                    Compare again
+                  </button>
+                ) : (
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      warn('')
+                      setModal(review.mode || 'basket')
+                      setReview(undefined)
+                      stage(false)
+                    }}
+                  >
+                    <Undo2 />
+                    Edit selection
+                  </button>
+                )}
+                <button
+                  className="solid"
+                  disabled={busy || !!review.validation?.status || !!review.stale}
+                  onClick={() => act('apply', { picks, stamp: review.stamp })}
+                >
+                  Apply restore
+                </button>
+              </div>
             </>
           )}
         </Dialog>

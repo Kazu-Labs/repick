@@ -12,12 +12,18 @@ npm ci && npm run build:viewer && node plugin/cli.mjs desktop
 
 For the terminal, use `node /absolute/path/to/repick/plugin/cli.mjs` in place of `repick` below. The desktop chooser uses Finder, Windows Forms or Zenity. The dashboard runs in your browser on loopback. **Quit Repick** stops this desktop dashboard. Closing a tab alone can leave the server running.
 
-1. Review **Capture scope** and the exclusions in **Protection settings** (shield icon). Each excluded directory counts once. The panel lists up to 250 excluded entries. Use `.repickignore` for private paths. Snapshots include eligible untracked text and are plaintext by default.
+1. Open **Capture scope**. Filter **Included** by path, review potentially private files under **Check**, or search **Skipped** by path or reason. Check is a subset of included files. Skipped lists the first 250 entries and counts each directory once. Snapshots include eligible untracked text and are plaintext by default.
 2. Choose **Protect this project** to save a starting point and record whenever this project opens. **Pause** disables automatic resume.
 3. For a separate recorder, choose **Keep recording after closing → Start background recording**. This replaces dashboard recording and turns off its automatic resume. Stop with the shield menu or `repick daemon stop`. A reboot stops this process. The [desktop companion](workflows.md#desktop-menu) offers a separate login option on macOS and Windows.
 4. Connect an agent from **Protection settings**. Check the project file and command before installing. Restart the agent and verify that a small test prompt produces an interval. Disconnect from the same panel. A connected badge confirms configuration only. Agent hooks, editor saves and background recording operate independently.
 
 Hooks use the published npm adapter and require npx. The 0.10 CLI can also receive optional Claude Code or Codex `PostToolUse` events for Edit, Write and MultiEdit, or Cursor `afterFileEdit` events. Manually route those events together with start and stop events to the same installed `repick event AGENT`. Only eligible saved paths from a matching active session are accepted. A report records an observed edit, never exclusive authorship. Shared intervals start unchecked.
+
+## Keep private files out of future snapshots
+
+Use the copy icon next to a file to get a project-relative ignore rule such as `/data/customers.csv`. Paste it on a new line in the root `.repickignore`, choose **Rescan**, and confirm the path has left **Included**. For special names containing pattern characters, write the rule manually. Existing snapshots keep their contents.
+
+The dashboard checks the eligible path list again when you save a checkpoint, start recording or begin a prompt. If the list changed, review it again. Saved edits to an existing file are included. Recording continues to pick up newly eligible files automatically. Pause any active recorders before adding sensitive data. Filename and content checks can miss private data.
 
 ## Recovery plans
 
@@ -35,7 +41,17 @@ Try these in the search field, or pass one quoted question to `repick plan`.
 
 These local rules use recorded intervals, paths, extensions and dates. They cannot identify every inline style, security fix or dependency. An unknown exception or a shared interval leaves the entire suggestion unchecked. For an optional model, use `repick plan "question" -- program arguments`. Only the question and a short instruction go to the command. Check the rewritten query before choosing changes. Use trusted programs only.
 
+**Undo last change** keeps newly added files when comparing against a checkpoint. If there are only new files, choose a previous version explicitly to undo an older edit. A recorded prompt may still propose deleting files that it added.
+
+Select entire files or expand **Choose functions or lines**. **Keep all files** clears the file selection so you can opt into just the few files you want. Use **Edit selection** in the review to return to the same proposal with your choices intact. For manual picks, this opens your selected changes. If files change before you apply, use **Compare again** to discard the stale picks and start a fresh comparison.
+
 Review shows creates, updates, deletions and possible broken callers. The extra scan looks at direct JavaScript, TypeScript and Python imports, up to about eight million characters and 20 warnings. Dynamic imports and aliases may be missed. Test counts are estimates from recognizable command output. Read the actual results. [Test a copy](quickstart.md#check-a-proposed-restore) before applying. **Export recovery report → Save story card** produces an SVG with counts only.
+
+### Check the proposed changes
+
+Choose **Run checks before applying → Prepare check**. Inspect the commands first. In another terminal in the same trusted folder, run `repick validate --auto` or specify a trusted command with `repick validate -- program [arguments]`. Only eligible files are copied. Tests run with your permissions and can access the network. The review updates automatically.
+
+A failed or interrupted check blocks the exact proposal until a successful rerun. Preparing another proposal does not clear an earlier failure. When Repick recognizes a zero-test summary, it blocks the restore and omits the run from passing baselines. For commands without a recognizable count, Repick relies on the exit status. Check the runner output and test discovery settings yourself.
 
 ## Compare a GitHub pull request
 
