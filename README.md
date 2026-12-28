@@ -38,7 +38,8 @@ Open the **Repick** link in your terminal. Review **Capture scope** and exclude 
 | Goal | Command |
 | --- | --- |
 | Choose a project with the desktop folder picker | `uvx repick desktop` |
-| Run this exact Python release, including on machines with a cached copy | `uvx repick@0.10.0a1` |
+| Upgrade from an older uv cache | `uvx --refresh repick@latest` |
+| Run this exact Python release | `uvx --refresh repick@0.10.0a1` |
 | Install or upgrade in a Python 3.10+ virtual environment | `python -m pip install --upgrade --pre repick && repick` |
 | Use the npm edition with Node.js 24.11+ | `npx @kazu-labs/repick@latest` |
 
