@@ -1,10 +1,10 @@
 # Working with Repick
 
-Run commands from the same trusted project root. These examples use the [0.10 Python release](quickstart.md). Agent hooks need npm and use a pinned release. Before recording, inspect **Capture scope** in the dashboard, add private paths to `.repickignore` and save editor buffers.
+Run commands from the same trusted project root. These examples use the [0.14 Python release](quickstart.md). Agent hooks need npm and use a pinned release. Before recording, inspect **Capture scope** in the dashboard, add private paths to `.repickignore` and save editor buffers.
 
 ## Set up your agent
 
-`repick doctor` reports eligible files, possible exclusions, recognized tools, installed hook entries, background recorder state, recovery and storage. Use `--json` for scripts. Detection checks the executable search path and project directories. It cannot tell whether a client actually ran a hook.
+`repick doctor` reports eligible files, possible exclusions, recognized tools, installed hook entries, background recorder state, recovery and storage. Use `--json` for scripts. Detection checks the executable search path and project directories. An observed prompt number identifies a completed session matching the installed hooks. It cannot prove authorship.
 
 `repick init` saves a starting checkpoint. In an interactive terminal it asks before capture and offers detected hooks separately. Without a terminal it saves the checkpoint without installing hooks. Explicit flags below authorize project config edits. These use version-pinned npx commands that can contact npm. Review the files before committing. Existing unrelated JSON entries are retained, formatting can change, and invalid or linked configurations are rejected. Each update is independent.
 

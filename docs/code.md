@@ -29,7 +29,7 @@ Run `repick init --auto` to save eligible files immediately and enable resume on
 
 Run `repick verify` to check SQLite integrity, prompt baselines, readable snapshots, saved file hashes and all retained restore journals. This can take time with a large database. It does not repair data or guarantee that you captured every edit. Preserve the database if it reports damage.
 
-[The 0.10 quick start](quickstart.md) covers one-step protection, keyboard undo, moved files, natural search and updates.
+[The 0.14 quick start](quickstart.md) covers one-step protection, keyboard undo, moved files, natural search and updates.
 
 ## Recent work
 

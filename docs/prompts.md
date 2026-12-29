@@ -1,6 +1,6 @@
 # Working with coding agents
 
-[Set up Repick 0.10](quickstart.md) · [Connect an agent and trace regressions](workflows.md)
+[Set up Repick 0.14](quickstart.md) · [Connect an agent and trace regressions](workflows.md)
 
 ## Undo a prompt
 

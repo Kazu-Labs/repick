@@ -1,6 +1,6 @@
-# Recovery in the 0.14 preview
+# Recovery in Repick 0.14
 
-From this checkout, run `npm ci && npm run build:viewer && node plugin/cli.mjs desktop`. Choose a trusted folder. For CLI examples below, use an installed preview or replace `repick` with `node /absolute/path/to/repick/plugin/cli.mjs`.
+Run `uvx repick` in a trusted project or use `uvx repick desktop` to choose a folder. Replace `repick` with `uvx repick` in the examples below if you use uv. [Other installation options](quickstart.md)
 
 ## First restore
 

@@ -2,7 +2,7 @@
 
 Repick helps developers recover selected work after an experiment. It should remain useful offline without a model account.
 
-## In the 0.14 source preview
+## In 0.14 for Python and the source checkout
 
 - Local prompt receipts, checkpoint health and suggested recording settings
 - Recovery shortcuts, selective follow-ups, deleted functions and related file selection

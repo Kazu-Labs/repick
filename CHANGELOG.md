@@ -1,12 +1,12 @@
 # Changelog
 
-## 0.14 · Unreleased preview
+## 0.14.0a1 · Python
 
 - Check recording health, identify completed prompt intervals and review suggested recording limits.
 - Find deleted functions, refine a selective undo, inspect linked files and compare local Git revisions.
 - Reproduce a test failure and try smaller restores in disposable copies. Review the first repeatable pass on the dashboard or in a terminal.
 - Verify written files before marking restores complete. Offer immediate terminal undo.
-- Add agent proposals, an optional VS Code and Cursor shortcut, JetBrains file review and release signing commands.
+- Add agent proposals. The source checkout also includes an optional VS Code and Cursor shortcut, JetBrains file review and release signing commands.
 
 See [the recovery guide](docs/recovery.md) for commands and limitations.
 

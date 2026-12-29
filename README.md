@@ -39,11 +39,11 @@ Open the **Repick** link in your terminal. Review **Capture scope** and exclude 
 | --- | --- |
 | Choose a project with the desktop folder picker | `uvx repick desktop` |
 | Upgrade from an older uv cache | `uvx --refresh repick@latest` |
-| Run this exact Python release | `uvx --refresh repick@0.10.0a1` |
+| Run this exact Python release | `uvx --refresh repick@0.14.0a1` |
 | Install or upgrade in a Python 3.10+ virtual environment | `python -m pip install --upgrade --pre repick && repick` |
 | Use the npm edition with Node.js 24.11+ | `npx @kazu-labs/repick@latest` |
 
-The [Python 0.10.0a1 alpha](https://pypi.org/project/repick/0.10.0a1/) installs its own Node runtime. Use `repick` after installing with pip, or replace `repick` with `uvx repick` in the examples. No Git, account or API key is required. History is local and plaintext by default, including eligible untracked files.
+The [Python 0.14.0a1 alpha](https://pypi.org/project/repick/0.14.0a1/) installs its own Node runtime. Use `repick` after installing with pip, or replace `repick` with `uvx repick` in the examples. No Git, account or API key is required. History is local and plaintext by default, including eligible untracked files.
 
 The [npm package](https://www.npmjs.com/package/@kazu-labs/repick) and downloadable editor extension are on the 0.6 alpha. Use npm for visual web capture, automatic agent hooks and optional native parsers. The unscoped npm package belongs to a different project.
 
@@ -58,17 +58,15 @@ The [npm package](https://www.npmjs.com/package/@kazu-labs/repick) and downloada
 
 **Local alpha · MIT · Light and dark modes**
 
-### Try the 0.14 source preview
-
-From this checkout with Node.js 24.11+, run `npm ci && npm run build:viewer && node plugin/cli.mjs desktop`. The published packages above still use their previous versions.
+### New in Repick 0.14 for Python
 
 - **Ask Repick** to “undo last three prompts but keep database changes”, or choose **Deleted functions** to review a missing declaration.
-- **Stay in the terminal** with `repick restore`. Select a file or function, read the diff, confirm and undo if needed.
-- **Find a tested fix** with `repick rescue -- node --test` after recording a passing and failing run of that same command with `repick test -- node --test`. Use trusted projects only. Test copies share your permissions and environment.
+- **Stay in the terminal** with `uvx repick restore`. Select a file or function, read the diff, confirm and undo if needed.
+- **Find a tested fix** with `uvx repick rescue -- node --test` after recording a passing and failing run of that same command with `uvx repick test -- node --test`. Use trusted projects only. Test copies share your permissions and environment.
 
-[Preview guide and recovery recipes](https://github.com/Kazu-Labs/repick/blob/main/docs/recovery.md)
+[Recovery guide and examples](https://github.com/Kazu-Labs/repick/blob/main/docs/recovery.md)
 
-### New in Repick 0.10 for Python
+### Review your first change
 
 1. Open **Capture scope** to search paths, inspect skipped files and copy rules for `.repickignore`. Choose **Rescan** after updating the file.
 2. Try “undo last 2 prompts except tests”. Review the diff and the files you’re keeping. **Edit selection** returns to your file and function choices.
@@ -145,7 +143,7 @@ Use **History** to browse the timeline, **Compare** to inspect a diff and **Rest
 3. Open **Undo prompts**, select the turns to reverse, and uncheck files you want to keep. Expand **Choose functions or lines** to restore only part of a file. Repick skips conflicts and preserves later edits where it can.
 4. Review the diff. Optionally run checks on a private copy before applying. **Undo** remains available afterward.
 
-Press **⌘K** or **Ctrl+K** to search actions and local history. Try `before I changed pricing` or `last passing`. In the timeline search box, press Enter to include saved code. Choose **Make a replay or blind vote** under **Actions** (**Advanced** in 0.10) to create a GIF, an offline review or a two-option blind vote. Inspect every frame for sensitive data.
+Press **⌘K** or **Ctrl+K** to search actions and local history. Try `before I changed pricing` or `last passing`. In the timeline search box, press Enter to include saved code. Choose **Make a replay or blind vote** under **Actions** (**Advanced** in the Python edition) to create a GIF, an offline review or a two-option blind vote. Inspect every frame for sensitive data.
 
 [Examples](https://github.com/Kazu-Labs/repick/blob/main/examples/README.md) · [Prompt hooks and experiments](https://github.com/Kazu-Labs/repick/blob/main/docs/prompts.md) · [VS Code and Cursor](https://github.com/Kazu-Labs/repick/blob/main/editor/README.md) · [Roadmap](https://github.com/Kazu-Labs/repick/blob/main/ROADMAP.md)
 
@@ -198,7 +196,7 @@ npx @kazu-labs/repick@latest checkpoint "Before refactor"
 npx @kazu-labs/repick@latest diff 1
 ```
 
-The optional **MCP server** supports listing versions, creating checkpoints and reading diffs. The Python release also lets agents search history, inspect test failures and preview a restore. Applying changes requires review in the dashboard. [Set up MCP, agent hooks or terminal-only recording](https://github.com/Kazu-Labs/repick/blob/main/docs/code.md#coding-agents).
+The optional **MCP server** supports listing versions, creating checkpoints and reading diffs. The Python release also lets agents search history, inspect test failures and preview a restore. Use `repick_plan` for a proposed undo and review changes in the dashboard or terminal. MCP cannot apply a restore. [Set up MCP, agent hooks or terminal-only recording](https://github.com/Kazu-Labs/repick/blob/main/docs/code.md#coding-agents).
 
 ## Visual history
 

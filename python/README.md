@@ -12,7 +12,7 @@ With [uv](https://docs.astral.sh/uv/), run one command from a trusted project fo
 uvx repick
 ```
 
-Open the local link in your terminal. For a folder picker, use `uvx repick desktop`. To select this exact release, use `uvx repick@0.14.0a1`. Press **Ctrl+C** to stop the dashboard.
+Open the local link in your terminal. For a folder picker, use `uvx repick desktop`. To upgrade an older cached install, run `uvx --refresh repick@latest`. For this exact version, run `uvx --refresh repick@0.14.0a1`. Press **Ctrl+C** to stop the dashboard.
 
 For a persistent install in a Python 3.10+ virtual environment, run the following.
 
@@ -64,7 +64,9 @@ repick checkpoint "Before checkout changes"
 repick list
 ```
 
-After editing a file, run `repick diff 1` with the checkpoint number from your list.
+After editing a file, run `repick diff 1` with the checkpoint number from your list. Run `repick restore` to choose a checkpoint, select a file or function and read the diff before confirming. Use `repick restore undo` to reverse a restore.
+
+To investigate a regression, record a passing and failing run with the same command, such as `repick test -- python -m unittest`. Run `repick rescue -- python -m unittest` to try smaller changes in temporary copies. Use trusted tests only. They run with your permissions and environment. Review a proposal that passes twice with `repick restore verified`.
 
 ## Remember this project
 

@@ -1,8 +1,8 @@
-# Repick 0.10 for Python
+# Repick 0.14 for Python
 
-Working from a source checkout? See [the 0.14 preview](recovery.md) for the new search, terminal, editor and test workflows.
+See [the recovery guide](recovery.md) for the new search, terminal, editor and test workflows.
 
-Run `uvx repick@0.10.0a1` in your project or `uvx repick@0.10.0a1 desktop` for the folder picker. Follow the [quick start](quickstart.md) for pip and upgrade instructions.
+Run `uvx repick@0.14.0a1` in your project or `uvx repick@0.14.0a1 desktop` for the folder picker. Follow the [quick start](quickstart.md) for pip and upgrade instructions.
 
 ## Start from source
 
@@ -17,9 +17,9 @@ For the terminal, use `node /absolute/path/to/repick/plugin/cli.mjs` in place of
 1. Open **Capture scope**. Filter **Included** by path, review potentially private files under **Check**, or search **Skipped** by path or reason. Check is a subset of included files. Skipped lists the first 250 entries and counts each directory once. Snapshots include eligible untracked text and are plaintext by default.
 2. Choose **Protect this project** to save a starting point and record whenever this project opens. **Pause** disables automatic resume.
 3. For a separate recorder, choose **Keep recording after closing → Start background recording**. This replaces dashboard recording and turns off its automatic resume. Stop with the shield menu or `repick daemon stop`. A reboot stops this process. The [desktop companion](workflows.md#desktop-menu) offers a separate login option on macOS and Windows.
-4. Connect an agent from **Protection settings**. Check the project file and command before installing. Restart the agent and verify that a small test prompt produces an interval. Disconnect from the same panel. A connected badge confirms configuration only. Agent hooks, editor saves and background recording operate independently.
+4. Connect an agent from **Protection settings**. Check the project file and command before installing. Restart the agent and verify that a small test prompt produces an interval. Disconnect from the same panel. Connected confirms configuration. Select **Check again** and look for an observed prompt number after a complete prompt. Agent hooks, editor saves and background recording operate independently.
 
-Hooks use the published npm adapter and require npx. The 0.10 CLI can also receive optional Claude Code or Codex `PostToolUse` events for Edit, Write and MultiEdit, or Cursor `afterFileEdit` events. Manually route those events together with start and stop events to the same installed `repick event AGENT`. Only eligible saved paths from a matching active session are accepted. A report records an observed edit, never exclusive authorship. Shared intervals start unchecked.
+Hooks use the published npm adapter and require npx. The 0.14 CLI can also receive optional Claude Code or Codex `PostToolUse` events for Edit, Write and MultiEdit, or Cursor `afterFileEdit` events. Manually route those events together with start and stop events to the same installed `repick event AGENT`. Only eligible saved paths from a matching active session are accepted. A report records an observed edit, never exclusive authorship. Shared intervals start unchecked.
 
 ## Keep private files out of future snapshots
 
