@@ -3,6 +3,9 @@ import { ShieldCheck, ChevronRight, ArrowUpCircle, RefreshCw } from 'lucide-reac
 import type { Client } from './Studio'
 
 type Profile = {
+  recommended: { keep: number; interval: number }
+  checkpoint?: { id: number; created: number }
+  unsaved: number
   agents: { detected: boolean; agent: string; connected: boolean }[]
   git: boolean
   editor?: string
@@ -165,6 +168,7 @@ export function Updates({
 }
 
 type Integration = {
+  verified: number | null
   agent: string
   file: string
   command: string
@@ -199,15 +203,25 @@ export function Protection({
   busy: boolean
   scope: () => void
 }) {
+  const [refresh, recheck] = useState(0)
   const [info, set] = useState<ProtectionInfo>()
   const [error, warn] = useState('')
   const [agent, choose] = useState<Integration>()
   const [confirm, ask] = useState(false)
   useEffect(() => {
+    let active = true
+    warn('')
     api<ProtectionInfo>('protection')
-      .then(set)
-      .catch((e) => warn(e.message))
-  }, [api])
+      .then((p) => {
+        if (active) set(p)
+      })
+      .catch((e) => {
+        if (active) warn(e.message)
+      })
+    return () => {
+      active = false
+    }
+  }, [api, refresh])
   if (!info) return <p>{error || 'Checking your project…'}</p>
   if (agent)
     return (
@@ -269,6 +283,16 @@ export function Protection({
           ? Math.ceil(info.storage / 1024) + ' KiB'
           : (info.storage / 1048576).toFixed(1) + ' MiB'}
       </small>
+      <p>
+        {info.checkpoint
+          ? 'Checkpoint #' +
+            info.checkpoint.id +
+            ' · ' +
+            new Date(info.checkpoint.created).toLocaleString()
+          : 'No checkpoint yet'}{' '}
+        · {info.unsaved ? info.unsaved + ' paths differ' : 'Up to date'}
+      </p>
+      {error && <p role="alert">{error}</p>}
       {info.lastError && !background && (
         <p className="danger">Last recorder error · {info.lastError}</p>
       )}
@@ -336,8 +360,21 @@ export function Protection({
           )}
         </>
       )}
+      <details>
+        <summary>Suggested recording settings</summary>
+        <p>
+          For {info.files} eligible files, try recording every {info.recommended.interval} seconds
+          and keeping {info.recommended.keep} automatic versions. Adjust these in Settings.
+        </p>
+        {!!info.review.length && (
+          <p>Review these paths for private data before recording. {info.review.join(', ')}</p>
+        )}
+      </details>
       <h3>Agent hooks</h3>
-      <p>Mark each prompt’s start and finish. Hooks work independently of recording.</p>
+      <p>
+        Mark each prompt’s start and finish. Restart the agent after connecting, finish one prompt,
+        then check again.
+      </p>
       {info.agents.map((a) => (
         <button
           className="option"
@@ -351,7 +388,9 @@ export function Protection({
           <small>
             {a.error ||
               (a.connected
-                ? 'Connected'
+                ? a.verified
+                  ? 'Connected · Observed #' + a.verified
+                  : 'Connected · Waiting for prompt'
                 : a.partial
                   ? 'Repair hooks'
                   : a.detected
@@ -361,6 +400,10 @@ export function Protection({
           <ChevronRight />
         </button>
       ))}
+      <button className="border" disabled={busy} onClick={() => recheck((n) => n + 1)}>
+        <RefreshCw />
+        Check again
+      </button>
     </div>
   )
 }

@@ -154,6 +154,76 @@ export function find(h, query) {
     .replace(/\s+/g, ' ')
   if (!q || q.length > 240) throw Error('Enter a search up to 240 characters.')
   const all = h.list()
+  if (
+    /^(?:restore|recover|bring back) (?:the |a )?(?:function|method) (?:i (?:accidentally )?)?deleted$/.test(
+      q,
+    )
+  ) {
+    const results = []
+    let checked = 0,
+      part
+    const live = h.current()
+    const seen = new Set()
+    for (const v of all.slice(0, 30)) {
+      for (const [name, [hash]] of h.version(v.id).files) {
+        const key = name + '\0' + hash
+        if (!live.files.has(name) || hash === live.files.get(name)[0] || seen.has(key)) continue
+        seen.add(key)
+        if (++checked > 20)
+          return {
+            results,
+            limited: true,
+            explanation: 'Search by function name to narrow the results.',
+          }
+        const { stamp, choices } = h.compare(v.id, 0, name)
+        for (const c of choices.filter((c) => c.deleted)) {
+          results.push({ id: v.id, label: v.label, match: name })
+          part = { id: v.id, name, stamp, key: c.key, label: c.label }
+        }
+      }
+      if (results.length)
+        return {
+          results,
+          limited: false,
+          ...(results.length === 1
+            ? { part }
+            : {
+                explanation:
+                  'Several functions were deleted. Search by name or open this checkpoint.',
+              }),
+        }
+    }
+    return {
+      results,
+      limited: all.length > 30,
+      explanation: 'No isolated deletion found. Try a function name or recover a file.',
+    }
+  }
+  const stopped = q.match(/^(?:find |show me )?when (.+?) stopped working$/)
+  if (stopped) {
+    const broken = failure(all)
+    if (broken) {
+      const base = broken.regression.passing
+      const path = describe(h.version(base).files, h.version(broken.id).files).paths.find((p) =>
+        p.toLowerCase().includes(stopped[1]),
+      )
+      if (path)
+        return {
+          results: all
+            .filter((v) => [base, broken.id].includes(v.id))
+            .map(({ id, label }) => ({ id, label, match: path })),
+          recovery: broken.id,
+          limited: false,
+          explanation:
+            path + ' changed between passing and failing checks. Compare both runs to investigate.',
+        }
+    }
+    return {
+      ...find(h, 'last passing ' + stopped[1]),
+      explanation:
+        'No matching regression in the latest failing run. Showing the last matching pass, if available.',
+    }
+  }
   const proposal = plannedUndo(q, all) || restoreIntent(q, h, all)
   if (proposal) return proposal
   if (/^(?:show me )?what changed (?:while i was away|since (?:my )?last visit)$/.test(q)) {

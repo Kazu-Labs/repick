@@ -132,7 +132,7 @@ type Proposal = {
   notices?: string[]
   keptPaths?: string[]
   origins?: { id: number; agent: string; label: string; shared?: boolean }[]
-  picks: (Pick & { parts: Part[]; reported?: string[] })[]
+  picks: (Pick & { parts: Part[]; related?: string[]; reported?: string[] })[]
   conflicts: { name: string; message: string }[]
 }
 export function Studio({
@@ -397,7 +397,7 @@ export function Studio({
           act('preferences', options)
         }}
       >
-        <Health api={api} />
+        <Health api={api} suggest={(suggestion) => set({ ...options, ...suggestion })} />
         <p>
           Limits apply to this project. Older automatic versions expire first on the next capture.
           Named checkpoints and prompt pairs are retained.
@@ -599,6 +599,7 @@ export function Studio({
         {proposal.picks.map((p) => {
           const selected = partial.get(p.name) || []
           const enabled = !exclude.includes(p.name)
+          const related = p.related?.filter((n) => !selectedPaths.has(n)) || []
           function update(next?: Part[]) {
             const m = new Map(partial)
             if (next) m.set(p.name, next)
@@ -632,6 +633,22 @@ export function Studio({
                         : 'Keep'}
                 </small>
               </label>
+              {selectedPaths.has(p.name) && !!related.length && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    skip(exclude.filter((n) => !related.includes(n)))
+                    selectParts(
+                      (old) =>
+                        new Map(
+                          [...old].filter(([n, parts]) => !related.includes(n) || parts.length),
+                        ),
+                    )
+                  }}
+                >
+                  Include linked files · {related.join(', ')}
+                </button>
+              )}
               {!!p.parts.length && enabled && (
                 <details>
                   <summary>Choose functions or lines</summary>
@@ -785,8 +802,10 @@ export function Studio({
   )
 }
 
-function Health({ api }: { api: Client }) {
+type Suggested = { keep: number; interval: number }
+function Health({ api, suggest }: { api: Client; suggest: (value: Suggested) => void }) {
   const [health, show] = useState<{
+    recommended: Suggested
     storage: number
     encrypted: boolean
     versions: number
@@ -829,6 +848,10 @@ function Health({ api }: { api: Client }) {
               : 'Stored locally as plain text.'}
           </p>
           {!!agents?.length && <p>{agents.join(' · ')}</p>}
+          <button type="button" className="border" onClick={() => suggest(health.recommended)}>
+            Use suggested limits · {health.recommended.keep} versions, {health.recommended.interval}
+            s
+          </button>
         </>
       )}
       <button className="border" type="button" disabled={busy} onClick={verify}>

@@ -217,6 +217,7 @@ test('CLI checkpoints, commands, API response, screenshots and stdio MCP work wi
     ['tools/call', { name: 'repick_find', arguments: { query: 'main.rs today' } }],
     ['tools/call', { name: 'repick_preview', arguments: { id: 1, file: 'main.rs' } }],
     ['tools/call', { name: 'repick_recovery' }],
+    ['tools/call', { name: 'repick_plan', arguments: { query: 'undo last prompt' } }],
   ]
   const messages = requests
     .map(([method, params], id) => JSON.stringify({ jsonrpc: '2.0', id, method, params }))
@@ -233,12 +234,14 @@ test('CLI checkpoints, commands, API response, screenshots and stdio MCP work wi
     'repick_diff',
     'repick_find',
     'repick_list',
+    'repick_plan',
     'repick_preview',
     'repick_recovery',
   ])
   assert.equal(JSON.parse(replies[5].content[0].text).results.length, 5)
   assert.match(replies[6].content[0].text, /-.*println/)
   assert.match(replies[7].content[0].text, /No matching/)
+  assert.match(replies[8].content[0].text, /matching recorded prompts/)
   assert.equal(h.list()[0].label, 'Agent')
   assert.match(replies[3].content[0].text, /println/)
   assert.ok(replies[4].isError)

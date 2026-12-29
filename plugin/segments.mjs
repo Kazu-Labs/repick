@@ -71,10 +71,13 @@ function symbols(name, text) {
   readSymbols(name, text, add)
   return found
 }
-function parts(name, current, saved) {
+function parts(name, current, saved, deleted) {
   const a = symbols(name, current),
     b = symbols(name, saved),
     result = []
+  for (const [label, n] of b) {
+    if (n && !a.has(label)) deleted.set(n.text.trim(), label)
+  }
   for (const [key, n] of a) {
     const old = b.get(key)
     if (n && old && old.text !== n.text)
@@ -85,9 +88,10 @@ function parts(name, current, saved) {
 // Coordinates always refer to the current file, even when mixing several checkpoints.
 export function segments(name, current, saved) {
   if (!current || !saved || current.text === saved.text) return []
-  const result = []
+  const result = [],
+    deleted = new Map()
   try {
-    result.push(...parts(name, current.text, saved.text))
+    result.push(...parts(name, current.text, saved.text, deleted))
   } catch {
     /* incomplete syntax still has line edits */
   }
@@ -113,6 +117,14 @@ export function segments(name, current, saved) {
   const seen = new Set()
   return result
     .filter((e) => {
+      // Only label pure insertions containing a single complete missing declaration.
+      if (e.start === e.end && e.value) {
+        const label = deleted.get(e.value.trim().replace(/^export (?:default )?/, ''))
+        if (label) {
+          e.label = label
+          e.deleted = true
+        }
+      }
       const pos = e.start + ':' + e.end
       if (seen.has(pos)) return false
       seen.add(pos)

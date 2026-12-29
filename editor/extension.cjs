@@ -22,6 +22,31 @@ function activate(context) {
   context.subscriptions.push(
     workspace.onDidCloseTextDocument((doc) => previews.delete(doc.uri.toString())),
   )
+  if (vscode.languages?.registerCodeLensProvider) {
+    context.subscriptions.push(
+      vscode.languages.registerCodeLensProvider(
+        { scheme: 'file' },
+        {
+          provideCodeLenses(doc) {
+            if (
+              doc.isDirty ||
+              !workspace.isTrusted ||
+              !workspace.getWorkspaceFolder(doc.uri) ||
+              !workspace.getConfiguration('repick').get('inlineHistory', false)
+            )
+              return []
+            return [
+              new vscode.CodeLens(new vscode.Range(0, 0, 0, 0), {
+                title: 'Repick · File history and restore',
+                command: 'repick.restore',
+                arguments: [doc.uri],
+              }),
+            ]
+          },
+        },
+      ),
+    )
+  }
   // Keep opt-in in local extension state, never in a checked-in project setting.
   const key = (dir) => 'repick.recordSaves.' + dir
   const recording = (dir) => context.workspaceState.get(key(dir), false)

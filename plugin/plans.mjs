@@ -1,5 +1,9 @@
 // These rules only select recorded intervals and paths. No query can apply a change.
 const aliases = [
+  [
+    /^(?:database|db)(?: changes?)?$/,
+    /(?:^|\/)(?:db|database|migrations?|prisma|schemas?)(?:\/|\.)|\.(?:sql|prisma)$/i,
+  ],
   [/^(?:css|styles?|styling|stylesheets?)$/, /\.(?:css|scss|sass|less|styl)$/i],
   [/^(?:(?:database|db) )?migrations?$/, /(?:^|\/)migrations?(?:\/|\.)|\.sql$/i],
   [/^(?:unit )?tests?$/, /(?:^|\/)(?:tests?\/|__tests__\/|test_)|(?:[._](?:test|spec))\./i],
@@ -49,7 +53,13 @@ export function exceptions(picks, phrase) {
 }
 export function plannedUndo(q, versions) {
   const parts = q.match(/^undo (.+?) (?:except|but keep|without changing) (.+)$/)
-  const scope = parts?.[1] || q.slice(5)
+  const scope = (parts?.[1] || q.slice(5)).replace(
+    /^(the )?last (one|two|three|four|five|six|seven|eight|nine|ten) /,
+    (_, prefix, word) =>
+      'last ' +
+      'zero one two three four five six seven eight nine ten'.split(' ').indexOf(word) +
+      ' ',
+  )
   if (!q.startsWith('undo ')) return
   const all = scope.match(
     /^(?:everything|all changes) (?:by |from )?(claude(?: code)?|cursor|codex|gemini)(?: (?:changed|made|did))?$/,
@@ -121,10 +131,17 @@ export function explain(plan, versions, keep) {
 // Scope a historical comparison to recorded filenames. Never infer which
 // individual inline changes are safe to revert from natural language alone.
 export function restoreIntent(q, h, versions) {
-  const match = q.match(
-    /^(?:bring back|restore) (?:the )?(?:(yesterday['’]s|previous) )?(.+?) (?:but keep|without reverting|except) (.+)$/,
+  const match = q
+    .replace(/^(bring back|restore) (?:the )?(.+?) from yesterday$/, "$1 yesterday's $2")
+    .match(
+      /^(?:bring back|restore) (?:the )?(?:(yesterday['’]s|previous) )?(.+?)(?: (?:but keep|without reverting|except) (.+))?$/,
+    )
+  if (
+    !match ||
+    (!match[3] && !match[1]?.startsWith('yesterday')) ||
+    / (function|method)$/.test(match[2])
   )
-  if (!match) return
+    return
   const term = match[2]
     .replace(/ (?:behavior|experience|page|files?)$/, '')
     .replace(/^my /, '')
@@ -148,7 +165,7 @@ export function restoreIntent(q, h, versions) {
       return {
         results: [{ id: v.id, label: v.label }],
         limited: false,
-        restore: { id: v.id, term, keep: match[3] },
+        restore: { id: v.id, term, keep: match[3] || '' },
       }
   }
   return {

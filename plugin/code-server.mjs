@@ -1,3 +1,4 @@
+import { recommended } from './rescue.mjs'
 import { explain } from './plans.mjs'
 import { installed, updates, detectChecks } from './assist.mjs'
 import { recentWork } from './sessions.mjs'
@@ -115,6 +116,7 @@ export async function dashboard(
       versions,
       auto: h.setting('autoResume') === true,
       failure: failure(versions),
+      rescued: h.setting('rescue')?.id,
       recovery: h.recovery(),
       redo: h.redoInfo(),
       sessions: sessions(versions),
@@ -253,6 +255,8 @@ export async function dashboard(
         return diagnose(h)
       case 'verify':
         return h.verify()
+      case 'verified':
+        return recommended(h, data.id)
       case 'recovery':
         return recoveryPlan(h, data.id)
       case 'find':

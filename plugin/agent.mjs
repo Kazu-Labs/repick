@@ -1,3 +1,4 @@
+import { exceptions } from './plans.mjs'
 import { noTests, testCount } from './checks.mjs'
 import { rephrase } from './assist.mjs'
 import { failure, recoveryPlan, trace, find, testInfo, summarize, race } from './insights.mjs'
@@ -21,6 +22,13 @@ function diff(h, id, file) {
   return changes.map((f) => f.status + ' ' + f.name).join('\n') || 'No changes.'
 }
 const tools = [
+  {
+    name: 'repick_plan',
+    description:
+      'Propose a selective undo by search query. Returns path names, exceptions and warnings only. Never applies changes.',
+    properties: { query: { type: 'string', minLength: 1, maxLength: 240 } },
+    required: ['query'],
+  },
   {
     name: 'repick_find',
     description:
@@ -65,6 +73,38 @@ const tools = [
   },
 ]
 function tool(h, name, args) {
+  if (name === 'repick_plan' && typeof args.query === 'string') {
+    const result = find(h, args.query)
+    const { undo, restore, recovery, part } = result
+    const plan = undo
+      ? h.suggest(undo.ids || [undo.id])
+      : restore
+        ? h.suggest(null, restore.id, (n) => n.toLowerCase().includes(restore.term))
+        : recovery
+          ? recoveryPlan(h, recovery)
+          : part
+            ? { picks: [part], conflicts: [] }
+            : null
+    if (!plan)
+      return JSON.stringify({
+        message: result.explanation || 'Choose a version and path with repick_find.',
+      })
+    const { keptPaths = [], unknown = [] } = exceptions(
+      plan.picks,
+      undo?.keepStyles ? 'styles' : undo?.keep || restore?.keep,
+    )
+    const proposed = plan.picks.filter((p) => !keptPaths.includes(p.name))
+    if (proposed.length > 100) throw Error('Narrow the request to 100 or fewer changes.')
+    const warnings = proposed.length ? h.review(proposed).warnings : []
+    return JSON.stringify({
+      files: proposed.map(({ id, name, label }) => ({ id, name, label })),
+      keptPaths,
+      unknown,
+      warnings,
+      conflicts: plan.conflicts,
+      notices: plan.notices,
+    })
+  }
   if (name === 'repick_find' && typeof args.query === 'string')
     return JSON.stringify(find(h, args.query))
   if (name === 'repick_recovery') {
@@ -260,6 +300,7 @@ function image(file) {
   return { image: 'data:image/' + mime + ';base64,' + bytes.toString('base64') }
 }
 export async function command(h, cmd, args) {
+  if (cmd === 'editor') return (await import('./editor.mjs')).editor(h, args)
   if (cmd === 'verify') {
     const check = h.verify()
     return console.log(
@@ -327,6 +368,10 @@ export async function command(h, cmd, args) {
       console.error('Saved prompt #' + h.end(session, status, { before }))
     }
     return
+  }
+  if (cmd === 'rescue' || cmd === 'restore') {
+    const { rescue, terminal } = await import('./rescue.mjs')
+    return cmd === 'rescue' ? rescue(h, args, execute) : terminal(h, args)
   }
   if (cmd === 'validate') return validate(h, execute, args)
   if (cmd === 'projects')

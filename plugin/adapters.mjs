@@ -183,7 +183,7 @@ export function warnings(changes, files) {
 
 // Inspect consumers of deleted files and removed declarations, including unedited
 // consumers. This is a bounded static hint, not a type checker or a test result.
-export function consumers(changes, rows) {
+export function consumers(changes, rows, related) {
   const changed = new Map(changes.map((c) => [c.name, c.after]))
   const targets = new Map()
   const names = (text) =>
@@ -198,7 +198,7 @@ export function consumers(changes, rows) {
     if (!before || !/\.(?:[cm]?[jt]sx?|py)$/.test(name)) continue
     const next = names(after?.text || '')
     const lost = [...names(before.text)].filter((n) => !next.has(n))
-    if (after && !lost.length) continue
+    if (!related && after && !lost.length) continue
     for (const key of [
       name,
       name.replace(/\.[^.]+$/, ''),
@@ -210,6 +210,7 @@ export function consumers(changes, rows) {
   if (!targets.size) return []
   let size = 0
   for (const file of new Set([...rows.keys(), ...changed.keys()])) {
+    if (related && !changed.has(file)) continue
     if (!/\.(?:[cm]?[jt]sx?|py)$/.test(file)) continue
     const text = (changed.has(file) ? changed.get(file) : rows.get(file))?.text
     if (!text) continue
@@ -234,6 +235,10 @@ export function consumers(changes, rows) {
         : posix.join(base, spec)
       const target = targets.get(path) || targets.get(path.replace(/\.m?js$/, ''))
       if (!target || target.name === file) continue
+      if (related) {
+        related(file, target.name)
+        continue
+      }
       const used = new Set(m[py ? 2 : 1].match(/[\w$]+/g))
       const missing = target.lost.filter((n) => used.has(n)).slice(0, 5)
       if (target.removed || missing.length)

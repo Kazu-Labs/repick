@@ -58,9 +58,11 @@ export function environment(root, rows) {
       ? 'Cursor'
       : process.env.VSCODE_PID || terminal === 'vscode'
         ? 'VS Code'
-        : process.env.ZED_TERM
-          ? 'Zed'
-          : undefined
+        : process.env.TERMINAL_EMULATOR?.includes('JetBrains')
+          ? 'JetBrains'
+          : process.env.ZED_TERM
+            ? 'Zed'
+            : undefined
   return { git, editor, checks: detectChecks(rows) }
 }
 

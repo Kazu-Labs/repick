@@ -373,6 +373,22 @@ function baseOverlay(h) {
   const snapshot = h.current()
   return { ...snapshot, rows: new Map(snapshot.rows) }
 }
+export function compareRef(h, ref) {
+  if (!ref || ref.length > 256 || ref.startsWith('-') || /[\s:\x00-\x1f]/.test(ref))
+    throw Error('Choose a local branch, tag or commit.')
+  let oid
+  try {
+    oid = git(h, ['rev-parse', '--verify', '--end-of-options', ref + '^{commit}'])
+      .toString()
+      .trim()
+  } catch {
+    throw Error('Unknown Git revision. Fetch the branch first.')
+  }
+  if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(oid)) throw Error('Invalid Git revision.')
+  const snapshot = baseOverlay(h)
+  overlay(h, snapshot, oid)
+  return saveOverlay(h, snapshot, oid.slice(0, 8) + ' · ' + ref, { oid })
+}
 export function importCommit(h, oid) {
   const commit = oid === 'index' ? { label: 'Staged files' } : commits(h).find((c) => c.oid === oid)
   if (!commit) throw Error('Choose a recent commit.')

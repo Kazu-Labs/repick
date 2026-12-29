@@ -1,5 +1,7 @@
 # Repick 0.10 for Python
 
+Working from a source checkout? See [the 0.14 preview](recovery.md) for the new search, terminal, editor and test workflows.
+
 Run `uvx repick@0.10.0a1` in your project or `uvx repick@0.10.0a1 desktop` for the folder picker. Follow the [quick start](quickstart.md) for pip and upgrade instructions.
 
 ## Start from source
@@ -72,6 +74,6 @@ The desktop build requires curl, tar, zip, unzip and dpkg-deb for Linux targets.
 
 - Linux users can install the appropriate Debian package via the software center and select Repick from Applications. It also installs `/usr/bin/repick`.
 - macOS archives contain Repick.app. Windows archives include Repick.cmd and repick-cli.cmd. The manual **Build desktop and JetBrains previews** workflow also builds macOS packages and an Inno Setup installer. Unsigned builds may be blocked by the operating system. Use the source checkout for development.
-- Install the JetBrains plugin ZIP through **Settings → Plugins → Install Plugin from Disk**. Use **Tools → Repick** and select the absolute installed 0.10 CLI executable on first use. The plugin launches the local dashboard for history, quick undo or file recovery. Use a Python virtual environment's repick executable or the Debian command. It does not download a runtime or run project scripts on startup.
+- Install the JetBrains plugin ZIP through **Settings → Plugins → Install Plugin from Disk**. Use **Tools → Repick** and select the absolute installed CLI executable matching your plugin version on first use. The plugin launches the local dashboard for history, quick undo or file recovery. Use a Python virtual environment's repick executable or the Debian command. It does not download a runtime or run project scripts on startup.
 
 Run `npm run stress -- 100` to exercise two recorders, retained history, edits during review and undo in a temporary project. Use `npm run benchmark -- 5000` for the scan limit. Review these builds on native systems before signing or publishing.

@@ -13,6 +13,7 @@ import {
 import { resolve, delimiter, dirname } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { createInterface } from 'node:readline/promises'
+import { describe } from './timeline.mjs'
 import { environment } from './assist.mjs'
 import { storage, digest } from './worktree.mjs'
 import { service } from './workspaces.mjs'
@@ -109,11 +110,23 @@ export function configureAgent(h, { agent, revision, remove }) {
     throw Error('Hook settings changed. Reopen protection settings.')
   if (h.activity()) throw Error('Finish the open prompt before changing hooks.')
   target.update(remove)
+  h.set(
+    'connected/' + agent,
+    remove ? null : { revision: config(h.root, agent).revision, after: h.list()[0]?.id || 0 },
+  )
 }
 export const needsReview = (n) =>
   /(^|\/)(?:data|private|backups?|exports?|dumps?)(\/|$)|\.(?:csv|sql|ndjson)$/i.test(n)
 export function diagnose(h, snapshot = h.current()) {
   const names = [...snapshot.files.keys()]
+  const versions = h.list()
+  const last = versions.find((v) => !['git', 'experiment', 'import'].includes(v.kind))
+  const unsaved = last
+    ? describe(h.version(last.id).files, snapshot.files).paths.length
+    : names.length
+  const settings = h.settings()
+  const bulky = snapshot.bytes > 10 * 1024 * 1024 || names.length >= 2000
+  const recommended = bulky ? { keep: 100, interval: 10 } : { keep: 300, interval: 2 }
   const agents = Object.keys(specs).map((agent) => {
     const detected =
       existsSync(resolve(h.root, dirname(specs[agent][0]))) ||
@@ -124,7 +137,34 @@ export function diagnose(h, snapshot = h.current()) {
         )
     try {
       const { file, connected, partial, revision, command } = config(h.root, agent)
-      return { agent, file, detected, connected, partial, revision, command }
+      const installed = h.setting('connected/' + agent)
+      // The published adapter records a hashed session and paired interval.
+      // A reconfiguration or a shared/interrupted interval cannot verify a connection.
+      const modified = connected ? statSync(resolve(h.root, file)).mtimeMs : 0
+      const verified =
+        connected &&
+        versions.find(
+          (v) =>
+            (installed?.revision === revision
+              ? v.before > installed.after
+              : v.created >= modified && v.before != null) &&
+            v.exit == null &&
+            v.kind === 'prompt' &&
+            v.agent === agent &&
+            !v.shared &&
+            !v.interrupted &&
+            new RegExp('^' + agent + '-[a-f0-9]{12}$').test(v.session),
+        )
+      return {
+        agent,
+        file,
+        detected,
+        connected,
+        partial,
+        revision,
+        command,
+        verified: verified?.id ?? null,
+      }
     } catch (e) {
       return { agent, detected, error: e.message }
     }
@@ -143,9 +183,12 @@ export function diagnose(h, snapshot = h.current()) {
     auto: h.setting('autoResume') === true,
     active: h.activity()?.title,
     recovery: h.recovery()?.state,
-    versions: h.list().length,
+    versions: versions.length,
+    checkpoint: last && { id: last.id, created: last.created },
+    unsaved,
+    recommended,
     storage: statSync(storage(h.root)).size,
-    settings: h.settings(),
+    settings,
     encrypted: h.encrypted,
     lastError: h.setting('daemonError'),
     agents,
@@ -196,6 +239,27 @@ export async function setup(h, cmd, args) {
     console.log(
       'Recovery: ' + (d.recovery || 'no pending changes') + ' · Prompt: ' + (d.active || 'none'),
     )
+  if (cmd === 'doctor') {
+    console.log(
+      (d.checkpoint
+        ? 'Last checkpoint #' +
+          d.checkpoint.id +
+          ' · ' +
+          new Date(d.checkpoint.created).toLocaleString()
+        : 'No checkpoint yet') +
+        ' · ' +
+        d.unsaved +
+        ' unsaved paths',
+    )
+    console.log(
+      'Suggested recording · every ' +
+        d.recommended.interval +
+        's · keep ' +
+        d.recommended.keep +
+        ' automatic versions',
+    )
+    if (d.review.length) console.log('Review before recording · ' + d.review.join(', '))
+  }
   if (d.lastError) console.log('Last recorder error: ' + d.lastError)
   for (const a of d.agents.filter((a) => cmd === 'doctor' || a.detected || a.error))
     console.log(
@@ -203,7 +267,8 @@ export async function setup(h, cmd, args) {
         ' · ' +
         (a.error ||
           (a.connected
-            ? 'hooks installed'
+            ? 'hooks installed · ' +
+              (a.verified ? 'observed prompt #' + a.verified : 'waiting for first complete prompt')
             : a.partial
               ? 'incomplete hooks'
               : a.detected
@@ -252,7 +317,7 @@ export async function setup(h, cmd, args) {
       input.close()
     }
   }
-  const configs = [...new Set(agents)].map((agent) => config(h.root, agent))
+  const configs = [...new Set(agents)].map((agent) => ({ agent, ...config(h.root, agent) }))
   if (!remove) {
     if (!d.files) throw Error('No eligible files. Run init from a project folder.')
     console.log('Saved starting point #' + h.save('Starting point'))
@@ -264,7 +329,7 @@ export async function setup(h, cmd, args) {
     }
   }
   for (const c of configs) {
-    c.update(remove)
+    configureAgent(h, { agent: c.agent, revision: c.revision, remove: !!remove })
     console.log((remove ? 'Removed Repick hooks from ' : 'Configured ') + c.file)
   }
   if (!remove) console.log('Open history by running the same command without init or its options.')

@@ -74,6 +74,7 @@ export function journal({ query, locked, root, open, seal }) {
           replaceFile(root, c.name, c.from, c.to)
           written.push(c)
         }
+        for (const c of written) check(root, c.name, c.to)
       } catch (e) {
         for (const c of written.reverse()) {
           try {

@@ -18,6 +18,7 @@ Start here
   repick recover       Find missing files in local history and Git
   repick recover PATH  Review copies of one file, e.g. repick recover src/cart.py
   repick status        Inspect an unfinished prompt and its changed files
+  repick restore       Review and restore in the terminal
   repick quick         Preview undo for the latest saved change
   repick updates       Check for a new release
   repick list          Find the saved checkpoint number
@@ -35,6 +36,8 @@ Other commands
   undo [count]                      Review reversing the last 1–10 prompts
   find "question" -- program        Rephrase a search with your optional model
   find "when auth worked"           Search labels, code and passing tests
+  compare <ref>                     Compare a branch, tag or commit without checkout
+  rescue -- cmd [args]              Search for a passing restore in disposable copies
   trace -- cmd [args]               Retest the last passing baseline and subsequent prompts
   race "task" --agent JSON ...      Run agents in separate copies, optionally --test JSON
   summarize id [-- program ...]     Explain a change, optionally with a local model
@@ -117,6 +120,10 @@ async function main() {
       'passing',
       'fork',
       'collect',
+      'restore',
+      'rescue',
+      'compare',
+      'editor',
       'validate',
       'projects',
       'open',
@@ -140,6 +147,13 @@ async function main() {
     let h = history(
       cmd === 'mcp' ? rest[0] : cmd === 'menu' && rest[0] === '--at-login' ? rest[1] : undefined,
     )
+    if (cmd === 'compare') {
+      if (rest.length !== 1) throw Error('Use repick compare <ref>.')
+      const { compareRef } = await import('./workspaces.mjs')
+      const compareId = compareRef(h, rest[0])
+      return (await import('./code-server.mjs')).dashboard(h, { compareId })
+    }
+    if (cmd === 'rescue' && rest[0] !== '--') throw Error('Use repick rescue -- program [args].')
     if (cmd === 'pr') {
       if (rest.length !== 1) throw Error('Use repick pr NUMBER.')
       const { pullRequest } = await import('./workspaces.mjs')

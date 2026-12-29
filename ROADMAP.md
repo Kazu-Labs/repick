@@ -2,6 +2,14 @@
 
 Repick helps developers recover selected work after an experiment. It should remain useful offline without a model account.
 
+## In the 0.14 source preview
+
+- Local prompt receipts, checkpoint health and suggested recording settings
+- Recovery shortcuts, selective follow-ups, deleted functions and related file selection
+- Repeated checks in disposable copies, terminal restoration and on-disk verification
+- Local Git revision comparisons, agent proposals and native editor shortcuts
+- Installer signing tools for release operators
+
 ## In 0.10
 
 - Capture settings, guarded agent setup and visible recording status

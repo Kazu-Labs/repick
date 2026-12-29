@@ -1,3 +1,4 @@
+import recipes from './recipes.json'
 import { CaptureScope, type Scope } from './CaptureScope'
 import { Protection, Protect, Updates, type Release } from './Setup'
 import type { OpenPrompt } from './PromptReview'
@@ -59,6 +60,7 @@ type State = {
   backgroundError?: string
   background: boolean
   auto: boolean
+  rescued?: number
   failure?: Version
   settings: Settings
   recording: boolean
@@ -527,7 +529,14 @@ function App() {
     setBusy(true)
     warn('')
     try {
-      if (action === 'reviewdeleted') {
+      if (action === 'verified') {
+        const result = await api<{ picks: Pick[]; review: Review }>(action, data)
+        setPicks(result.picks)
+        setReview(result.review)
+        setFailureId((data as { id: number }).id)
+        stage(false)
+        setModal('review')
+      } else if (action === 'reviewdeleted') {
         const result = await api<{ picks: Pick[]; review: Review; state: State }>(action, data)
         setState(result.state)
         select(result.picks[0].id)
@@ -745,6 +754,10 @@ function App() {
     reset()
     close()
   }
+  function askRecovery(text: string) {
+    initialSearch.current = true
+    findVersion(text)
+  }
   const finder = (
     <>
       {!!versions.length && (
@@ -754,7 +767,7 @@ function App() {
             type="search"
             aria-label="Search history"
             aria-description="Press Enter to search saved code, dates or prompt history."
-            placeholder="Search your code history…"
+            placeholder="Ask Repick or search history…"
             onKeyDown={(e) => {
               if (e.key === 'Enter') searchSource()
             }}
@@ -763,7 +776,16 @@ function App() {
           />
         </label>
       )}
-      {!query && (
+      {!query && home && (
+        <div className="recipes" aria-label="Recovery ideas">
+          {recipes.map(({ label, query }) => (
+            <button key={label} onClick={() => askRecovery(query)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {!query && !home && (
         <small className="searchHint">
           Try “undo last 2 prompts except tests” or “last passing”.
         </small>
@@ -778,6 +800,26 @@ function App() {
         </button>
       )}
 
+      {matches?.undo && (
+        <div className="recipes">
+          {['tests', 'styles', 'database changes', 'docs']
+            .filter((word) => !query.toLowerCase().includes(word))
+            .map((word) => (
+              <button
+                key={word}
+                onClick={() =>
+                  askRecovery(
+                    query.trim().replace(/[?!.]+$/, '') +
+                      (matches.undo!.keepStyles || matches.undo!.keep ? ' and ' : ' but keep ') +
+                      word,
+                  )
+                }
+              >
+                Keep {word}
+              </button>
+            ))}
+        </div>
+      )}
       {matches?.part && (
         <button
           className="border undoMatch"
@@ -1131,10 +1173,23 @@ function App() {
                 >
                   Preview recovery
                 </button>
+                {state.rescued === failure.id && (
+                  <button disabled={busy} onClick={() => act('verified', { id: failure.id })}>
+                    Review tested fix
+                  </button>
+                )}
                 <button onClick={() => jump(regression.passing, failure.id)}>
                   Compare test runs
                 </button>
               </div>
+              <details>
+                <summary>Find a smaller fix</summary>
+                <p>
+                  Run <code>repick rescue --</code> followed by the same trusted test command.
+                  Repick tries changes in temporary copies with your user permissions. Return here
+                  to review a passing fix.
+                </p>
+              </details>
             </section>
           )}
           {(recovery || state.redo) && (

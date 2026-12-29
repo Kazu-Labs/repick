@@ -1645,3 +1645,35 @@ dialog .selectFiles {
   font-size: 13px;
   margin: 12px 0;
 }
+
+.recipes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 10px auto 0;
+}
+.welcomeBack .recipes {
+  justify-content: center;
+}
+.recipes button {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+  padding: 6px 8px;
+  min-height: 30px;
+}
+.recipes button:hover {
+  color: inherit;
+}
+.suggestion details {
+  margin-top: 12px;
+  font-size: 13px;
+}
+@media (max-width: 520px) {
+  .recipes button {
+    padding: 4px;
+  }
+  .recipes {
+    gap: 2px 6px;
+  }
+}

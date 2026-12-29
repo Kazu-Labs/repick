@@ -2,7 +2,7 @@
 
 Undo one part of an AI edit and keep the rest. Repick saves local checkpoints, compares working files with earlier versions, and previews a restore before writing changes. Works with or without Git.
 
-**New in 0.10.0a1** · Search included and skipped paths, try “undo last 2 prompts except tests”, and edit your selection without losing individual function choices. [Recovery guide](https://github.com/Kazu-Labs/repick/blob/v0.10.0-alpha.1/docs/preview.md)
+**New in 0.14.0a1** · Review a restore directly in the terminal with `repick restore`, find deleted functions and try a tested fix in disposable copies. [Recovery guide](https://github.com/Kazu-Labs/repick/blob/main/docs/recovery.md)
 
 ## Install and launch
 
@@ -12,7 +12,7 @@ With [uv](https://docs.astral.sh/uv/), run one command from a trusted project fo
 uvx repick
 ```
 
-Open the local link in your terminal. For a folder picker, use `uvx repick desktop`. To select this exact release, use `uvx repick@0.10.0a1`. Press **Ctrl+C** to stop the dashboard.
+Open the local link in your terminal. For a folder picker, use `uvx repick desktop`. To select this exact release, use `uvx repick@0.14.0a1`. Press **Ctrl+C** to stop the dashboard.
 
 For a persistent install in a Python 3.10+ virtual environment, run the following.
 

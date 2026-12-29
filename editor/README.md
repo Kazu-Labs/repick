@@ -6,11 +6,13 @@ Save a checkpoint before an agent edits your project. Compare the result in your
 
 ## Install
 
-Download [repick-0.6.0.vsix](https://github.com/Kazu-Labs/repick/releases/download/v0.6.0-alpha.1/repick-0.6.0.vsix) for the published alpha. To try all the features below, run `npm ci && npm run build:editor` in the [Repick checkout](https://github.com/Kazu-Labs/repick) and use `dist/editor/repick-0.10.0.vsix`.
+Download [repick-0.6.0.vsix](https://github.com/Kazu-Labs/repick/releases/download/v0.6.0-alpha.1/repick-0.6.0.vsix) for the published alpha. To try all the features below, run `npm ci && npm run build:editor` in the [Repick checkout](https://github.com/Kazu-Labs/repick) and use `dist/editor/repick-0.14.0.vsix`.
 
 In VS Code or Cursor, run **Extensions: Install from VSIX** and choose the file.
 
 ## Try it in a minute
+
+In the 0.14 preview, enable `repick.inlineHistory` in user settings to show a shortcut above saved files. Select it to choose a different copy, then preview a whole file, a function or a line change. Save pending edits before restoring.
 
 Open a trusted local folder with Node.js 24.11+ installed. The extension includes the dashboard. If your editor can't find Node, set `repick.node` to the absolute path of the executable in your user settings.
 

@@ -38,7 +38,21 @@ const context = {
   subscriptions: [],
 }
 const badge = { show() {}, hide() {}, dispose() {} }
+let lensProvider,
+  inline = false
 const api = {
+  CodeLens: class {
+    constructor(range, command) {
+      this.command = command
+    }
+  },
+  Range: class {},
+  languages: {
+    registerCodeLensProvider(_, p) {
+      lensProvider = p
+      return { dispose() {} }
+    },
+  },
   workspace: {
     isTrusted: true,
     workspaceFolders: [{ uri: { scheme: 'file', fsPath: root }, name: 'sample' }],
@@ -46,7 +60,9 @@ const api = {
     onDidGrantWorkspaceTrust: () => ({ dispose() {} }),
     textDocuments: [],
     getWorkspaceFolder: () => ({ uri: { scheme: 'file', fsPath: root } }),
-    getConfiguration: () => ({ get: () => process.execPath }),
+    getConfiguration: () => ({
+      get: (name) => (name === 'inlineHistory' ? inline : process.execPath),
+    }),
     registerTextDocumentContentProvider: (_, p) => {
       provider = p
     },
@@ -88,6 +104,10 @@ Module._load = function (m, ...args) {
 const extension = require(path.join(base, manifest.main))
 Module._load = load
 extension.activate(context)
+assert.deepEqual(lensProvider.provideCodeLenses({ uri: file }), [])
+inline = true
+assert.equal(lensProvider.provideCodeLenses({ uri: file })[0].command.command, 'repick.restore')
+assert.deepEqual(lensProvider.provideCodeLenses({ uri: file, isDirty: true }), [])
 assert.deepEqual(
   Object.keys(commands).sort(),
   manifest.contributes.commands.map((c) => c.command).sort(),

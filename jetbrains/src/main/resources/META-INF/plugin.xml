@@ -2,11 +2,12 @@
   <id>com.kazulabs.repick</id>
   <name>Repick</name>
   <vendor url="https://github.com/Kazu-Labs/repick">Kazu Labs</vendor>
-  <description>Review recent edits and recover files from local history. Requires the Repick 0.10 CLI in a trusted local project.</description>
+  <description>Review recent edits and recover files from local history. Requires the Repick 0.14 CLI in a trusted local project.</description>
   <depends>com.intellij.modules.platform</depends>
   <actions>
     <group id="Repick.Tools" text="Repick" popup="true">
       <add-to-group group-id="ToolsMenu" anchor="last"/>
+      <action id="Repick.FileHistory" class="com.kazulabs.repick.RepickAction$FileHistory" text="File History and Restore"/>
       <action id="Repick.Open" class="com.kazulabs.repick.RepickAction$Open" text="Open Project History"/>
       <action id="Repick.Quick" class="com.kazulabs.repick.RepickAction$Quick" text="Review Last Change"/>
       <action id="Repick.Recover" class="com.kazulabs.repick.RepickAction$Recover" text="Recover a File"/>

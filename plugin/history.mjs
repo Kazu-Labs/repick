@@ -198,7 +198,8 @@ export function history(folder = process.cwd()) {
       now,
       stamp: hash(now),
       diff: patch(name, old?.text || '', now?.text || ''),
-      choices: choices.map(({ label, start, end, value, line }) => ({
+      choices: choices.map(({ label, start, end, value, line, deleted }) => ({
+        ...(deleted ? { deleted: true } : {}),
         label,
         key: hash([start, end, value]),
         line,

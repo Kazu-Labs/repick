@@ -1,0 +1,5 @@
+[
+  { "label": "Undo a prompt", "query": "Undo last prompt" },
+  { "label": "Deleted functions", "query": "Restore the function I accidentally deleted" },
+  { "label": "Since last visit", "query": "What changed while I was away?" }
+]

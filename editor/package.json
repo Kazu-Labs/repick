@@ -2,7 +2,7 @@
   "name": "repick",
   "displayName": "Repick",
   "publisher": "kazu-labs",
-  "version": "0.10.0",
+  "version": "0.14.0",
   "description": "Save checkpoints, capture agent prompts and review local changes with Repick.",
   "engines": {
     "vscode": "^1.94.0"
@@ -91,6 +91,12 @@
     "configuration": {
       "title": "Repick",
       "properties": {
+        "repick.inlineHistory": {
+          "type": "boolean",
+          "default": false,
+          "scope": "machine",
+          "description": "Show a Repick history and restore shortcut at the top of saved local files."
+        },
         "repick.node": {
           "type": "string",
           "default": "node",

@@ -365,3 +365,234 @@ test('a late validation result cannot override a newer failure', async (t) => {
   assert.equal(h.review(picks).validation.status, 2)
   assert.throws(() => h.apply(picks, stamp), /Validation failed/)
 })
+
+test('observed client prompts expire on reconnection and incomplete intervals never verify', (t) => {
+  const { h, root, write } = project(t)
+  write('demo.py', 'a')
+  for (const agent of ['cursor', 'codex', 'claude']) {
+    const info = () => diagnose(h).agents.find((a) => a.agent === agent)
+    configureAgent(h, { ...info(), remove: false })
+    const event = (hook_event_name) =>
+      execFileSync(process.execPath, [resolve('plugin/cli.mjs'), 'event', agent], {
+        cwd: root,
+        input: JSON.stringify({
+          hook_event_name,
+          conversation_id: 'test',
+          session_id: 'test',
+          cwd: root,
+        }),
+      })
+    event(agent === 'cursor' ? 'beforeSubmitPrompt' : 'UserPromptSubmit')
+    assert.equal(info().verified, null)
+    write('demo.py', agent)
+    event(agent === 'cursor' ? 'stop' : 'Stop')
+    assert.equal(info().verified, h.list()[0].id)
+    assert.equal(diagnose(h).unsaved, 0)
+    configureAgent(h, { ...info(), remove: true })
+    configureAgent(h, { ...info(), remove: false })
+    assert.equal(info().verified, null)
+  }
+})
+
+test('rescue reproduces failure, keeps independent edits and reviews the verified fix on mobile', async (t) => {
+  const { h, root, write, read, run } = project(t)
+  const args = ['--', process.execPath, '--test', 'checkout.test.cjs']
+  write(
+    'checkout.test.cjs',
+    "require('node:test')('cart',()=>require('node:assert').equal(require('./checkout.cjs').price(),42))",
+  )
+  write('checkout.cjs', 'function price(){return 42}\nmodule.exports={price}\n')
+  run('test', ...args)
+  write('checkout.cjs', 'function price(){return 0}\nmodule.exports={price}\n// keep this\n')
+  assert.throws(() => run('test', ...args))
+  const broken = h.list()[0]
+  assert.equal(find(h, 'find when checkout stopped working').recovery, broken.id)
+  assert.throws(() => run('rescue', '--', process.execPath, '--version'), /exact test command/)
+  assert.match(run('rescue', ...args), /Passed twice/)
+  assert.match(read('checkout.cjs'), /return 0/)
+  const { click, dialog } = await openDashboard(t, root)
+  await click('Review tested fix')
+  await dialog
+    .getByText(/checkout.cjs/)
+    .first()
+    .waitFor()
+  await click('Apply restore')
+  await dialog.waitFor({ state: 'hidden' })
+  assert.match(read('checkout.cjs'), /return 42[^]*keep this/)
+  h.undo(h.recovery().id)
+  assert.match(read('checkout.cjs'), /return 0/)
+  write('later.py', 'new')
+  const { recommended } = await import('../plugin/rescue.mjs')
+  assert.throws(() => recommended(h, broken.id), /changed/)
+})
+
+test('terminal confirms, cancels, and reverses a reviewed change with no browser', async (t) => {
+  const { h, write, read } = project(t)
+  const { terminal } = await import('../plugin/rescue.mjs')
+  write('note.txt', 'old')
+  const id = h.save('first')
+  write('note.txt', 'new')
+  const act = (...answers) => terminal(h, [String(id)], async () => answers.shift())
+  await act('1', '1', '')
+  assert.equal(read('note.txt'), 'new')
+  await act('1', '1', 'restore', 'undo')
+  assert.equal(read('note.txt'), 'new')
+  await act('1', '1', 'restore', '')
+  assert.equal(read('note.txt'), 'old')
+})
+
+test('deleted function review keeps surrounding edits and supports prompt refinements', async (t) => {
+  const { h, write, read, root } = project(t)
+  write('main.py', 'def price():\n    return 2\n\ndef total():\n    return 4\n')
+  h.save('before')
+  write('main.py', 'def total():\n    return 4\n')
+  const { part } = find(h, 'restore the function I accidentally deleted')
+  assert.equal(part.label, 'price')
+  h.apply([part], h.review([part]).stamp)
+  assert.match(read('main.py'), /def price/)
+  for (let n = 0; n < 3; n++) {
+    h.begin('Edit ' + n)
+    write('schema.sql', '-- ' + n)
+    write('main.py', 'count = ' + n)
+    h.end()
+  }
+  const plan = find(h, 'undo last three prompts but keep database changes')
+  assert.equal(plan.undo.ids.length, 3)
+  assert.deepEqual(explain(h.suggest(plan.undo.ids), [], plan.undo.keep).keptPaths, ['schema.sql'])
+  const { page, click, dialog } = await openDashboard(t, root)
+  await click('Undo a prompt')
+  await click('Keep database changes')
+  await page.getByRole('button', { name: /Preview undo #/ }).click()
+  assert.equal(await dialog.getByRole('checkbox', { name: /schema.sql/ }).isChecked(), false)
+})
+test('Git ref comparison supports local branches and preserves the index and working files', async (t) => {
+  const { root, h, write, read } = project(t)
+  const { compareRef } = await import('../plugin/workspaces.mjs')
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
+  git('init', '-q', '-b', 'main')
+  write('a.py', 'base')
+  git('add', 'a.py')
+  git('-c', 'user.name=Demo', '-c', 'user.email=demo@example.org', 'commit', '-qm', 'base')
+  git('branch', 'feature/demo')
+  write('a.py', 'staged')
+  git('add', 'a.py')
+  write('a.py', 'live')
+  for (const ref of ['feature/demo', git('rev-parse', 'HEAD')]) {
+    const id = compareRef(h, ref)
+    assert.equal(h.compare(id, 0, 'a.py').old.text, 'base')
+  }
+  assert.throws(() => compareRef(h, '--help'))
+  assert.equal(read('a.py'), 'live')
+  assert.equal(git('show', ':a.py'), 'staged')
+  assert.equal(git('branch', '--show-current'), 'main')
+})
+test('linked selections use imports and native editor review rejects intervening changes', (t) => {
+  const { h, write, read, run } = project(t)
+  write('lib.py', 'value = 1')
+  write('app.py', 'from lib import value\nprint(value)')
+  const id = h.begin('switch')
+  write('lib.py', 'value = 2')
+  write('app.py', 'from lib import value\nprint(value*2)')
+  const plan = h.suggest([h.end()])
+  assert.deepEqual(plan.picks.find((p) => p.name === 'lib.py').related, ['app.py'])
+  assert.match(run('editor', 'history', 'app.py'), /switch/)
+  const preview = () => run('editor', 'preview', 'app.py', String(id)).split('\n')[0]
+  const stamp = preview()
+  write('lib.py', 'value = 3')
+  const apply = (hash) => run('editor', 'apply', 'app.py', String(id), hash)
+  assert.throws(() => apply(stamp), /changed/)
+  apply(preview())
+  assert.equal(read('app.py'), 'from lib import value\nprint(value)')
+  assert.equal(read('lib.py'), 'value = 3')
+})
+test('recovery search refuses an empty test run, a flaky fix, drift and concurrent failures', async (t) => {
+  const { h, write, read } = project(t)
+  const { testInfo } = await import('../plugin/insights.mjs')
+  const { rescue } = await import('../plugin/rescue.mjs')
+  const args = ['runner', 'test']
+  function record(status) {
+    const source = h.current()
+    return h.save('run', 'test', null, source, testInfo(h, args, source, status, 1))
+  }
+  write('pricing.py', 'amount = 3')
+  write('test_pricing.py', 'old')
+  record(0)
+  write('pricing.py', 'amount = 5')
+  write('test_pricing.py', 'current')
+  record(1)
+  const fail = { status: 1, count: 1 }
+  const pass = { status: 0, count: 1 }
+  const dirs = []
+  function run(...results) {
+    return rescue(h, args, async (_, dir) => {
+      dirs.push(dir)
+      assert.equal(readFileSync(resolve(dir, 'test_pricing.py'), 'utf8'), 'current')
+      return results.shift()
+    })
+  }
+  await assert.rejects(run(pass), /reproduce/)
+  await assert.rejects(run(fail, { status: 0, count: 0 }), /No tests/)
+  await assert.rejects(run(fail, pass, fail), /No candidate/)
+  assert.equal(h.setting('rescue'), null)
+  assert.ok(dirs.every((d) => !existsSync(d)))
+  let calls = 0
+  await assert.rejects(
+    rescue(h, args, async () => {
+      if (!calls++) return fail
+      write('unrelated.py', 'new')
+      return pass
+    }),
+    /Project or test history changed/,
+  )
+  const plan = h.suggest(null, 1, (name) => name === 'pricing.py')
+  const { stamp } = h.review(plan.picks)
+  calls = 0
+  await assert.rejects(
+    rescue(h, args, async () => {
+      if (!calls++) return fail
+      h.set('validation/' + stamp, { stamp, status: 1, run: 'other' })
+      return pass
+    }),
+    /newer check/,
+  )
+  assert.equal(h.validation(stamp).run, 'other')
+  assert.equal(h.setting('rescue'), null)
+  assert.equal(read('pricing.py'), 'amount = 5')
+})
+
+test('yesterday and agent plan queries use recorded paths without applying anything', (t) => {
+  const { h, write, root, read } = project(t)
+  write('ui/login.py', 'before')
+  write('db/schema.sql', 'old')
+  h.begin('Make changes', 'Claude')
+  write('ui/login.py', 'after')
+  write('db/schema.sql', 'new')
+  const id = h.end()
+  const date = new Date()
+  date.setDate(date.getDate() - 1)
+  const mock = {
+    list: () => h.list().map((v) => ({ ...v, created: date.getTime() })),
+    current: h.current,
+    version: h.version,
+  }
+  assert.equal(find(mock, 'Bring back the login page from yesterday').restore.term, 'login')
+  const message = {
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'tools/call',
+    params: {
+      name: 'repick_plan',
+      arguments: { query: 'undo last prompt but keep database changes' },
+    },
+  }
+  const reply = execFileSync(process.execPath, [resolve('plugin/cli.mjs'), 'mcp', root], {
+    cwd: root,
+    encoding: 'utf8',
+    input: JSON.stringify(message) + '\n',
+  })
+  const plan = JSON.parse(JSON.parse(reply).result.content[0].text)
+  assert.deepEqual(plan.keptPaths, ['db/schema.sql'])
+  assert.equal(plan.files[0].id, id)
+  assert.equal(plan.files[0].name, 'ui/login.py')
+  assert.equal(read('ui/login.py'), 'after')
+})

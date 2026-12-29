@@ -58,6 +58,16 @@ The [npm package](https://www.npmjs.com/package/@kazu-labs/repick) and downloada
 
 **Local alpha · MIT · Light and dark modes**
 
+### Try the 0.14 source preview
+
+From this checkout with Node.js 24.11+, run `npm ci && npm run build:viewer && node plugin/cli.mjs desktop`. The published packages above still use their previous versions.
+
+- **Ask Repick** to “undo last three prompts but keep database changes”, or choose **Deleted functions** to review a missing declaration.
+- **Stay in the terminal** with `repick restore`. Select a file or function, read the diff, confirm and undo if needed.
+- **Find a tested fix** with `repick rescue -- node --test` after recording a passing and failing run of that same command with `repick test -- node --test`. Use trusted projects only. Test copies share your permissions and environment.
+
+[Preview guide and recovery recipes](https://github.com/Kazu-Labs/repick/blob/main/docs/recovery.md)
+
 ### New in Repick 0.10 for Python
 
 1. Open **Capture scope** to search paths, inspect skipped files and copy rules for `.repickignore`. Choose **Rescan** after updating the file.

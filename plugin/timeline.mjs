@@ -1,3 +1,4 @@
+import { consumers } from './adapters.mjs'
 import { editedMoves } from './moves.mjs'
 import { segments } from './segments.mjs'
 import { merge } from 'node-diff3'
@@ -326,6 +327,24 @@ export function timeline({ query, locked, version, get, current, save, hash, che
               : e.message,
         })
       }
+    }
+    if (picks.length > 1 && picks.length <= 100) {
+      const byName = new Map(picks.map((p) => [p.name, p]))
+      const changes = picks.map(({ name }) => ({
+        name,
+        before: snapshot.rows.get(name),
+        after: snapshot.rows.get(name),
+      }))
+      consumers(changes, new Map(), (a, b) => {
+        for (const [name, other] of [
+          [a, b],
+          [b, a],
+        ]) {
+          const p = byName.get(name)
+          p.related ??= []
+          if (!p.related.includes(other)) p.related.push(other)
+        }
+      })
     }
     const notes = pairs && ids ? notices(ids) : []
     if (picks.some((p) => p.editedMove))
